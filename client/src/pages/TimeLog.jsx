@@ -1,0 +1,341 @@
+import { useState, useEffect, useRef } from 'react';
+import { timeEntries, clients as clientsApi } from '../utils/api.js';
+import { formatCurrency, formatHours, formatDate, statusColor, todayISO, calcHours } from '../utils/formatters.js';
+import InlineEdit from '../components/ui/InlineEdit.jsx';
+import Modal from '../components/ui/Modal.jsx';
+import SlashMenu from '../components/ui/SlashMenu.jsx';
+import Breadcrumb from '../components/layout/Breadcrumb.jsx';
+import { useToast } from '../components/ui/Toast.jsx';
+
+const STATUS_OPTIONS = ['Uninvoiced', 'Invoiced', 'Paid'];
+const SORT_KEYS = ['date', 'client_name', 'project', 'hours', 'amount', 'status'];
+
+function EntryForm({ initial = {}, clients, onSave, onClose }) {
+  const [form, setForm] = useState({
+    date: todayISO(), client_id: '', project: '', task: '',
+    start_time: '', end_time: '', hours: '', rate: '', status: 'Uninvoiced', notes: '',
+    ...initial,
+    rate: initial.rate !== undefined ? (initial.rate / 100) : '',
+  });
+
+  function set(k, v) { setForm(f => ({ ...f, [k]: v })); }
+
+  function handleTimeChange(key, val) {
+    const updated = { ...form, [key]: val };
+    if (updated.start_time && updated.end_time) {
+      updated.hours = calcHours(updated.start_time, updated.end_time);
+    }
+    setForm(updated);
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    const hours = parseFloat(form.hours) || 0;
+    const rate = parseFloat(form.rate) || 0;
+    onSave({ ...form, hours, rate, client_id: form.client_id || null });
+  }
+
+  const inputCls = 'w-full px-2 py-1.5 text-sm border border-notion-border dark:border-[#3a3a3a] rounded-md bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4] focus:outline-none focus:border-notion-accent';
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-3">
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Date *</label>
+          <input type="date" value={form.date} onChange={e => set('date', e.target.value)} required className={inputCls} />
+        </div>
+        <div>
+          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Client</label>
+          <select value={form.client_id} onChange={e => set('client_id', e.target.value)} className={inputCls}>
+            <option value="">No client</option>
+            {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Project</label>
+          <input value={form.project} onChange={e => set('project', e.target.value)} className={inputCls} placeholder="Project name" />
+        </div>
+        <div>
+          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Task</label>
+          <input value={form.task} onChange={e => set('task', e.target.value)} className={inputCls} placeholder="Task description" />
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        <div>
+          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Start</label>
+          <input type="time" value={form.start_time} onChange={e => handleTimeChange('start_time', e.target.value)} className={inputCls} />
+        </div>
+        <div>
+          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">End</label>
+          <input type="time" value={form.end_time} onChange={e => handleTimeChange('end_time', e.target.value)} className={inputCls} />
+        </div>
+        <div>
+          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Hours</label>
+          <input type="number" step="0.25" min="0" value={form.hours} onChange={e => set('hours', e.target.value)} className={inputCls} placeholder="0.00" />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Rate ($/hr)</label>
+          <input type="number" step="0.01" min="0" value={form.rate} onChange={e => set('rate', e.target.value)} className={inputCls} placeholder="0.00" />
+        </div>
+        <div>
+          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Status</label>
+          <select value={form.status} onChange={e => set('status', e.target.value)} className={inputCls}>
+            {STATUS_OPTIONS.map(s => <option key={s}>{s}</option>)}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Notes</label>
+        <textarea value={form.notes} onChange={e => set('notes', e.target.value)} rows={2} className={inputCls} placeholder="Optional notes…" />
+      </div>
+      <div className="flex justify-end gap-2 pt-2">
+        <button type="button" onClick={onClose} className="btn-ghost">Cancel</button>
+        <button type="submit" className="btn-primary">Save</button>
+      </div>
+    </form>
+  );
+}
+
+export default function TimeLog() {
+  const [entries, setEntries] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [totals, setTotals] = useState({ total_hours: 0, total_amount: 0 });
+  const [loading, setLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [selected, setSelected] = useState(new Set());
+  const [filters, setFilters] = useState({ client_id: '', date_from: '', date_to: '', status: '' });
+  const [sort, setSort] = useState({ key: 'date', dir: 'desc' });
+  const [slashMenu, setSlashMenu] = useState(false);
+  const toast = useToast();
+
+  async function load() {
+    const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
+    const [res, cls] = await Promise.all([timeEntries.list(params), clientsApi.list()]);
+    setEntries(res.entries);
+    setTotals(res.totals);
+    setClients(cls);
+    setLoading(false);
+  }
+
+  useEffect(() => { load(); }, [filters]);
+
+  async function handleSave(data) {
+    try {
+      if (editing) {
+        const updated = await timeEntries.update(editing.id, data);
+        setEntries(e => e.map(x => x.id === updated.id ? updated : x));
+        toast('Entry updated');
+      } else {
+        const created = await timeEntries.create(data);
+        setEntries(e => [created, ...e]);
+        toast('Entry added');
+      }
+      setShowModal(false);
+      setEditing(null);
+      load();
+    } catch (err) {
+      toast(err.error || 'Error saving entry', 'error');
+    }
+  }
+
+  async function handleInlineUpdate(id, field, value) {
+    try {
+      const updated = await timeEntries.update(id, { [field]: value });
+      setEntries(e => e.map(x => x.id === updated.id ? updated : x));
+    } catch (err) {
+      toast('Error updating field', 'error');
+    }
+  }
+
+  async function handleDelete(id) {
+    if (!confirm('Delete this entry?')) return;
+    await timeEntries.delete(id);
+    setEntries(e => e.filter(x => x.id !== id));
+    toast('Entry deleted');
+  }
+
+  async function handleBulkStatus(status) {
+    if (selected.size === 0) return;
+    await timeEntries.bulkStatus([...selected], status);
+    setSelected(new Set());
+    load();
+    toast(`Marked ${selected.size} entries as ${status}`);
+  }
+
+  const sorted = [...entries].sort((a, b) => {
+    const mult = sort.dir === 'asc' ? 1 : -1;
+    const av = a[sort.key] ?? ''; const bv = b[sort.key] ?? '';
+    return av < bv ? -mult : av > bv ? mult : 0;
+  });
+
+  function toggleSort(key) {
+    setSort(s => s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' });
+  }
+
+  function SortTh({ k, label }) {
+    return (
+      <th className="py-2 px-3 text-left text-xs font-medium text-notion-secondary dark:text-[#888886] uppercase tracking-wider border-b border-notion-border dark:border-[#2f2f2f] bg-notion-sidebar dark:bg-[#252525] cursor-pointer select-none hover:text-notion-text dark:hover:text-[#e6e6e4]"
+        onClick={() => toggleSort(k)}>
+        {label} {sort.key === k ? (sort.dir === 'asc' ? '↑' : '↓') : ''}
+      </th>
+    );
+  }
+
+  const slashCommands = [
+    { icon: '＋', label: 'New time entry', action: () => { setEditing(null); setShowModal(true); } },
+    { icon: '✓', label: 'Mark selected as Invoiced', action: () => handleBulkStatus('Invoiced') },
+    { icon: '⬇', label: 'Export CSV', action: () => timeEntries.exportCSV() },
+  ];
+
+  return (
+    <div>
+      <Breadcrumb items={[{ label: 'Time Log' }]} />
+      <div className="flex items-center justify-between mb-2">
+        <h1 className="page-title">Time Log</h1>
+        <div className="flex items-center gap-2">
+          <button onClick={() => timeEntries.exportCSV()} className="btn-ghost text-xs">⬇ CSV</button>
+          {selected.size > 0 && (
+            <button onClick={() => handleBulkStatus('Invoiced')} className="btn-ghost text-xs">
+              Mark {selected.size} as Invoiced
+            </button>
+          )}
+          <div className="relative">
+            <button onClick={() => setSlashMenu(s => !s)} className="btn-ghost text-xs" title="Commands">/</button>
+            {slashMenu && (
+              <div className="absolute right-0 top-8 z-50">
+                <SlashMenu commands={slashCommands} onClose={() => setSlashMenu(false)} />
+              </div>
+            )}
+          </div>
+          <button onClick={() => { setEditing(null); setShowModal(true); }} className="btn-primary">+ New entry</button>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap gap-2 mb-4 p-3 bg-notion-sidebar dark:bg-[#252525] rounded-lg border border-notion-border dark:border-[#2f2f2f]">
+        <select value={filters.client_id} onChange={e => setFilters(f => ({ ...f, client_id: e.target.value }))}
+          className="text-xs px-2 py-1 border border-notion-border dark:border-[#3a3a3a] rounded bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4]">
+          <option value="">All clients</option>
+          {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        <input type="date" value={filters.date_from} onChange={e => setFilters(f => ({ ...f, date_from: e.target.value }))}
+          className="text-xs px-2 py-1 border border-notion-border dark:border-[#3a3a3a] rounded bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4]" />
+        <input type="date" value={filters.date_to} onChange={e => setFilters(f => ({ ...f, date_to: e.target.value }))}
+          className="text-xs px-2 py-1 border border-notion-border dark:border-[#3a3a3a] rounded bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4]" />
+        <select value={filters.status} onChange={e => setFilters(f => ({ ...f, status: e.target.value }))}
+          className="text-xs px-2 py-1 border border-notion-border dark:border-[#3a3a3a] rounded bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4]">
+          <option value="">All statuses</option>
+          {STATUS_OPTIONS.map(s => <option key={s}>{s}</option>)}
+        </select>
+        {Object.values(filters).some(Boolean) && (
+          <button onClick={() => setFilters({ client_id: '', date_from: '', date_to: '', status: '' })}
+            className="text-xs text-notion-secondary dark:text-[#888886] hover:text-red-500">✕ Clear</button>
+        )}
+      </div>
+
+      {/* Table */}
+      <div className="border border-notion-border dark:border-[#2f2f2f] rounded-lg overflow-x-auto">
+        <table className="notion-table">
+          <thead>
+            <tr>
+              <th className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] bg-notion-sidebar dark:bg-[#252525] w-8">
+                <input type="checkbox"
+                  checked={selected.size === entries.length && entries.length > 0}
+                  onChange={e => setSelected(e.target.checked ? new Set(entries.map(x => x.id)) : new Set())}
+                  className="rounded" />
+              </th>
+              <SortTh k="date" label="Date" />
+              <SortTh k="client_name" label="Client" />
+              <SortTh k="project" label="Project" />
+              <th className="py-2 px-3 text-left text-xs font-medium text-notion-secondary uppercase tracking-wider border-b border-notion-border dark:border-[#2f2f2f] bg-notion-sidebar dark:bg-[#252525]">Task</th>
+              <th className="py-2 px-3 text-left text-xs font-medium text-notion-secondary uppercase tracking-wider border-b border-notion-border dark:border-[#2f2f2f] bg-notion-sidebar dark:bg-[#252525]">Start / End</th>
+              <SortTh k="hours" label="Hours" />
+              <SortTh k="amount" label="Amount" />
+              <SortTh k="status" label="Status" />
+              <th className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] bg-notion-sidebar dark:bg-[#252525] w-16"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading && (
+              <tr><td colSpan={10} className="text-center py-8 text-notion-secondary dark:text-[#888886]">Loading…</td></tr>
+            )}
+            {!loading && sorted.length === 0 && (
+              <tr><td colSpan={10} className="text-center py-8 text-notion-secondary dark:text-[#888886]">No entries found.</td></tr>
+            )}
+            {sorted.map(entry => (
+              <tr key={entry.id} className="group">
+                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f]">
+                  <input type="checkbox"
+                    checked={selected.has(entry.id)}
+                    onChange={e => setSelected(s => { const n = new Set(s); e.target.checked ? n.add(entry.id) : n.delete(entry.id); return n; })}
+                    className="rounded" />
+                </td>
+                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] whitespace-nowrap text-sm">
+                  <InlineEdit value={entry.date} type="date" onChange={v => handleInlineUpdate(entry.id, 'date', v)} />
+                </td>
+                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-sm">
+                  {entry.client_name || <span className="text-notion-secondary dark:text-[#888886]">—</span>}
+                </td>
+                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-sm">
+                  <InlineEdit value={entry.project} onChange={v => handleInlineUpdate(entry.id, 'project', v)} placeholder="—" />
+                </td>
+                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-sm max-w-[180px]">
+                  <InlineEdit value={entry.task} onChange={v => handleInlineUpdate(entry.id, 'task', v)} placeholder="—" />
+                </td>
+                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-xs text-notion-secondary dark:text-[#888886] whitespace-nowrap">
+                  {entry.start_time || '—'} {entry.end_time ? `→ ${entry.end_time}` : ''}
+                </td>
+                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-sm font-medium">
+                  {formatHours(entry.hours)}
+                </td>
+                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-sm font-medium">
+                  {formatCurrency(entry.amount)}
+                </td>
+                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f]">
+                  <InlineEdit
+                    value={entry.status}
+                    onChange={v => handleInlineUpdate(entry.id, 'status', v)}
+                    options={STATUS_OPTIONS.map(s => ({ value: s, label: s }))}
+                    className="text-xs"
+                  />
+                </td>
+                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f]">
+                  <div className="row-actions flex gap-1">
+                    <button onClick={() => { setEditing(entry); setShowModal(true); }}
+                      className="p-1 text-xs text-notion-secondary hover:text-notion-accent" title="Edit">✏</button>
+                    <button onClick={() => handleDelete(entry.id)}
+                      className="p-1 text-xs text-notion-secondary hover:text-red-500" title="Delete">✕</button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          {!loading && entries.length > 0 && (
+            <tfoot>
+              <tr className="bg-notion-sidebar dark:bg-[#252525]">
+                <td colSpan={6} className="py-2 px-3 text-xs font-medium text-notion-secondary dark:text-[#888886] text-right border-t border-notion-border dark:border-[#2f2f2f]">Totals</td>
+                <td className="py-2 px-3 text-sm font-semibold border-t border-notion-border dark:border-[#2f2f2f]">{formatHours(totals.total_hours)}</td>
+                <td className="py-2 px-3 text-sm font-semibold border-t border-notion-border dark:border-[#2f2f2f]">{formatCurrency(totals.total_amount)}</td>
+                <td colSpan={2} className="border-t border-notion-border dark:border-[#2f2f2f]"></td>
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
+
+      <Modal open={showModal} onClose={() => { setShowModal(false); setEditing(null); }} title={editing ? 'Edit Time Entry' : 'New Time Entry'} size="lg">
+        <EntryForm
+          initial={editing || {}}
+          clients={clients}
+          onSave={handleSave}
+          onClose={() => { setShowModal(false); setEditing(null); }}
+        />
+      </Modal>
+    </div>
+  );
+}

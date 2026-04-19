@@ -1,0 +1,125 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * { box-sizing: border-box; }
+
+  html {
+    font-feature-settings: "kern", "liga", "calt";
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    @apply bg-white text-notion-text dark:bg-[#191919] dark:text-[#e6e6e4];
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  ::selection {
+    @apply bg-blue-100 dark:bg-blue-900/40;
+  }
+}
+
+@layer components {
+  /* Notion-style page title */
+  .page-title {
+    @apply text-3xl font-bold text-notion-text dark:text-[#e6e6e4] tracking-tight mb-1;
+  }
+
+  /* Clean table like Notion database */
+  .notion-table {
+    @apply w-full text-sm;
+    border-collapse: collapse;
+  }
+  .notion-table th {
+    @apply text-xs font-medium text-notion-secondary dark:text-[#888886] uppercase tracking-wider
+           py-2 px-3 text-left border-b border-notion-border dark:border-[#2f2f2f] bg-notion-sidebar dark:bg-[#252525];
+  }
+  .notion-table td {
+    @apply py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-notion-text dark:text-[#e6e6e4];
+  }
+  .notion-table tr:hover td {
+    @apply bg-notion-hover dark:bg-[#2a2a2a];
+  }
+  .notion-table tr:hover .row-actions {
+    @apply opacity-100;
+  }
+
+  /* Row actions hidden until hover */
+  .row-actions {
+    @apply opacity-0 transition-opacity duration-100;
+  }
+
+  /* Notion-style input */
+  .notion-input {
+    @apply bg-transparent border-0 outline-none focus:ring-0 w-full
+           text-notion-text dark:text-[#e6e6e4] placeholder-notion-secondary
+           dark:placeholder-[#888886];
+  }
+
+  /* Sidebar item */
+  .sidebar-item {
+    @apply flex items-center gap-2 px-2 py-1 rounded text-sm text-notion-secondary dark:text-[#888886]
+           hover:bg-notion-hover dark:hover:bg-[#2a2a2a] cursor-pointer transition-colors duration-100
+           select-none;
+  }
+  .sidebar-item.active {
+    @apply bg-notion-hover dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4] font-medium;
+  }
+
+  /* Status badge */
+  .status-badge {
+    @apply inline-flex items-center px-2 py-0.5 rounded text-xs font-medium;
+  }
+
+  /* Button styles */
+  .btn-primary {
+    @apply inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium
+           bg-notion-accent text-white rounded-md hover:bg-notion-accent-hover
+           transition-colors duration-100 cursor-pointer;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium
+           text-notion-secondary dark:text-[#888886] rounded-md
+           hover:bg-notion-hover dark:hover:bg-[#2a2a2a]
+           transition-colors duration-100 cursor-pointer;
+  }
+  .btn-danger {
+    @apply inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium
+           text-red-600 rounded-md hover:bg-red-50 dark:hover:bg-red-900/20
+           transition-colors duration-100 cursor-pointer;
+  }
+
+  /* Card-like container */
+  .notion-card {
+    @apply bg-notion-sidebar dark:bg-[#252525] border border-notion-border dark:border-[#2f2f2f] rounded-lg p-4;
+  }
+
+  /* Page fade-in */
+  .page-enter {
+    animation: fadeIn 0.15s ease-out;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { @apply bg-notion-border dark:bg-[#3a3a3a] rounded-full; }
+::-webkit-scrollbar-thumb:hover { @apply bg-notion-secondary dark:bg-[#555555]; }
+
+/* Inline edit cursor */
+[data-inline-edit]:hover { cursor: text; }
+
+/* Slash menu animation */
+.slash-menu {
+  animation: slideDown 0.1s ease-out;
+}
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}

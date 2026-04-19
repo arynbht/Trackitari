@@ -1,0 +1,168 @@
+import { useState, useEffect } from 'react';
+import { settings as settingsApi } from '../utils/api.js';
+import Breadcrumb from '../components/layout/Breadcrumb.jsx';
+import { useToast } from '../components/ui/Toast.jsx';
+import { useTheme } from '../context/ThemeContext.jsx';
+
+export default function Settings() {
+  const [form, setForm] = useState({
+    your_name: '', business_name: '', address: '', email: '', phone: '',
+    default_rate: '', tax_rate: '', invoice_prefix: 'INV-',
+    currency_symbol: '$', date_format: 'MM/DD/YYYY',
+  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const toast = useToast();
+  const { dark, toggle } = useTheme();
+
+  useEffect(() => {
+    settingsApi.get().then(data => {
+      setForm(f => ({ ...f, ...data }));
+      setLoading(false);
+    });
+  }, []);
+
+  async function handleSave(e) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await settingsApi.update(form);
+      toast('Settings saved');
+    } catch {
+      toast('Error saving settings', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleImport(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        await fetch('/api/settings/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+        toast('Data imported successfully');
+      } catch {
+        toast('Import failed — invalid file', 'error');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  }
+
+  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border dark:border-[#3a3a3a] rounded-lg bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4] focus:outline-none focus:border-notion-accent';
+
+  if (loading) return <div className="text-notion-secondary dark:text-[#888886] animate-pulse">Loading…</div>;
+
+  return (
+    <div>
+      <Breadcrumb items={[{ label: 'Settings' }]} />
+      <h1 className="page-title mb-6">Settings</h1>
+
+      <form onSubmit={handleSave} className="space-y-6 max-w-2xl">
+        {/* Business info */}
+        <div className="notion-card space-y-4">
+          <h2 className="font-semibold text-notion-text dark:text-[#e6e6e4]">Business information</h2>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Your name</label>
+              <input value={form.your_name} onChange={e => setForm(f => ({ ...f, your_name: e.target.value }))} className={inputCls} placeholder="Jane Smith" />
+            </div>
+            <div>
+              <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Business name</label>
+              <input value={form.business_name} onChange={e => setForm(f => ({ ...f, business_name: e.target.value }))} className={inputCls} placeholder="Smith Consulting" />
+            </div>
+            <div>
+              <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Email</label>
+              <input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} className={inputCls} placeholder="jane@example.com" />
+            </div>
+            <div>
+              <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Phone</label>
+              <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} className={inputCls} placeholder="+1 555 000 0000" />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Business address</label>
+            <textarea value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} rows={2} className={inputCls + ' resize-none'} placeholder="123 Main St, City, State 00000" />
+          </div>
+        </div>
+
+        {/* Defaults */}
+        <div className="notion-card space-y-4">
+          <h2 className="font-semibold text-notion-text dark:text-[#e6e6e4]">Defaults</h2>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Default hourly rate ($)</label>
+              <input type="number" step="0.01" min="0" value={form.default_rate} onChange={e => setForm(f => ({ ...f, default_rate: e.target.value }))} className={inputCls} placeholder="75.00" />
+            </div>
+            <div>
+              <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Default tax rate (%)</label>
+              <input type="number" step="0.1" min="0" value={form.tax_rate} onChange={e => setForm(f => ({ ...f, tax_rate: e.target.value }))} className={inputCls} placeholder="10" />
+            </div>
+            <div>
+              <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Invoice number prefix</label>
+              <input value={form.invoice_prefix} onChange={e => setForm(f => ({ ...f, invoice_prefix: e.target.value }))} className={inputCls} placeholder="INV-" />
+            </div>
+            <div>
+              <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Currency symbol</label>
+              <input value={form.currency_symbol} onChange={e => setForm(f => ({ ...f, currency_symbol: e.target.value }))} className={inputCls} placeholder="$" maxLength={3} />
+            </div>
+            <div>
+              <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Date format</label>
+              <select value={form.date_format} onChange={e => setForm(f => ({ ...f, date_format: e.target.value }))} className={inputCls}>
+                <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+                <option value="DD/MM/YYYY">DD/MM/YYYY</option>
+                <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Appearance */}
+        <div className="notion-card">
+          <h2 className="font-semibold text-notion-text dark:text-[#e6e6e4] mb-4">Appearance</h2>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-notion-text dark:text-[#e6e6e4]">Dark mode</p>
+              <p className="text-xs text-notion-secondary dark:text-[#888886]">Toggle dark or light theme</p>
+            </div>
+            <button
+              type="button"
+              onClick={toggle}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${dark ? 'bg-notion-accent' : 'bg-notion-border dark:bg-[#3a3a3a]'}`}
+            >
+              <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${dark ? 'translate-x-6' : 'translate-x-1'}`} />
+            </button>
+          </div>
+        </div>
+
+        {/* Data */}
+        <div className="notion-card space-y-3">
+          <h2 className="font-semibold text-notion-text dark:text-[#e6e6e4]">Data</h2>
+          <div className="flex gap-3">
+            <button type="button" onClick={() => settingsApi.export()} className="btn-ghost text-sm">
+              ⬇ Export JSON backup
+            </button>
+            <label className="btn-ghost text-sm cursor-pointer">
+              ⬆ Import JSON backup
+              <input type="file" accept=".json" className="hidden" onChange={handleImport} />
+            </label>
+          </div>
+          <p className="text-xs text-notion-secondary dark:text-[#888886]">
+            Export all your data as a JSON file. Import to restore from a backup.
+          </p>
+        </div>
+
+        <button type="submit" disabled={saving} className="btn-primary px-6 py-2">
+          {saving ? 'Saving…' : 'Save settings'}
+        </button>
+      </form>
+    </div>
+  );
+}
