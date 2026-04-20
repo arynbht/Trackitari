@@ -53,7 +53,8 @@ function ReportEditor({ report, clients, onSave, onClose }) {
     onSave({ ...form, total_hours: totalHours, tasks, client_id: form.client_id || null });
   }
 
-  const inputCls = 'w-full px-2 py-1.5 text-sm border border-notion-border dark:border-[#3a3a3a] rounded-md bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4] focus:outline-none focus:border-notion-accent';
+  const baseInputCls = 'px-2 py-1.5 text-sm border border-notion-border dark:border-[#3a3a3a] rounded-md bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4] focus:outline-none focus:border-notion-accent';
+  const inputCls = 'w-full ' + baseInputCls;
   const textareaCls = inputCls + ' resize-none';
 
   return (
@@ -85,14 +86,14 @@ function ReportEditor({ report, clients, onSave, onClose }) {
                 value={task.description}
                 onChange={e => updateTask(i, 'description', e.target.value)}
                 placeholder="Task description"
-                className={inputCls + ' flex-1'}
+                className={baseInputCls + ' flex-1'}
               />
               <input
                 type="number" step="0.25" min="0"
                 value={task.hours}
                 onChange={e => updateTask(i, 'hours', e.target.value)}
                 placeholder="hrs"
-                className={inputCls + ' w-20'}
+                className={baseInputCls + ' w-20'}
               />
               {form.tasks.length > 1 && (
                 <button type="button" onClick={() => removeTask(i)}

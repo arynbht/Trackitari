@@ -111,7 +111,52 @@ export default function TimeLog() {
   const [filters, setFilters] = useState({ client_id: '', date_from: '', date_to: '', status: '' });
   const [sort, setSort] = useState({ key: 'date', dir: 'desc' });
   const [slashMenu, setSlashMenu] = useState(false);
+  
+  // Timer state
+  const [timerActive, setTimerActive] = useState(false);
+  const [timerStart, setTimerStart] = useState(null);
+  const [elapsed, setElapsed] = useState(0);
   const toast = useToast();
+
+  useEffect(() => {
+    let interval;
+    if (timerActive && timerStart) {
+      interval = setInterval(() => {
+        setElapsed(Math.floor((new Date() - timerStart) / 1000));
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [timerActive, timerStart]);
+
+  function formatElapsed(seconds) {
+    const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
+    const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
+    const s = (seconds % 60).toString().padStart(2, '0');
+    return `${h}:${m}:${s}`;
+  }
+
+  function handleStartTimer() {
+    setTimerStart(new Date());
+    setTimerActive(true);
+  }
+
+  function handleStopTimer() {
+    setTimerActive(false);
+    const end = new Date();
+    
+    const formatTimeInput = (d) => d.toTimeString().slice(0,5);
+    const decimalHours = (elapsed / 3600).toFixed(2);
+    
+    setEditing({
+      start_time: formatTimeInput(timerStart),
+      end_time: formatTimeInput(end),
+      hours: decimalHours
+    });
+    setShowModal(true);
+    
+    setTimerStart(null);
+    setElapsed(0);
+  }
 
   async function load() {
     const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
@@ -126,7 +171,7 @@ export default function TimeLog() {
 
   async function handleSave(data) {
     try {
-      if (editing) {
+      if (editing?.id) {
         const updated = await timeEntries.update(editing.id, data);
         setEntries(e => e.map(x => x.id === updated.id ? updated : x));
         toast('Entry updated');
@@ -204,7 +249,21 @@ export default function TimeLog() {
               Mark {selected.size} as Invoiced
             </button>
           )}
-          <div className="relative">
+          {timerActive ? (
+            <div className="flex items-center gap-2 bg-red-50 dark:bg-red-900/20 text-red-600 rounded-md px-3 py-1.5 text-sm font-medium border border-red-200 dark:border-red-900/50">
+              <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+              <span className="font-mono min-w-[60px] inline-block text-center">{formatElapsed(elapsed)}</span>
+              <button onClick={handleStopTimer} className="ml-2 hover:text-red-800 transition-colors">
+                Clock Out
+              </button>
+            </div>
+          ) : (
+            <button onClick={handleStartTimer} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
+              ▶ Start Timer
+            </button>
+          )}
+
+          <div className="relative border-l border-notion-border dark:border-[#2f2f2f] pl-2 ml-1">
             <button onClick={() => setSlashMenu(s => !s)} className="btn-ghost text-xs" title="Commands">/</button>
             {slashMenu && (
               <div className="absolute right-0 top-8 z-50">
@@ -328,7 +387,7 @@ export default function TimeLog() {
         </table>
       </div>
 
-      <Modal open={showModal} onClose={() => { setShowModal(false); setEditing(null); }} title={editing ? 'Edit Time Entry' : 'New Time Entry'} size="lg">
+      <Modal open={showModal} onClose={() => { setShowModal(false); setEditing(null); }} title={editing?.id ? 'Edit Time Entry' : 'New Time Entry'} size="lg">
         <EntryForm
           initial={editing || {}}
           clients={clients}
