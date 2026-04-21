@@ -6,6 +6,7 @@ import Modal from '../components/ui/Modal.jsx';
 import SlashMenu from '../components/ui/SlashMenu.jsx';
 import Breadcrumb from '../components/layout/Breadcrumb.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 
 const STATUS_OPTIONS = ['Uninvoiced', 'Invoiced', 'Paid'];
 const SORT_KEYS = ['date', 'client_name', 'project', 'hours', 'amount', 'status'];
@@ -111,12 +112,14 @@ export default function TimeLog() {
   const [filters, setFilters] = useState({ client_id: '', date_from: '', date_to: '', status: '' });
   const [sort, setSort] = useState({ key: 'date', dir: 'desc' });
   const [slashMenu, setSlashMenu] = useState(false);
-  
+
   // Timer state
   const [timerActive, setTimerActive] = useState(false);
   const [timerStart, setTimerStart] = useState(null);
   const [elapsed, setElapsed] = useState(0);
   const toast = useToast();
+  const { auth } = useAuth();
+  const isViewer = auth?.role === 'viewer';
 
   useEffect(() => {
     let interval;
@@ -231,10 +234,19 @@ export default function TimeLog() {
     );
   }
 
+  async function handleExportPDF() {
+    try {
+      await timeEntries.exportPDF(selected.size > 0 ? [...selected] : []);
+    } catch {
+      toast('Error generating PDF', 'error');
+    }
+  }
+
   const slashCommands = [
     { icon: '＋', label: 'New time entry', action: () => { setEditing(null); setShowModal(true); } },
     { icon: '✓', label: 'Mark selected as Invoiced', action: () => handleBulkStatus('Invoiced') },
     { icon: '⬇', label: 'Export CSV', action: () => timeEntries.exportCSV() },
+    { icon: '⎙', label: 'Export PDF', action: handleExportPDF },
   ];
 
   return (
@@ -244,12 +256,15 @@ export default function TimeLog() {
         <h1 className="page-title">Time Log</h1>
         <div className="flex items-center gap-2">
           <button onClick={() => timeEntries.exportCSV()} className="btn-ghost text-xs">⬇ CSV</button>
-          {selected.size > 0 && (
+          <button onClick={handleExportPDF} className="btn-ghost text-xs" title={selected.size > 0 ? `Export ${selected.size} selected as PDF` : 'Export all as PDF'}>
+            ⎙ PDF{selected.size > 0 ? ` (${selected.size})` : ''}
+          </button>
+          {!isViewer && selected.size > 0 && (
             <button onClick={() => handleBulkStatus('Invoiced')} className="btn-ghost text-xs">
               Mark {selected.size} as Invoiced
             </button>
           )}
-          {timerActive ? (
+          {!isViewer && (timerActive ? (
             <div className="flex items-center gap-2 bg-red-50 dark:bg-red-900/20 text-red-600 rounded-md px-3 py-1.5 text-sm font-medium border border-red-200 dark:border-red-900/50">
               <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
               <span className="font-mono min-w-[60px] inline-block text-center">{formatElapsed(elapsed)}</span>
@@ -261,17 +276,20 @@ export default function TimeLog() {
             <button onClick={handleStartTimer} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
               ▶ Start Timer
             </button>
-          )}
-
-          <div className="relative border-l border-notion-border dark:border-[#2f2f2f] pl-2 ml-1">
-            <button onClick={() => setSlashMenu(s => !s)} className="btn-ghost text-xs" title="Commands">/</button>
-            {slashMenu && (
-              <div className="absolute right-0 top-8 z-50">
-                <SlashMenu commands={slashCommands} onClose={() => setSlashMenu(false)} />
+          ))}
+          {!isViewer && (
+            <>
+              <div className="relative border-l border-notion-border dark:border-[#2f2f2f] pl-2 ml-1">
+                <button onClick={() => setSlashMenu(s => !s)} className="btn-ghost text-xs" title="Commands">/</button>
+                {slashMenu && (
+                  <div className="absolute right-0 top-8 z-50">
+                    <SlashMenu commands={slashCommands} onClose={() => setSlashMenu(false)} />
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-          <button onClick={() => { setEditing(null); setShowModal(true); }} className="btn-primary">+ New entry</button>
+              <button onClick={() => { setEditing(null); setShowModal(true); }} className="btn-primary">+ New entry</button>
+            </>
+          )}
         </div>
       </div>
 
@@ -302,12 +320,14 @@ export default function TimeLog() {
         <table className="notion-table">
           <thead>
             <tr>
-              <th className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] bg-notion-sidebar dark:bg-[#252525] w-8">
-                <input type="checkbox"
-                  checked={selected.size === entries.length && entries.length > 0}
-                  onChange={e => setSelected(e.target.checked ? new Set(entries.map(x => x.id)) : new Set())}
-                  className="rounded" />
-              </th>
+              {!isViewer && (
+                <th className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] bg-notion-sidebar dark:bg-[#252525] w-8">
+                  <input type="checkbox"
+                    checked={selected.size === entries.length && entries.length > 0}
+                    onChange={e => setSelected(e.target.checked ? new Set(entries.map(x => x.id)) : new Set())}
+                    className="rounded" />
+                </th>
+              )}
               <SortTh k="date" label="Date" />
               <SortTh k="client_name" label="Client" />
               <SortTh k="project" label="Project" />
@@ -316,35 +336,43 @@ export default function TimeLog() {
               <SortTh k="hours" label="Hours" />
               <SortTh k="amount" label="Amount" />
               <SortTh k="status" label="Status" />
-              <th className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] bg-notion-sidebar dark:bg-[#252525] w-16"></th>
+              {!isViewer && <th className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] bg-notion-sidebar dark:bg-[#252525] w-16"></th>}
             </tr>
           </thead>
           <tbody>
             {loading && (
-              <tr><td colSpan={10} className="text-center py-8 text-notion-secondary dark:text-[#888886]">Loading…</td></tr>
+              <tr><td colSpan={isViewer ? 8 : 10} className="text-center py-8 text-notion-secondary dark:text-[#888886]">Loading…</td></tr>
             )}
             {!loading && sorted.length === 0 && (
-              <tr><td colSpan={10} className="text-center py-8 text-notion-secondary dark:text-[#888886]">No entries found.</td></tr>
+              <tr><td colSpan={isViewer ? 8 : 10} className="text-center py-8 text-notion-secondary dark:text-[#888886]">No entries found.</td></tr>
             )}
             {sorted.map(entry => (
               <tr key={entry.id} className="group">
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f]">
-                  <input type="checkbox"
-                    checked={selected.has(entry.id)}
-                    onChange={e => setSelected(s => { const n = new Set(s); e.target.checked ? n.add(entry.id) : n.delete(entry.id); return n; })}
-                    className="rounded" />
-                </td>
+                {!isViewer && (
+                  <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f]">
+                    <input type="checkbox"
+                      checked={selected.has(entry.id)}
+                      onChange={e => setSelected(s => { const n = new Set(s); e.target.checked ? n.add(entry.id) : n.delete(entry.id); return n; })}
+                      className="rounded" />
+                  </td>
+                )}
                 <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] whitespace-nowrap text-sm">
-                  <InlineEdit value={entry.date} type="date" onChange={v => handleInlineUpdate(entry.id, 'date', v)} />
+                  {isViewer
+                    ? entry.date
+                    : <InlineEdit value={entry.date} type="date" onChange={v => handleInlineUpdate(entry.id, 'date', v)} />}
                 </td>
                 <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-sm">
                   {entry.client_name || <span className="text-notion-secondary dark:text-[#888886]">—</span>}
                 </td>
                 <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-sm">
-                  <InlineEdit value={entry.project} onChange={v => handleInlineUpdate(entry.id, 'project', v)} placeholder="—" />
+                  {isViewer
+                    ? (entry.project || <span className="text-notion-secondary dark:text-[#888886]">—</span>)
+                    : <InlineEdit value={entry.project} onChange={v => handleInlineUpdate(entry.id, 'project', v)} placeholder="—" />}
                 </td>
                 <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-sm max-w-[180px]">
-                  <InlineEdit value={entry.task} onChange={v => handleInlineUpdate(entry.id, 'task', v)} placeholder="—" />
+                  {isViewer
+                    ? (entry.task || <span className="text-notion-secondary dark:text-[#888886]">—</span>)
+                    : <InlineEdit value={entry.task} onChange={v => handleInlineUpdate(entry.id, 'task', v)} placeholder="—" />}
                 </td>
                 <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-xs text-notion-secondary dark:text-[#888886] whitespace-nowrap">
                   {entry.start_time || '—'} {entry.end_time ? `→ ${entry.end_time}` : ''}
@@ -356,31 +384,35 @@ export default function TimeLog() {
                   {formatCurrency(entry.amount)}
                 </td>
                 <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f]">
-                  <InlineEdit
-                    value={entry.status}
-                    onChange={v => handleInlineUpdate(entry.id, 'status', v)}
-                    options={STATUS_OPTIONS.map(s => ({ value: s, label: s }))}
-                    className="text-xs"
-                  />
+                  {isViewer
+                    ? <span className="text-xs">{entry.status}</span>
+                    : <InlineEdit
+                        value={entry.status}
+                        onChange={v => handleInlineUpdate(entry.id, 'status', v)}
+                        options={STATUS_OPTIONS.map(s => ({ value: s, label: s }))}
+                        className="text-xs"
+                      />}
                 </td>
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f]">
-                  <div className="row-actions flex gap-1">
-                    <button onClick={() => { setEditing(entry); setShowModal(true); }}
-                      className="p-1 text-xs text-notion-secondary hover:text-notion-accent" title="Edit">✏</button>
-                    <button onClick={() => handleDelete(entry.id)}
-                      className="p-1 text-xs text-notion-secondary hover:text-red-500" title="Delete">✕</button>
-                  </div>
-                </td>
+                {!isViewer && (
+                  <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f]">
+                    <div className="row-actions flex gap-1">
+                      <button onClick={() => { setEditing(entry); setShowModal(true); }}
+                        className="p-1 text-xs text-notion-secondary hover:text-notion-accent" title="Edit">✏</button>
+                      <button onClick={() => handleDelete(entry.id)}
+                        className="p-1 text-xs text-notion-secondary hover:text-red-500" title="Delete">✕</button>
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
           {!loading && entries.length > 0 && (
             <tfoot>
               <tr className="bg-notion-sidebar dark:bg-[#252525]">
-                <td colSpan={6} className="py-2 px-3 text-xs font-medium text-notion-secondary dark:text-[#888886] text-right border-t border-notion-border dark:border-[#2f2f2f]">Totals</td>
+                <td colSpan={isViewer ? 5 : 6} className="py-2 px-3 text-xs font-medium text-notion-secondary dark:text-[#888886] text-right border-t border-notion-border dark:border-[#2f2f2f]">Totals</td>
                 <td className="py-2 px-3 text-sm font-semibold border-t border-notion-border dark:border-[#2f2f2f]">{formatHours(totals.total_hours)}</td>
                 <td className="py-2 px-3 text-sm font-semibold border-t border-notion-border dark:border-[#2f2f2f]">{formatCurrency(totals.total_amount)}</td>
-                <td colSpan={2} className="border-t border-notion-border dark:border-[#2f2f2f]"></td>
+                <td colSpan={isViewer ? 1 : 2} className="border-t border-notion-border dark:border-[#2f2f2f]"></td>
               </tr>
             </tfoot>
           )}

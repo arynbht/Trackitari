@@ -4,6 +4,45 @@ import Breadcrumb from '../components/layout/Breadcrumb.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 
+function PasswordField({ label, type, onSave }) {
+  const [value, setValue] = useState('');
+  const [saving, setSaving] = useState(false);
+  const toast = useToast();
+
+  async function handleSave(e) {
+    e.preventDefault();
+    if (!value) return;
+    setSaving(true);
+    try {
+      await settingsApi.changePassword(type, value);
+      setValue('');
+      toast(`${label} updated`);
+    } catch (err) {
+      toast(err.error || 'Error updating password', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSave} className="flex gap-2 items-end">
+      <div className="flex-1">
+        <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">{label}</label>
+        <input
+          type="password"
+          value={value}
+          onChange={e => setValue(e.target.value)}
+          placeholder="New password"
+          className="w-full px-3 py-2 text-sm border border-notion-border dark:border-[#3a3a3a] rounded-lg bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4] focus:outline-none focus:border-notion-accent"
+        />
+      </div>
+      <button type="submit" disabled={saving || !value} className="btn-primary py-2 px-4 text-sm">
+        {saving ? 'Saving…' : 'Update'}
+      </button>
+    </form>
+  );
+}
+
 export default function Settings() {
   const [form, setForm] = useState({
     your_name: '', business_name: '', address: '', email: '', phone: '',
@@ -42,11 +81,7 @@ export default function Settings() {
     reader.onload = async (ev) => {
       try {
         const data = JSON.parse(ev.target.result);
-        await fetch('/api/settings/import', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data),
-        });
+        await settingsApi.import(data);
         toast('Data imported successfully');
       } catch {
         toast('Import failed — invalid file', 'error');
@@ -163,6 +198,18 @@ export default function Settings() {
           {saving ? 'Saving…' : 'Save settings'}
         </button>
       </form>
+
+      {/* Security — separate from main form, not submitted with it */}
+      <div className="notion-card space-y-4 max-w-2xl mt-6">
+        <div>
+          <h2 className="font-semibold text-notion-text dark:text-[#e6e6e4]">Security</h2>
+          <p className="text-xs text-notion-secondary dark:text-[#888886] mt-0.5">
+            Admin password gives full access. Viewer password gives read-only access to Dashboard, Time Log, and Daily Reports.
+          </p>
+        </div>
+        <PasswordField label="Admin password" type="admin" />
+        <PasswordField label="Viewer password" type="viewer" />
+      </div>
     </div>
   );
 }

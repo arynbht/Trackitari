@@ -5,7 +5,9 @@ const { getDb } = require('../db/database');
 router.get('/', (req, res) => {
   const db = getDb();
   const rows = db.prepare('SELECT key, value FROM settings').all();
-  const settings = Object.fromEntries(rows.map(r => [r.key, r.value]));
+  const settings = Object.fromEntries(
+    rows.filter(r => !r.key.endsWith('_password')).map(r => [r.key, r.value])
+  );
   res.json(settings);
 });
 
@@ -13,11 +15,15 @@ router.put('/', (req, res) => {
   const db = getDb();
   const update = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
   const updateAll = db.transaction((data) => {
-    Object.entries(data).forEach(([key, value]) => update.run(key, String(value)));
+    Object.entries(data)
+      .filter(([key]) => !key.endsWith('_password'))
+      .forEach(([key, value]) => update.run(key, String(value)));
   });
   updateAll(req.body);
   const rows = db.prepare('SELECT key, value FROM settings').all();
-  res.json(Object.fromEntries(rows.map(r => [r.key, r.value])));
+  res.json(Object.fromEntries(
+    rows.filter(r => !r.key.endsWith('_password')).map(r => [r.key, r.value])
+  ));
 });
 
 router.get('/export', (req, res) => {

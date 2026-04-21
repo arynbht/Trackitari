@@ -2,10 +2,32 @@ import axios from 'axios';
 
 const api = axios.create({ baseURL: '/api' });
 
+function getToken() {
+  return localStorage.getItem('invoiceos_token');
+}
+
+api.interceptors.request.use(config => {
+  const token = getToken();
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
 api.interceptors.response.use(
   res => res.data,
-  err => Promise.reject(err.response?.data || err)
+  err => {
+    if (err.response?.status === 401) {
+      localStorage.removeItem('invoiceos_token');
+      localStorage.removeItem('invoiceos_role');
+      window.location.reload();
+    }
+    return Promise.reject(err.response?.data || err);
+  }
 );
+
+function tokenParam() {
+  const token = getToken();
+  return token ? `?token=${encodeURIComponent(token)}` : '';
+}
 
 export const dashboard = {
   get: () => api.get('/dashboard'),
@@ -25,7 +47,27 @@ export const timeEntries = {
   update: (id, data) => api.put(`/time-entries/${id}`, data),
   delete: (id) => api.delete(`/time-entries/${id}`),
   bulkStatus: (ids, status) => api.patch('/time-entries/bulk-status', { ids, status }),
-  exportCSV: () => window.open('/api/time-entries/export/csv', '_blank'),
+  exportCSV: () => window.open(`/api/time-entries/export/csv${tokenParam()}`, '_blank'),
+  exportPDF: async (ids) => {
+    const res = await fetch('/api/time-entries/export/pdf', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),
+      },
+      body: JSON.stringify({ ids }),
+    });
+    if (!res.ok) throw new Error('PDF generation failed');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'time-report.pdf';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  },
 };
 
 export const dailyReports = {
@@ -57,7 +99,9 @@ export const files = {
 export const settings = {
   get: () => api.get('/settings'),
   update: (data) => api.put('/settings', data),
-  export: () => window.open('/api/settings/export', '_blank'),
+  export: () => window.open(`/api/settings/export${tokenParam()}`, '_blank'),
+  import: (data) => api.post('/settings/import', data),
+  changePassword: (type, new_password) => api.post('/auth/change-password', { type, new_password }),
 };
 
 export default api;

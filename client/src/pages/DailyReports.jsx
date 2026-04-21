@@ -4,6 +4,7 @@ import { formatDate, todayISO } from '../utils/formatters.js';
 import Modal from '../components/ui/Modal.jsx';
 import Breadcrumb from '../components/layout/Breadcrumb.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 
 function ReportEditor({ report, clients, onSave, onClose }) {
   const [form, setForm] = useState({
@@ -147,6 +148,8 @@ export default function DailyReports() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const toast = useToast();
+  const { auth } = useAuth();
+  const isViewer = auth?.role === 'viewer';
 
   async function load(q = '') {
     const [rpts, cls] = await Promise.all([
@@ -209,7 +212,9 @@ export default function DailyReports() {
       <Breadcrumb items={[{ label: 'Daily Reports' }]} />
       <div className="flex items-center justify-between mb-2">
         <h1 className="page-title">Daily Reports</h1>
-        <button onClick={() => { setEditing(null); setShowModal(true); }} className="btn-primary">+ New report</button>
+        {!isViewer && (
+          <button onClick={() => { setEditing(null); setShowModal(true); }} className="btn-primary">+ New report</button>
+        )}
       </div>
 
       <div className="flex gap-4 h-[calc(100vh-160px)]">
@@ -261,10 +266,12 @@ export default function DailyReports() {
                     <p className="text-sm text-notion-secondary dark:text-[#888886] mt-0.5">{selected.client_name}</p>
                   )}
                 </div>
-                <div className="flex gap-2">
-                  <button onClick={() => { setEditing(selected); setShowModal(true); }} className="btn-ghost text-xs">Edit</button>
-                  <button onClick={() => handleDelete(selected.id)} className="btn-danger text-xs">Delete</button>
-                </div>
+                {!isViewer && (
+                  <div className="flex gap-2">
+                    <button onClick={() => { setEditing(selected); setShowModal(true); }} className="btn-ghost text-xs">Edit</button>
+                    <button onClick={() => handleDelete(selected.id)} className="btn-danger text-xs">Delete</button>
+                  </div>
+                )}
               </div>
 
               {/* Tasks */}

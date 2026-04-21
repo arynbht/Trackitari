@@ -141,7 +141,13 @@ router.post('/:id/generate-pdf', async (req, res) => {
   `).get(req.params.id);
   if (!invoice) return res.status(404).json({ error: 'Not found' });
 
-  const items = db.prepare('SELECT * FROM invoice_items WHERE invoice_id = ?').all(req.params.id);
+  const items = db.prepare(`
+    SELECT ii.*, te.date as entry_date, te.project as entry_project
+    FROM invoice_items ii
+    LEFT JOIN time_entries te ON ii.time_entry_id = te.id
+    WHERE ii.invoice_id = ?
+    ORDER BY te.date ASC, ii.id ASC
+  `).all(req.params.id);
   const settingsRows = db.prepare('SELECT key, value FROM settings').all();
   const settings = Object.fromEntries(settingsRows.map(r => [r.key, r.value]));
 

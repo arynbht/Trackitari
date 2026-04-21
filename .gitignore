@@ -1,1 +1,12 @@
-node_modules
+node_modules/
+client/node_modules/
+server/node_modules/
+client/dist/
+server/uploads/invoices/
+server/uploads/reports/
+server/uploads/misc/
+server/invoiceos.db
+server/invoiceos.db-shm
+server/invoiceos.db-wal
+.env
+.env.local

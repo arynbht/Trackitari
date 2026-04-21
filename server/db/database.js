@@ -1,8 +1,17 @@
 const Database = require('better-sqlite3');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 
-const DB_PATH = path.join(__dirname, '..', 'invoiceos.db');
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+const DB_PATH = process.env.DATA_DIR
+  ? path.join(process.env.DATA_DIR, 'invoiceos.db')
+  : path.join(__dirname, '..', 'invoiceos.db');
 
 let db;
 
@@ -12,6 +21,7 @@ function getDb() {
     db.pragma('journal_mode = WAL');
     db.pragma('foreign_keys = ON');
     migrate(db);
+    initPasswords(db);
   }
   return db;
 }
@@ -119,6 +129,17 @@ function migrate(db) {
       ('date_format', 'MM/DD/YYYY'),
       ('dark_mode', 'false');
   `);
+}
+
+function initPasswords(db) {
+  const adminRow = db.prepare("SELECT value FROM settings WHERE key = 'admin_password'").get();
+  if (!adminRow) {
+    db.prepare("INSERT INTO settings (key, value) VALUES ('admin_password', ?)").run(hashPassword('admin'));
+  }
+  const viewerRow = db.prepare("SELECT value FROM settings WHERE key = 'viewer_password'").get();
+  if (!viewerRow) {
+    db.prepare("INSERT INTO settings (key, value) VALUES ('viewer_password', ?)").run(hashPassword('viewer'));
+  }
 }
 
 module.exports = { getDb };

@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { getDb } = require('../db/database');
+const { generateTimeLogPDF } = require('../services/pdfService');
 
 router.get('/', (req, res) => {
   const db = getDb();
@@ -54,6 +55,42 @@ router.get('/export/csv', (req, res) => {
   res.setHeader('Content-Type', 'text/csv');
   res.setHeader('Content-Disposition', 'attachment; filename="time-entries.csv"');
   res.send(csv);
+});
+
+router.post('/export/pdf', async (req, res) => {
+  const db = getDb();
+  const { ids } = req.body;
+
+  let entries;
+  if (Array.isArray(ids) && ids.length > 0) {
+    const placeholders = ids.map(() => '?').join(',');
+    entries = db.prepare(`
+      SELECT te.*, c.name as client_name
+      FROM time_entries te
+      LEFT JOIN clients c ON te.client_id = c.id
+      WHERE te.id IN (${placeholders})
+      ORDER BY te.date ASC
+    `).all(...ids);
+  } else {
+    entries = db.prepare(`
+      SELECT te.*, c.name as client_name
+      FROM time_entries te
+      LEFT JOIN clients c ON te.client_id = c.id
+      ORDER BY te.date ASC
+    `).all();
+  }
+
+  const settingsRows = db.prepare('SELECT key, value FROM settings').all();
+  const settings = Object.fromEntries(settingsRows.map(r => [r.key, r.value]));
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', 'attachment; filename="time-report.pdf"');
+
+  try {
+    await generateTimeLogPDF({ entries, settings }, res);
+  } catch (err) {
+    if (!res.headersSent) res.status(500).json({ error: 'PDF generation failed' });
+  }
 });
 
 router.post('/', (req, res) => {

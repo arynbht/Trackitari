@@ -1,7 +1,8 @@
 import { NavLink } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
 
-const NAV = [
+const ADMIN_NAV = [
   { to: '/dashboard', icon: '⊞', label: 'Dashboard' },
   { to: '/time-log', icon: '◷', label: 'Time Log' },
   { to: '/daily-reports', icon: '📋', label: 'Daily Reports' },
@@ -10,8 +11,18 @@ const NAV = [
   { to: '/files', icon: '📁', label: 'Files' },
 ];
 
+const VIEWER_NAV = [
+  { to: '/dashboard', icon: '⊞', label: 'Dashboard' },
+  { to: '/time-log', icon: '◷', label: 'Time Log' },
+  { to: '/daily-reports', icon: '📋', label: 'Daily Reports' },
+];
+
 export default function Sidebar({ collapsed, setCollapsed }) {
   const { dark, toggle } = useTheme();
+  const { auth, logout } = useAuth();
+
+  const isViewer = auth?.role === 'viewer';
+  const NAV = isViewer ? VIEWER_NAV : ADMIN_NAV;
 
   return (
     <aside className={`
@@ -33,6 +44,13 @@ export default function Sidebar({ collapsed, setCollapsed }) {
         </button>
       </div>
 
+      {/* Viewer badge */}
+      {isViewer && !collapsed && (
+        <div className="mx-2 mt-2 px-2 py-1 rounded bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40">
+          <p className="text-xs text-amber-700 dark:text-amber-400 font-medium">View only</p>
+        </div>
+      )}
+
       {/* Nav */}
       <nav className="flex-1 py-2 px-1.5 overflow-y-auto">
         {NAV.map(({ to, icon, label }) => (
@@ -52,16 +70,18 @@ export default function Sidebar({ collapsed, setCollapsed }) {
 
       {/* Footer */}
       <div className={`py-2 px-1.5 border-t border-notion-border dark:border-[#2f2f2f]`}>
-        <NavLink
-          to="/settings"
-          className={({ isActive }) =>
-            `sidebar-item ${isActive ? 'active' : ''} ${collapsed ? 'justify-center px-0' : ''}`
-          }
-          title={collapsed ? 'Settings' : undefined}
-        >
-          <span className="text-base leading-none">⚙</span>
-          {!collapsed && <span className="truncate">Settings</span>}
-        </NavLink>
+        {!isViewer && (
+          <NavLink
+            to="/settings"
+            className={({ isActive }) =>
+              `sidebar-item ${isActive ? 'active' : ''} ${collapsed ? 'justify-center px-0' : ''}`
+            }
+            title={collapsed ? 'Settings' : undefined}
+          >
+            <span className="text-base leading-none">⚙</span>
+            {!collapsed && <span className="truncate">Settings</span>}
+          </NavLink>
+        )}
         <button
           onClick={toggle}
           className={`sidebar-item w-full ${collapsed ? 'justify-center px-0' : ''}`}
@@ -69,6 +89,14 @@ export default function Sidebar({ collapsed, setCollapsed }) {
         >
           <span className="text-base leading-none">{dark ? '☀' : '🌙'}</span>
           {!collapsed && <span className="truncate">{dark ? 'Light mode' : 'Dark mode'}</span>}
+        </button>
+        <button
+          onClick={logout}
+          className={`sidebar-item w-full ${collapsed ? 'justify-center px-0' : ''}`}
+          title="Sign out"
+        >
+          <span className="text-base leading-none">⎋</span>
+          {!collapsed && <span className="truncate">Sign out</span>}
         </button>
       </div>
     </aside>
