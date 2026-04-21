@@ -24,9 +24,11 @@ app.use('/uploads', express.static(uploadBase));
 // Public health check (no auth required)
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
-// Auth
+// Auth routes (public — no token required)
 app.use('/api/auth', require('./routes/auth'));
-app.use(require('./middleware/auth'));
+
+// All other /api/* routes require a valid token
+app.use('/api', require('./middleware/auth'));
 
 // Routes
 app.use('/api/dashboard', require('./routes/dashboard'));

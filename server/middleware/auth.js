@@ -1,12 +1,10 @@
 const jwt = require('jsonwebtoken');
 const JWT_SECRET = process.env.JWT_SECRET || 'invoiceos-dev-secret-change-me';
 
-// POST routes allowed for viewers (read-only exports)
-const VIEWER_ALLOWED_POSTS = ['/api/time-entries/export/pdf'];
+// When mounted at /api, req.path is relative (e.g. /time-entries/export/pdf)
+const VIEWER_ALLOWED_POSTS = ['/time-entries/export/pdf'];
 
 module.exports = function authMiddleware(req, res, next) {
-  if (req.path.startsWith('/api/auth')) return next();
-
   const authHeader = req.headers.authorization;
   const token = (authHeader && authHeader.startsWith('Bearer '))
     ? authHeader.slice(7)
