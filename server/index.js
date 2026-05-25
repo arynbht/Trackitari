@@ -6,8 +6,22 @@ const { initDb } = require('./db/database');
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+// Start DB init immediately at cold-start; share the promise across all requests
+const dbReady = initDb();
+
 app.use(cors());
 app.use(express.json());
+
+// Block requests until DB is ready (only matters on the first cold-start request)
+app.use(async (req, res, next) => {
+  try {
+    await dbReady;
+    next();
+  } catch (err) {
+    console.error('DB init failed:', err);
+    res.status(503).json({ error: 'Service unavailable' });
+  }
+});
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
@@ -27,15 +41,10 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: err.message });
 });
 
-initDb().then(() => {
-  if (process.env.NODE_ENV !== 'production') {
-    app.listen(PORT, () => {
-      console.log(`InvoiceOS server running on http://localhost:${PORT}`);
-    });
-  }
-}).catch(err => {
-  console.error('Failed to initialize database:', err);
-  process.exit(1);
-});
+if (process.env.NODE_ENV !== 'production') {
+  dbReady
+    .then(() => app.listen(PORT, () => console.log(`InvoiceOS server running on http://localhost:${PORT}`)))
+    .catch(err => { console.error('Failed to initialize database:', err); process.exit(1); });
+}
 
 module.exports = app;
