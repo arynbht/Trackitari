@@ -1,82 +1,75 @@
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
-const { getDb } = require('../db/database');
+const { put, del } = require('@vercel/blob');
+const { db } = require('../db/database');
 
 const ALLOWED_TYPES = [
   'application/pdf', 'image/png', 'image/jpeg',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'text/plain', 'text/csv', 'application/zip'
+  'text/plain', 'text/csv', 'application/zip',
 ];
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    const sub = req.query.type === 'report' ? 'reports'
-      : req.query.type === 'invoice' ? 'invoices' : 'misc';
-    const dir = path.join(__dirname, '..', 'uploads', sub);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    cb(null, dir);
-  },
-  filename: (req, file, cb) => {
-    const unique = `${Date.now()}-${file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-    cb(null, unique);
-  }
-});
-
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     if (ALLOWED_TYPES.includes(file.mimetype)) cb(null, true);
     else cb(new Error(`File type ${file.mimetype} not allowed`));
-  }
+  },
 });
 
-router.get('/', (req, res) => {
-  const db = getDb();
-  const files = db.prepare(`
-    SELECT a.*,
-      CASE WHEN a.report_id IS NOT NULL THEN 'Report' WHEN a.invoice_id IS NOT NULL THEN 'Invoice' ELSE 'Misc' END as associated_type,
-      CASE WHEN a.report_id IS NOT NULL THEN dr.date WHEN a.invoice_id IS NOT NULL THEN i.invoice_number ELSE NULL END as associated_label
-    FROM attachments a
-    LEFT JOIN daily_reports dr ON a.report_id = dr.id
-    LEFT JOIN invoices i ON a.invoice_id = i.id
-    ORDER BY a.uploaded_at DESC
-  `).all();
-  res.json(files);
+router.get('/', async (req, res, next) => {
+  try {
+    const { rows: files } = await db.execute(`
+      SELECT a.*,
+        CASE WHEN a.report_id IS NOT NULL THEN 'Report' WHEN a.invoice_id IS NOT NULL THEN 'Invoice' ELSE 'Misc' END as associated_type,
+        CASE WHEN a.report_id IS NOT NULL THEN dr.date WHEN a.invoice_id IS NOT NULL THEN i.invoice_number ELSE NULL END as associated_label
+      FROM attachments a
+      LEFT JOIN daily_reports dr ON a.report_id = dr.id
+      LEFT JOIN invoices i ON a.invoice_id = i.id
+      ORDER BY a.uploaded_at DESC
+    `);
+    res.json(files);
+  } catch (err) { next(err); }
 });
 
-router.post('/upload', upload.single('file'), (req, res) => {
+router.post('/upload', upload.single('file'), async (req, res, next) => {
   if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
-  const db = getDb();
-  const { report_id, invoice_id } = req.body;
-  const sub = req.query.type === 'report' ? 'reports'
-    : req.query.type === 'invoice' ? 'invoices' : 'misc';
-  const filepath = path.join('uploads', sub, req.file.filename);
+  try {
+    const { report_id, invoice_id } = req.body;
+    const sub = req.query.type === 'report' ? 'reports'
+      : req.query.type === 'invoice' ? 'invoices' : 'misc';
+    const uniqueName = `${sub}/${Date.now()}-${req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
 
-  const result = db.prepare(`
-    INSERT INTO attachments (report_id, invoice_id, filename, filepath, filetype, size)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `).run(report_id || null, invoice_id || null, req.file.originalname, filepath, req.file.mimetype, req.file.size);
+    const blob = await put(uniqueName, req.file.buffer, {
+      access: 'public',
+      contentType: req.file.mimetype,
+    });
 
-  res.status(201).json(db.prepare('SELECT * FROM attachments WHERE id = ?').get(result.lastInsertRowid));
+    const result = await db.execute({
+      sql: 'INSERT INTO attachments (report_id, invoice_id, filename, filepath, filetype, size) VALUES (?, ?, ?, ?, ?, ?)',
+      args: [report_id || null, invoice_id || null, req.file.originalname, blob.url, req.file.mimetype, req.file.size],
+    });
+    const id = Number(result.lastInsertRowid);
+    const { rows: [attachment] } = await db.execute({ sql: 'SELECT * FROM attachments WHERE id = ?', args: [id] });
+    res.status(201).json(attachment);
+  } catch (err) { next(err); }
 });
 
-router.delete('/:id', (req, res) => {
-  const db = getDb();
-  const file = db.prepare('SELECT * FROM attachments WHERE id = ?').get(req.params.id);
-  if (!file) return res.status(404).json({ error: 'Not found' });
+router.delete('/:id', async (req, res, next) => {
+  try {
+    const { rows: [file] } = await db.execute({ sql: 'SELECT * FROM attachments WHERE id = ?', args: [req.params.id] });
+    if (!file) return res.status(404).json({ error: 'Not found' });
 
-  const fullPath = path.join(__dirname, '..', file.filepath);
-  if (fs.existsSync(fullPath)) {
-    try { fs.unlinkSync(fullPath); } catch (e) { console.warn('Could not delete file:', e.message); }
-  }
+    if (file.filepath && file.filepath.startsWith('https://')) {
+      try { await del(file.filepath); } catch (e) { console.warn('Blob delete failed:', e.message); }
+    }
 
-  db.prepare('DELETE FROM attachments WHERE id = ?').run(req.params.id);
-  res.json({ success: true });
+    await db.execute({ sql: 'DELETE FROM attachments WHERE id = ?', args: [req.params.id] });
+    res.json({ success: true });
+  } catch (err) { next(err); }
 });
 
 module.exports = router;

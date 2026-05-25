@@ -1,104 +1,109 @@
 const express = require('express');
 const router = express.Router();
-const { getDb } = require('../db/database');
+const { db } = require('../db/database');
 
-router.get('/', (req, res) => {
-  const db = getDb();
-  const { q } = req.query;
-  let reports;
-  if (q) {
-    reports = db.prepare(`
-      SELECT dr.*, c.name as client_name
-      FROM daily_reports dr LEFT JOIN clients c ON dr.client_id = c.id
-      WHERE dr.summary LIKE ? OR dr.blockers LIKE ?
-      ORDER BY dr.date DESC
-    `).all(`%${q}%`, `%${q}%`);
-  } else {
-    reports = db.prepare(`
-      SELECT dr.*, c.name as client_name
-      FROM daily_reports dr LEFT JOIN clients c ON dr.client_id = c.id
-      ORDER BY dr.date DESC
-    `).all();
-  }
-  res.json(reports);
+router.get('/', async (req, res, next) => {
+  try {
+    const { q } = req.query;
+    let reports;
+    if (q) {
+      ({ rows: reports } = await db.execute({
+        sql: `SELECT dr.*, c.name as client_name FROM daily_reports dr LEFT JOIN clients c ON dr.client_id = c.id WHERE dr.summary LIKE ? OR dr.blockers LIKE ? ORDER BY dr.date DESC`,
+        args: [`%${q}%`, `%${q}%`],
+      }));
+    } else {
+      ({ rows: reports } = await db.execute(
+        `SELECT dr.*, c.name as client_name FROM daily_reports dr LEFT JOIN clients c ON dr.client_id = c.id ORDER BY dr.date DESC`
+      ));
+    }
+    res.json(reports);
+  } catch (err) { next(err); }
 });
 
-router.get('/:id', (req, res) => {
-  const db = getDb();
-  const report = db.prepare(`
-    SELECT dr.*, c.name as client_name
-    FROM daily_reports dr LEFT JOIN clients c ON dr.client_id = c.id
-    WHERE dr.id = ?
-  `).get(req.params.id);
-  if (!report) return res.status(404).json({ error: 'Not found' });
+router.get('/:id', async (req, res, next) => {
+  try {
+    const { rows: [report] } = await db.execute({
+      sql: `SELECT dr.*, c.name as client_name FROM daily_reports dr LEFT JOIN clients c ON dr.client_id = c.id WHERE dr.id = ?`,
+      args: [req.params.id],
+    });
+    if (!report) return res.status(404).json({ error: 'Not found' });
 
-  const tasks = db.prepare('SELECT * FROM report_tasks WHERE report_id = ?').all(req.params.id);
-  const attachments = db.prepare('SELECT * FROM attachments WHERE report_id = ?').all(req.params.id);
+    const { rows: tasks } = await db.execute({ sql: 'SELECT * FROM report_tasks WHERE report_id = ?', args: [req.params.id] });
+    const { rows: attachments } = await db.execute({ sql: 'SELECT * FROM attachments WHERE report_id = ?', args: [req.params.id] });
 
-  res.json({ ...report, tasks, attachments });
+    res.json({ ...report, tasks, attachments });
+  } catch (err) { next(err); }
 });
 
-router.post('/', (req, res) => {
-  const db = getDb();
-  const { date, client_id, summary = '', blockers = '', total_hours = 0, tasks = [] } = req.body;
-  if (!date) return res.status(400).json({ error: 'Date is required' });
+router.post('/', async (req, res, next) => {
+  try {
+    const { date, client_id, summary = '', blockers = '', total_hours = 0, tasks = [] } = req.body;
+    if (!date) return res.status(400).json({ error: 'Date is required' });
 
-  const existing = db.prepare('SELECT id FROM daily_reports WHERE date = ?').get(date);
-  if (existing) return res.status(409).json({ error: 'A report for this date already exists', id: existing.id });
+    const { rows: [existing] } = await db.execute({ sql: 'SELECT id FROM daily_reports WHERE date = ?', args: [date] });
+    if (existing) return res.status(409).json({ error: 'A report for this date already exists', id: existing.id });
 
-  const result = db.prepare(`
-    INSERT INTO daily_reports (date, client_id, summary, blockers, total_hours)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(date, client_id || null, summary, blockers, total_hours);
+    const result = await db.execute({
+      sql: 'INSERT INTO daily_reports (date, client_id, summary, blockers, total_hours) VALUES (?, ?, ?, ?, ?)',
+      args: [date, client_id || null, summary, blockers, total_hours],
+    });
+    const reportId = Number(result.lastInsertRowid);
 
-  const reportId = result.lastInsertRowid;
+    if (tasks.length > 0) {
+      await db.batch(tasks.map(t => ({
+        sql: 'INSERT INTO report_tasks (report_id, description, hours) VALUES (?, ?, ?)',
+        args: [reportId, t.description, t.hours || 0],
+      })), 'write');
+    }
 
-  const insertTask = db.prepare('INSERT INTO report_tasks (report_id, description, hours) VALUES (?, ?, ?)');
-  const insertTasks = db.transaction((tasks) => tasks.forEach(t => insertTask.run(reportId, t.description, t.hours || 0)));
-  insertTasks(tasks);
-
-  const report = db.prepare('SELECT * FROM daily_reports WHERE id = ?').get(reportId);
-  const savedTasks = db.prepare('SELECT * FROM report_tasks WHERE report_id = ?').all(reportId);
-  res.status(201).json({ ...report, tasks: savedTasks, attachments: [] });
+    const { rows: [report] } = await db.execute({ sql: 'SELECT * FROM daily_reports WHERE id = ?', args: [reportId] });
+    const { rows: savedTasks } = await db.execute({ sql: 'SELECT * FROM report_tasks WHERE report_id = ?', args: [reportId] });
+    res.status(201).json({ ...report, tasks: savedTasks, attachments: [] });
+  } catch (err) { next(err); }
 });
 
-router.put('/:id', (req, res) => {
-  const db = getDb();
-  const { client_id, summary, blockers, total_hours, tasks } = req.body;
-  const existing = db.prepare('SELECT * FROM daily_reports WHERE id = ?').get(req.params.id);
-  if (!existing) return res.status(404).json({ error: 'Not found' });
+router.put('/:id', async (req, res, next) => {
+  try {
+    const { rows: [existing] } = await db.execute({ sql: 'SELECT * FROM daily_reports WHERE id = ?', args: [req.params.id] });
+    if (!existing) return res.status(404).json({ error: 'Not found' });
 
-  db.prepare(`
-    UPDATE daily_reports SET client_id = ?, summary = ?, blockers = ?, total_hours = ?
-    WHERE id = ?
-  `).run(
-    client_id !== undefined ? (client_id || null) : existing.client_id,
-    summary ?? existing.summary,
-    blockers ?? existing.blockers,
-    total_hours ?? existing.total_hours,
-    req.params.id
-  );
+    const { client_id, summary, blockers, total_hours, tasks } = req.body;
+    await db.execute({
+      sql: 'UPDATE daily_reports SET client_id = ?, summary = ?, blockers = ?, total_hours = ? WHERE id = ?',
+      args: [
+        client_id !== undefined ? (client_id || null) : existing.client_id,
+        summary ?? existing.summary,
+        blockers ?? existing.blockers,
+        total_hours ?? existing.total_hours,
+        req.params.id,
+      ],
+    });
 
-  if (tasks !== undefined) {
-    db.prepare('DELETE FROM report_tasks WHERE report_id = ?').run(req.params.id);
-    const insertTask = db.prepare('INSERT INTO report_tasks (report_id, description, hours) VALUES (?, ?, ?)');
-    const insertTasks = db.transaction((tasks) => tasks.forEach(t => insertTask.run(req.params.id, t.description, t.hours || 0)));
-    insertTasks(tasks);
-  }
+    if (tasks !== undefined) {
+      await db.execute({ sql: 'DELETE FROM report_tasks WHERE report_id = ?', args: [req.params.id] });
+      if (tasks.length > 0) {
+        await db.batch(tasks.map(t => ({
+          sql: 'INSERT INTO report_tasks (report_id, description, hours) VALUES (?, ?, ?)',
+          args: [req.params.id, t.description, t.hours || 0],
+        })), 'write');
+      }
+    }
 
-  const report = db.prepare(`
-    SELECT dr.*, c.name as client_name FROM daily_reports dr
-    LEFT JOIN clients c ON dr.client_id = c.id WHERE dr.id = ?
-  `).get(req.params.id);
-  const savedTasks = db.prepare('SELECT * FROM report_tasks WHERE report_id = ?').all(req.params.id);
-  const attachments = db.prepare('SELECT * FROM attachments WHERE report_id = ?').all(req.params.id);
-  res.json({ ...report, tasks: savedTasks, attachments });
+    const { rows: [report] } = await db.execute({
+      sql: `SELECT dr.*, c.name as client_name FROM daily_reports dr LEFT JOIN clients c ON dr.client_id = c.id WHERE dr.id = ?`,
+      args: [req.params.id],
+    });
+    const { rows: savedTasks } = await db.execute({ sql: 'SELECT * FROM report_tasks WHERE report_id = ?', args: [req.params.id] });
+    const { rows: attachments } = await db.execute({ sql: 'SELECT * FROM attachments WHERE report_id = ?', args: [req.params.id] });
+    res.json({ ...report, tasks: savedTasks, attachments });
+  } catch (err) { next(err); }
 });
 
-router.delete('/:id', (req, res) => {
-  const db = getDb();
-  db.prepare('DELETE FROM daily_reports WHERE id = ?').run(req.params.id);
-  res.json({ success: true });
+router.delete('/:id', async (req, res, next) => {
+  try {
+    await db.execute({ sql: 'DELETE FROM daily_reports WHERE id = ?', args: [req.params.id] });
+    res.json({ success: true });
+  } catch (err) { next(err); }
 });
 
 module.exports = router;

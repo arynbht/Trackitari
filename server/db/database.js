@@ -1,7 +1,10 @@
-const Database = require('better-sqlite3');
+const { createClient } = require('@libsql/client');
 const crypto = require('crypto');
-const path = require('path');
-const fs = require('fs');
+
+const db = createClient({
+  url: process.env.TURSO_DATABASE_URL || 'file:local.db',
+  authToken: process.env.TURSO_AUTH_TOKEN || '',
+});
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -9,25 +12,8 @@ function hashPassword(password) {
   return `${salt}:${hash}`;
 }
 
-const DB_PATH = process.env.DATA_DIR
-  ? path.join(process.env.DATA_DIR, 'invoiceos.db')
-  : path.join(__dirname, '..', 'invoiceos.db');
-
-let db;
-
-function getDb() {
-  if (!db) {
-    db = new Database(DB_PATH);
-    db.pragma('journal_mode = WAL');
-    db.pragma('foreign_keys = ON');
-    migrate(db);
-    initPasswords(db);
-  }
-  return db;
-}
-
-function migrate(db) {
-  db.exec(`
+async function initDb() {
+  await db.executeMultiple(`
     CREATE TABLE IF NOT EXISTS clients (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
@@ -72,17 +58,6 @@ function migrate(db) {
       hours REAL DEFAULT 0
     );
 
-    CREATE TABLE IF NOT EXISTS attachments (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      report_id INTEGER REFERENCES daily_reports(id) ON DELETE CASCADE,
-      invoice_id INTEGER REFERENCES invoices(id) ON DELETE CASCADE,
-      filename TEXT NOT NULL,
-      filepath TEXT NOT NULL,
-      filetype TEXT DEFAULT '',
-      size INTEGER DEFAULT 0,
-      uploaded_at TEXT DEFAULT (datetime('now'))
-    );
-
     CREATE TABLE IF NOT EXISTS invoices (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       client_id INTEGER REFERENCES clients(id) ON DELETE SET NULL,
@@ -101,6 +76,17 @@ function migrate(db) {
       created_at TEXT DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS attachments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      report_id INTEGER REFERENCES daily_reports(id) ON DELETE CASCADE,
+      invoice_id INTEGER REFERENCES invoices(id) ON DELETE CASCADE,
+      filename TEXT NOT NULL,
+      filepath TEXT NOT NULL,
+      filetype TEXT DEFAULT '',
+      size INTEGER DEFAULT 0,
+      uploaded_at TEXT DEFAULT (datetime('now'))
+    );
+
     CREATE TABLE IF NOT EXISTS invoice_items (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
@@ -115,31 +101,30 @@ function migrate(db) {
       key TEXT PRIMARY KEY,
       value TEXT DEFAULT ''
     );
-
-    INSERT OR IGNORE INTO settings (key, value) VALUES
-      ('your_name', ''),
-      ('business_name', ''),
-      ('address', ''),
-      ('email', ''),
-      ('phone', ''),
-      ('default_rate', '0'),
-      ('tax_rate', '0'),
-      ('invoice_prefix', 'INV-'),
-      ('currency_symbol', '$'),
-      ('date_format', 'MM/DD/YYYY'),
-      ('dark_mode', 'false');
   `);
+
+  await db.batch([
+    { sql: "INSERT OR IGNORE INTO settings (key, value) VALUES ('your_name', '')" },
+    { sql: "INSERT OR IGNORE INTO settings (key, value) VALUES ('business_name', '')" },
+    { sql: "INSERT OR IGNORE INTO settings (key, value) VALUES ('address', '')" },
+    { sql: "INSERT OR IGNORE INTO settings (key, value) VALUES ('email', '')" },
+    { sql: "INSERT OR IGNORE INTO settings (key, value) VALUES ('phone', '')" },
+    { sql: "INSERT OR IGNORE INTO settings (key, value) VALUES ('default_rate', '0')" },
+    { sql: "INSERT OR IGNORE INTO settings (key, value) VALUES ('tax_rate', '0')" },
+    { sql: "INSERT OR IGNORE INTO settings (key, value) VALUES ('invoice_prefix', 'INV-')" },
+    { sql: "INSERT OR IGNORE INTO settings (key, value) VALUES ('currency_symbol', '$')" },
+    { sql: "INSERT OR IGNORE INTO settings (key, value) VALUES ('date_format', 'MM/DD/YYYY')" },
+    { sql: "INSERT OR IGNORE INTO settings (key, value) VALUES ('dark_mode', 'false')" },
+  ], 'write');
+
+  const { rows: adminRows } = await db.execute("SELECT value FROM settings WHERE key = 'admin_password'");
+  if (adminRows.length === 0) {
+    await db.execute({ sql: "INSERT INTO settings (key, value) VALUES ('admin_password', ?)", args: [hashPassword('admin')] });
+  }
+  const { rows: viewerRows } = await db.execute("SELECT value FROM settings WHERE key = 'viewer_password'");
+  if (viewerRows.length === 0) {
+    await db.execute({ sql: "INSERT INTO settings (key, value) VALUES ('viewer_password', ?)", args: [hashPassword('viewer')] });
+  }
 }
 
-function initPasswords(db) {
-  const adminRow = db.prepare("SELECT value FROM settings WHERE key = 'admin_password'").get();
-  if (!adminRow) {
-    db.prepare("INSERT INTO settings (key, value) VALUES ('admin_password', ?)").run(hashPassword('admin'));
-  }
-  const viewerRow = db.prepare("SELECT value FROM settings WHERE key = 'viewer_password'").get();
-  if (!viewerRow) {
-    db.prepare("INSERT INTO settings (key, value) VALUES ('viewer_password', ?)").run(hashPassword('viewer'));
-  }
-}
-
-module.exports = { getDb };
+module.exports = { db, initDb };

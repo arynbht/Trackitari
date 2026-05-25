@@ -1,220 +1,92 @@
 const PDFDocument = require('pdfkit');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { execFile } = require('child_process');
-const { promisify } = require('util');
-
-const execFileAsync = promisify(execFile);
 
 function cents(n) { return (n / 100).toFixed(2); }
 
-// ─── LaTeX helpers ────────────────────────────────────────────────────────────
+function generateInvoicePDFBuffer({ invoice, items, settings }) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    const doc = new PDFDocument({ margin: 50, size: 'LETTER' });
+    doc.on('data', chunk => chunks.push(chunk));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
 
-function escapeTeX(str) {
-  if (str === null || str === undefined) return '';
-  return String(str)
-    .replace(/\\/g, '\\textbackslash{}')
-    .replace(/&/g, '\\&')
-    .replace(/%/g, '\\%')
-    .replace(/\$/g, '\\$')
-    .replace(/#/g, '\\#')
-    .replace(/_/g, '\\_')
-    .replace(/\{/g, '\\{')
-    .replace(/\}/g, '\\}')
-    .replace(/~/g, '\\textasciitilde{}')
-    .replace(/\^/g, '\\textasciicircum{}')
-    .replace(/—/g, '---')
-    .replace(/–/g, '--');
-}
+    const currency = settings.currency_symbol || '$';
+    const money = (c) => `${currency}${cents(c)}`;
+    const dark = '#111827';
+    const gray = '#6b7280';
+    const lineGray = '#e5e7eb';
 
-function buildInvoiceTeX({ invoice, items, settings }) {
-  const rawCurr = settings.currency_symbol || '$';
-  const curr = rawCurr === '$' ? '\\$' : escapeTeX(rawCurr);
-  const money = (c) => `${curr}${cents(c)}`;
+    const displayName = settings.your_name || settings.business_name || 'Your Business';
+    doc.font('Helvetica-Bold').fontSize(20).fillColor(dark).text(displayName, 50, 50);
+    doc.font('Helvetica').fontSize(9).fillColor(gray);
+    let headerY = 72;
+    if (settings.address) { doc.text(settings.address, 50, headerY); headerY += 12; }
+    if (settings.email)   { doc.text(settings.email,   50, headerY); headerY += 12; }
+    if (settings.phone)   { doc.text(settings.phone,   50, headerY); }
 
-  // ── Business info block ──
-  const displayName = escapeTeX(settings.your_name || settings.business_name || 'Your Business');
-  const infoLines = [`{\\Large \\textbf{${displayName}}}`];
-  if (settings.address) infoLines.push(`\\faMapMarker* ~ ${escapeTeX(settings.address)}`);
-  if (settings.phone)   infoLines.push(`\\faPhone ~ ${escapeTeX(settings.phone)}`);
-  if (settings.email)   infoLines.push(`\\faEnvelope ~ ${escapeTeX(settings.email)}`);
+    doc.font('Helvetica-Bold').fontSize(22).fillColor(dark).text('INVOICE', 350, 50, { align: 'right', width: 212 });
+    doc.font('Helvetica').fontSize(9).fillColor(gray);
+    doc.text(`# ${invoice.invoice_number}`, 350, 78, { align: 'right', width: 212 });
+    doc.text(`Date: ${invoice.date_sent || 'Draft'}`, 350, 90, { align: 'right', width: 212 });
+    doc.text(`Due: ${invoice.due_date || 'Draft'}`, 350, 102, { align: 'right', width: 212 });
+    doc.text(`Status: ${invoice.status || 'Draft'}`, 350, 114, { align: 'right', width: 212 });
 
-  // ── Invoice meta ──
-  const invNum    = escapeTeX(invoice.invoice_number);
-  const dateSent  = escapeTeX(invoice.date_sent  || 'Draft');
-  const dueDate   = escapeTeX(invoice.due_date   || 'Draft');
-  const status    = escapeTeX(invoice.status     || 'Draft');
+    if (invoice.client_name) {
+      doc.font('Helvetica-Bold').fontSize(10).fillColor(dark).text('Bill To:', 50, 140);
+      doc.font('Helvetica').fontSize(9).fillColor(gray).text(invoice.client_name, 50, 153);
+      if (invoice.client_address) doc.text(invoice.client_address);
+    }
 
-  // ── Bill-to / project block ──
-  const clientName = escapeTeX(invoice.client_name    || '');
-  const clientAddr = escapeTeX(invoice.client_address || '');
+    const tableY = 185;
+    doc.moveTo(50, tableY).lineTo(562, tableY).strokeColor(lineGray).lineWidth(1).stroke();
+    const hY = tableY + 8;
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(gray);
+    doc.text('DATE',        50,  hY, { width: 60 });
+    doc.text('PROJECT',    115,  hY, { width: 90 });
+    doc.text('DESCRIPTION', 210, hY, { width: 165 });
+    doc.text('HRS',         380, hY, { width: 40, align: 'right' });
+    doc.text('RATE',        427, hY, { width: 50, align: 'right' });
+    doc.text('AMOUNT',      485, hY, { width: 77, align: 'right' });
+    doc.moveTo(50, hY + 16).lineTo(562, hY + 16).strokeColor(lineGray).lineWidth(0.5).stroke();
 
-  const entryDates    = items.filter(i => i.entry_date).map(i => i.entry_date).sort();
-  const entryProjects = [...new Set(items.filter(i => i.entry_project).map(i => i.entry_project))];
-  const period = entryDates.length > 1
-    ? `${entryDates[0]} -- ${entryDates[entryDates.length - 1]}`
-    : entryDates[0] || '';
-
-  const billLines = [];
-  if (clientName)            billLines.push(`\\textbf{Bill To:} ${clientName}`);
-  if (clientAddr)            billLines.push(clientAddr);
-  if (entryProjects.length)  billLines.push(`\\textbf{Project:} ${escapeTeX(entryProjects.join(', '))}`);
-  if (period)                billLines.push(`\\textbf{Period:} ${escapeTeX(period)}`);
-
-  const billBlock = billLines.length ? `\\hfill
-\\begin{minipage}{0.45\\textwidth}
-    \\raggedleft
-    ${billLines.join(' \\\\\n    ')}
-\\end{minipage}
-
-\\vspace{0.8cm}` : '\\vspace{0.8cm}';
-
-  // ── Line item rows ──
-  const rows = (items || []).map(item => {
-    const d    = escapeTeX(item.entry_date    || '');
-    const p    = escapeTeX(item.entry_project || '');
-    const desc = escapeTeX(item.description  || '---');
-    const hrs  = parseFloat(item.hours || 0).toFixed(2);
-    return `    ${d} & ${p} & ${desc} & ${hrs} & ${money(item.rate)} & ${money(item.amount)} \\\\`;
-  }).join('\n');
-
-  // ── Totals ──
-  const hasTax = invoice.tax_rate > 0;
-  const subtotalRow = `\\textbf{Subtotal:} & ${money(invoice.subtotal)} \\\\`;
-  const taxRow      = hasTax ? `\\textbf{Tax (${invoice.tax_rate}\\%):} & ${money(invoice.tax_amount)} \\\\` : '';
-  const totalRow    = `\\textbf{Total Due:} & \\textbf{${money(invoice.total)}} \\\\`;
-
-  // ── Notes / payment terms ──
-  const notesBlock = invoice.notes ? `
-\\vspace{0.8cm}
-\\noindent\\rule{\\textwidth}{0.4pt}
-\\vspace{0.2cm}
-
-\\noindent
-${escapeTeX(invoice.notes)}
-` : '';
-
-  return `\\documentclass[11pt]{article}
-\\usepackage[utf8]{inputenc}
-\\usepackage[T1]{fontenc}
-\\usepackage{geometry}
-\\usepackage{array}
-\\usepackage{booktabs}
-\\usepackage{xcolor}
-\\usepackage{fontawesome5}
-\\usepackage{lastpage}
-\\usepackage{fancyhdr}
-\\usepackage{longtable}
-
-\\geometry{a4paper, margin=1in}
-
-\\pagestyle{fancy}
-\\fancyhf{}
-\\fancyhead[L]{\\small \\textbf{INVOICE}}
-\\fancyhead[R]{\\small \\# ${invNum}}
-\\fancyfoot[C]{\\small Page \\thepage\\ of \\pageref{LastPage}}
-\\renewcommand{\\headrulewidth}{0.4pt}
-\\renewcommand{\\footrulewidth}{0pt}
-
-\\begin{document}
-
-\\begin{minipage}{0.6\\textwidth}
-    ${infoLines.join(' \\\\\n    ')}
-\\end{minipage}
-\\hfill
-\\begin{minipage}{0.35\\textwidth}
-    \\raggedleft
-    \\textbf{INVOICE} \\\\
-    \\# ${invNum} \\\\
-    \\textbf{Date:} ${dateSent} \\\\
-    \\textbf{Due Date:} ${dueDate} \\\\
-    \\textbf{Status:} ${status}
-\\end{minipage}
-
-\\vspace{1cm}
-
-${billBlock}
-
-\\section*{Services Rendered}
-\\renewcommand{\\arraystretch}{1.3}
-\\begin{longtable}{@{} l l p{5.5cm} r r r @{}}
-    \\toprule
-    \\textbf{Date} & \\textbf{Project} & \\textbf{Description} & \\textbf{Hrs} & \\textbf{Rate} & \\textbf{Amount} \\\\
-    \\midrule
-    \\endhead
-${rows}
-    \\bottomrule
-\\end{longtable}
-
-\\vspace{0.3cm}
-
-\\begin{flushright}
-    \\begin{tabular}{r l}
-        ${subtotalRow}
-        ${taxRow}
-        \\midrule
-        ${totalRow}
-    \\end{tabular}
-\\end{flushright}
-${notesBlock}
-
-\\end{document}
-`;
-}
-
-const PDFLATEX_FALLBACKS = [
-  'pdflatex',
-  'C:\\Users\\acear\\AppData\\Local\\Programs\\MiKTeX\\miktex\\bin\\x64\\pdflatex.exe',
-];
-
-async function findPdflatex() {
-  for (const bin of PDFLATEX_FALLBACKS) {
-    try {
-      await execFileAsync(bin, ['--version']);
-      return bin;
-    } catch { /* try next */ }
-  }
-  throw new Error('pdflatex not found. Ensure MiKTeX is installed and in PATH.');
-}
-
-async function compileTex(texContent, outputPath) {
-  const pdflatex = await findPdflatex();
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'inv-'));
-  const texFile = path.join(tmpDir, 'invoice.tex');
-
-  try {
-    fs.writeFileSync(texFile, texContent, 'utf8');
-
-    const args = ['-interaction=nonstopmode', '-output-directory', tmpDir, texFile];
-    const opts = { cwd: tmpDir };
-
-    const runOnce = () => execFileAsync(pdflatex, args, opts).catch(err => {
-      const pdfOut = path.join(tmpDir, 'invoice.pdf');
-      if (!fs.existsSync(pdfOut)) {
-        const logPath = path.join(tmpDir, 'invoice.log');
-        let hint = '';
-        if (fs.existsSync(logPath)) {
-          hint = fs.readFileSync(logPath, 'utf8').split('\n').filter(l => l.startsWith('!')).slice(0, 6).join('\n');
-        }
-        throw new Error(`pdflatex failed:\n${hint || err.message}`);
-      }
+    let y = hY + 26;
+    (items || []).forEach(item => {
+      if (y > 680) { doc.addPage(); y = 50; }
+      doc.font('Helvetica').fontSize(8).fillColor(dark);
+      doc.text(item.entry_date    || '', 50,  y, { width: 60 });
+      doc.text(item.entry_project || '', 115, y, { width: 90 });
+      doc.text(item.description   || '', 210, y, { width: 165 });
+      doc.text(parseFloat(item.hours || 0).toFixed(2), 380, y, { width: 40, align: 'right' });
+      doc.text(money(item.rate),   427, y, { width: 50, align: 'right' });
+      doc.text(money(item.amount), 485, y, { width: 77, align: 'right' });
+      y += 18;
     });
 
-    // Two passes so \pageref{LastPage} resolves correctly
-    await runOnce();
-    await runOnce();
+    y += 10;
+    doc.moveTo(350, y).lineTo(562, y).strokeColor(lineGray).lineWidth(0.5).stroke();
+    y += 12;
+    doc.font('Helvetica').fontSize(9).fillColor(gray).text('Subtotal:', 400, y, { width: 80, align: 'right' });
+    doc.font('Helvetica').fillColor(dark).text(money(invoice.subtotal), 485, y, { width: 77, align: 'right' });
+    if (invoice.tax_rate > 0) {
+      y += 16;
+      doc.font('Helvetica').fillColor(gray).text(`Tax (${invoice.tax_rate}%):`, 400, y, { width: 80, align: 'right' });
+      doc.font('Helvetica').fillColor(dark).text(money(invoice.tax_amount), 485, y, { width: 77, align: 'right' });
+    }
+    y += 16;
+    doc.moveTo(350, y).lineTo(562, y).strokeColor(lineGray).lineWidth(0.5).stroke();
+    y += 12;
+    doc.font('Helvetica-Bold').fontSize(10).fillColor(dark).text('Total Due:', 400, y, { width: 80, align: 'right' });
+    doc.font('Helvetica-Bold').fillColor(dark).text(money(invoice.total), 485, y, { width: 77, align: 'right' });
 
-    fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-    fs.copyFileSync(path.join(tmpDir, 'invoice.pdf'), outputPath);
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
-}
+    if (invoice.notes) {
+      y += 40;
+      doc.moveTo(50, y).lineTo(562, y).strokeColor(lineGray).lineWidth(0.5).stroke();
+      y += 12;
+      doc.font('Helvetica').fontSize(9).fillColor(gray).text(invoice.notes, 50, y, { width: 512 });
+    }
 
-async function generateInvoicePDF({ invoice, items, settings }, outputPath) {
-  const tex = buildInvoiceTeX({ invoice, items, settings });
-  await compileTex(tex, outputPath);
+    doc.end();
+  });
 }
 
 function generateTimeLogPDF({ entries, settings }, outputStream) {
@@ -231,7 +103,6 @@ function generateTimeLogPDF({ entries, settings }, outputStream) {
 
     const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
-    // ─── Header ───────────────────────────────────────────────────────────────
     doc.font('Helvetica-Bold').fontSize(18).fillColor(dark)
       .text(settings.business_name || 'Your Business', 50, 50);
 
@@ -245,7 +116,6 @@ function generateTimeLogPDF({ entries, settings }, outputStream) {
     doc.font('Helvetica').fontSize(9).fillColor(gray)
       .text(`Generated: ${today}`, 350, 78, { align: 'right', width: 212 });
 
-    // ─── Summary bar ──────────────────────────────────────────────────────────
     let metaY = 120;
 
     const clients = [...new Set(entries.map(e => e.client_name).filter(Boolean))];
@@ -265,7 +135,6 @@ function generateTimeLogPDF({ entries, settings }, outputStream) {
       doc.font('Helvetica-Bold').fillColor(dark).text(clients[0]);
     }
 
-    // ─── Table Header ─────────────────────────────────────────────────────────
     const tableY = metaY + 46;
     doc.moveTo(50, tableY).lineTo(562, tableY).strokeColor(lineGray).lineWidth(1).stroke();
 
@@ -281,7 +150,6 @@ function generateTimeLogPDF({ entries, settings }, outputStream) {
 
     doc.moveTo(50, hY + 16).lineTo(562, hY + 16).strokeColor(lineGray).lineWidth(0.5).stroke();
 
-    // ─── Rows ─────────────────────────────────────────────────────────────────
     let y = hY + 24;
     let totalHours = 0;
     let totalAmount = 0;
@@ -303,7 +171,6 @@ function generateTimeLogPDF({ entries, settings }, outputStream) {
       doc.text(parseFloat(entry.hours || 0).toFixed(2), 400, y, { width: 45, align: 'right' });
       doc.text(`${currency}${cents(entry.amount)}`, 453, y, { width: 60, align: 'right' });
 
-      // Status badge (colored text)
       const statusColor = entry.status === 'Paid' ? '#10b981' : entry.status === 'Invoiced' ? '#3b82f6' : '#6b7280';
       doc.fillColor(statusColor).text(entry.status || '—', 522, y, { width: 52 });
 
@@ -313,7 +180,6 @@ function generateTimeLogPDF({ entries, settings }, outputStream) {
       }
     });
 
-    // ─── Totals ───────────────────────────────────────────────────────────────
     y += 6;
     doc.moveTo(50, y).lineTo(562, y).strokeColor(lineGray).lineWidth(1).stroke();
     y += 12;
@@ -335,4 +201,4 @@ function generateTimeLogPDF({ entries, settings }, outputStream) {
   });
 }
 
-module.exports = { generateInvoicePDF, generateTimeLogPDF };
+module.exports = { generateInvoicePDFBuffer, generateTimeLogPDF };

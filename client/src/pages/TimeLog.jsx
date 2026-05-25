@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { timeEntries, clients as clientsApi } from '../utils/api.js';
 import { formatCurrency, formatHours, formatDate, statusColor, todayISO, calcHours } from '../utils/formatters.js';
 import InlineEdit from '../components/ui/InlineEdit.jsx';
@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 
 const STATUS_OPTIONS = ['Uninvoiced', 'Invoiced', 'Paid'];
 const SORT_KEYS = ['date', 'client_name', 'project', 'hours', 'amount', 'status'];
+const CHART_PERIODS = ['week', 'month', 'year', 'all'];
 
 function EntryForm({ initial = {}, clients, onSave, onClose }) {
   const [form, setForm] = useState({
@@ -101,6 +102,184 @@ function EntryForm({ initial = {}, clients, onSave, onClose }) {
   );
 }
 
+// ── Chart helpers ─────────────────────────────────────────────────────────────
+
+function getChartBuckets(entries, period) {
+  const now = new Date();
+
+  if (period === 'week') {
+    const mondayOffset = (now.getDay() + 6) % 7;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() - mondayOffset);
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      const dateStr = d.toISOString().split('T')[0];
+      const day = entries.filter(e => e.date === dateStr);
+      return {
+        label: d.toLocaleDateString('en-US', { weekday: 'short' }),
+        hours: day.reduce((s, e) => s + (e.hours || 0), 0),
+        amount: day.reduce((s, e) => s + (e.amount || 0), 0),
+      };
+    });
+  }
+
+  if (period === 'month') {
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const monthStr = `${year}-${String(month + 1).padStart(2, '0')}`;
+    const monthEntries = entries.filter(e => e.date && e.date.startsWith(monthStr));
+    const buckets = [];
+    let start = 1;
+    while (start <= daysInMonth) {
+      const end = Math.min(start + 6, daysInMonth);
+      const days = Array.from({ length: end - start + 1 }, (_, i) =>
+        `${monthStr}-${String(start + i).padStart(2, '0')}`
+      );
+      const week = monthEntries.filter(e => days.includes(e.date));
+      buckets.push({
+        label: `${start}–${end}`,
+        hours: week.reduce((s, e) => s + (e.hours || 0), 0),
+        amount: week.reduce((s, e) => s + (e.amount || 0), 0),
+      });
+      start += 7;
+    }
+    return buckets;
+  }
+
+  if (period === 'year') {
+    const year = now.getFullYear();
+    const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return Array.from({ length: 12 }, (_, i) => {
+      const ms = `${year}-${String(i + 1).padStart(2, '0')}`;
+      const me = entries.filter(e => e.date && e.date.startsWith(ms));
+      return {
+        label: names[i],
+        hours: me.reduce((s, e) => s + (e.hours || 0), 0),
+        amount: me.reduce((s, e) => s + (e.amount || 0), 0),
+      };
+    });
+  }
+
+  // 'all' — group by month; switch to years if span > 24 months
+  const dates = entries.map(e => e.date).filter(Boolean).sort();
+  if (!dates.length) return [];
+  const first = new Date(dates[0]);
+  const last = new Date(dates[dates.length - 1]);
+  const spanMonths =
+    (last.getFullYear() - first.getFullYear()) * 12 +
+    (last.getMonth() - first.getMonth()) + 1;
+  const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  if (spanMonths > 24) {
+    return Array.from(
+      { length: last.getFullYear() - first.getFullYear() + 1 },
+      (_, i) => {
+        const yr = first.getFullYear() + i;
+        const ye = entries.filter(e => e.date && e.date.startsWith(String(yr)));
+        return {
+          label: String(yr),
+          hours: ye.reduce((s, e) => s + (e.hours || 0), 0),
+          amount: ye.reduce((s, e) => s + (e.amount || 0), 0),
+        };
+      }
+    );
+  }
+
+  const buckets = [];
+  const cur = new Date(first.getFullYear(), first.getMonth(), 1);
+  const endDate = new Date(last.getFullYear(), last.getMonth(), 1);
+  while (cur <= endDate) {
+    const ms = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}`;
+    const me = entries.filter(e => e.date && e.date.startsWith(ms));
+    const lbl = spanMonths > 12
+      ? `${names[cur.getMonth()]} '${String(cur.getFullYear()).slice(2)}`
+      : names[cur.getMonth()];
+    buckets.push({
+      label: lbl,
+      hours: me.reduce((s, e) => s + (e.hours || 0), 0),
+      amount: me.reduce((s, e) => s + (e.amount || 0), 0),
+    });
+    cur.setMonth(cur.getMonth() + 1);
+  }
+  return buckets;
+}
+
+function getPeriodEntries(entries, period) {
+  const now = new Date();
+  if (period === 'week') {
+    const mondayOffset = (now.getDay() + 6) % 7;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() - mondayOffset);
+    const sun = new Date(monday);
+    sun.setDate(monday.getDate() + 6);
+    const from = monday.toISOString().split('T')[0];
+    const to = sun.toISOString().split('T')[0];
+    return entries.filter(e => e.date >= from && e.date <= to);
+  }
+  if (period === 'month') {
+    const ms = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    return entries.filter(e => e.date && e.date.startsWith(ms));
+  }
+  if (period === 'year') {
+    return entries.filter(e => e.date && e.date.startsWith(String(now.getFullYear())));
+  }
+  return entries;
+}
+
+function BarChart({ data, metric }) {
+  if (!data.length) {
+    return (
+      <div className="h-28 flex items-center justify-center text-sm text-notion-secondary dark:text-[#888886]">
+        No data
+      </div>
+    );
+  }
+
+  const maxVal = Math.max(...data.map(d => d[metric]), 0.001);
+  const BAR_H = 88;
+
+  return (
+    <div>
+      <div className="flex items-end gap-[3px]" style={{ height: BAR_H + 'px' }}>
+        {data.map((d, i) => {
+          const h = d[metric] > 0 ? Math.max((d[metric] / maxVal) * BAR_H, 4) : 0;
+          const tip = metric === 'hours'
+            ? `${d.label}: ${d[metric].toFixed(2)}h`
+            : `${d.label}: $${(d[metric] / 100).toFixed(2)}`;
+          return (
+            <div
+              key={i}
+              title={tip}
+              className="flex-1 flex items-end cursor-default group"
+              style={{ height: '100%' }}
+            >
+              <div
+                className="w-full rounded-t-sm transition-all duration-300 bg-emerald-500 dark:bg-emerald-600 group-hover:bg-emerald-400 dark:group-hover:bg-emerald-500"
+                style={{ height: `${h}px` }}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex gap-[3px] mt-1.5">
+        {data.map((d, i) => (
+          <div
+            key={i}
+            className="flex-1 text-center truncate text-notion-secondary dark:text-[#888886]"
+            style={{ fontSize: '9px' }}
+          >
+            {d.label}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Main page ─────────────────────────────────────────────────────────────────
+
 export default function TimeLog() {
   const [entries, setEntries] = useState([]);
   const [clients, setClients] = useState([]);
@@ -112,6 +291,8 @@ export default function TimeLog() {
   const [filters, setFilters] = useState({ client_id: '', date_from: '', date_to: '', status: '' });
   const [sort, setSort] = useState({ key: 'date', dir: 'desc' });
   const [slashMenu, setSlashMenu] = useState(false);
+  const [chartPeriod, setChartPeriod] = useState('week');
+  const [chartMetric, setChartMetric] = useState('hours');
 
   // Timer state
   const [timerActive, setTimerActive] = useState(false);
@@ -146,17 +327,14 @@ export default function TimeLog() {
   function handleStopTimer() {
     setTimerActive(false);
     const end = new Date();
-    
-    const formatTimeInput = (d) => d.toTimeString().slice(0,5);
+    const formatTimeInput = (d) => d.toTimeString().slice(0, 5);
     const decimalHours = (elapsed / 3600).toFixed(2);
-    
     setEditing({
       start_time: formatTimeInput(timerStart),
       end_time: formatTimeInput(end),
-      hours: decimalHours
+      hours: decimalHours,
     });
     setShowModal(true);
-    
     setTimerStart(null);
     setElapsed(0);
   }
@@ -249,6 +427,13 @@ export default function TimeLog() {
     { icon: '⎙', label: 'Export PDF', action: handleExportPDF },
   ];
 
+  // ── Chart data ──────────────────────────────────────────────────────────────
+  const chartBuckets = getChartBuckets(entries, chartPeriod);
+  const periodEntries = getPeriodEntries(entries, chartPeriod);
+  const periodHours = periodEntries.reduce((s, e) => s + (e.hours || 0), 0);
+  const periodAmount = periodEntries.reduce((s, e) => s + (e.amount || 0), 0);
+  const periodLabel = { week: 'this week', month: 'this month', year: 'this year', all: 'all time' }[chartPeriod];
+
   return (
     <div>
       <Breadcrumb items={[{ label: 'Time Log' }]} />
@@ -313,6 +498,67 @@ export default function TimeLog() {
           <button onClick={() => setFilters({ client_id: '', date_from: '', date_to: '', status: '' })}
             className="text-xs text-notion-secondary dark:text-[#888886] hover:text-red-500">✕ Clear</button>
         )}
+      </div>
+
+      {/* Chart */}
+      <div className="mb-4 border border-notion-border dark:border-[#2f2f2f] rounded-lg p-4 bg-white dark:bg-[#1e1e1e]">
+        <div className="flex items-center justify-between mb-4">
+          {/* Period selector */}
+          <div className="flex gap-1 p-0.5 bg-notion-sidebar dark:bg-[#252525] rounded-lg border border-notion-border dark:border-[#2f2f2f]">
+            {CHART_PERIODS.map(p => (
+              <button
+                key={p}
+                onClick={() => setChartPeriod(p)}
+                className={`text-xs px-3 py-1 rounded-md transition-colors capitalize ${
+                  chartPeriod === p
+                    ? 'bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4] shadow-sm font-medium'
+                    : 'text-notion-secondary dark:text-[#888886] hover:text-notion-text dark:hover:text-[#e6e6e4]'
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+          {/* Metric toggle */}
+          <div className="flex gap-1 p-0.5 bg-notion-sidebar dark:bg-[#252525] rounded-lg border border-notion-border dark:border-[#2f2f2f]">
+            {[['hours', 'Hours'], ['amount', 'Earnings']].map(([val, lbl]) => (
+              <button
+                key={val}
+                onClick={() => setChartMetric(val)}
+                className={`text-xs px-3 py-1 rounded-md transition-colors ${
+                  chartMetric === val
+                    ? 'bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4] shadow-sm font-medium'
+                    : 'text-notion-secondary dark:text-[#888886] hover:text-notion-text dark:hover:text-[#e6e6e4]'
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Period totals */}
+        <div className="flex gap-6 mb-4">
+          <div>
+            <div className="text-xs text-notion-secondary dark:text-[#888886] mb-0.5">Hours · {periodLabel}</div>
+            <div className="text-2xl font-semibold text-notion-text dark:text-[#e6e6e4] tabular-nums">
+              {formatHours(periodHours)}
+            </div>
+          </div>
+          <div className="w-px bg-notion-border dark:bg-[#2f2f2f]" />
+          <div>
+            <div className="text-xs text-notion-secondary dark:text-[#888886] mb-0.5">Earned · {periodLabel}</div>
+            <div className="text-2xl font-semibold text-notion-text dark:text-[#e6e6e4] tabular-nums">
+              {formatCurrency(periodAmount)}
+            </div>
+          </div>
+        </div>
+
+        {/* Bars */}
+        {loading
+          ? <div className="h-28 flex items-center justify-center text-sm text-notion-secondary dark:text-[#888886]">Loading…</div>
+          : <BarChart data={chartBuckets} metric={chartMetric} />
+        }
       </div>
 
       {/* Table */}
