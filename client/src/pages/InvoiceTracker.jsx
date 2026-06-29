@@ -22,14 +22,18 @@ export default function InvoiceTracker() {
     toast('Invoice deleted');
   }
 
-  async function handleGeneratePDF(inv) {
+  async function handleCopyLink(inv) {
     try {
-      toast('Generating PDF…');
-      const res = await invoicesApi.generatePDF(inv.id);
-      window.open(`/${res.filepath}`, '_blank');
-      toast('PDF generated!');
-    } catch (err) {
-      toast(err.error || 'PDF generation failed', 'error');
+      let token = inv.share_token;
+      if (!token) {
+        const res = await invoicesApi.generateShareLink(inv.id);
+        token = res.token;
+        setInvoiceList(l => l.map(x => x.id === inv.id ? { ...x, share_token: token } : x));
+      }
+      await navigator.clipboard.writeText(`${window.location.origin}/invoice/${token}`);
+      toast('Share link copied to clipboard');
+    } catch {
+      toast('Error creating share link', 'error');
     }
   }
 
@@ -93,7 +97,7 @@ export default function InvoiceTracker() {
             {invoiceList.map(inv => (
               <tr key={inv.id} className={`group ${inv.status === 'Overdue' ? 'bg-amber-50/50 dark:bg-amber-900/10' : ''}`}>
                 <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f]">
-                  <Link to={`/invoices/${inv.id}/edit`} className="font-medium text-notion-accent hover:underline">
+                  <Link to={`/invoices/${inv.id}/view`} className="font-medium text-notion-accent hover:underline">
                     {inv.invoice_number}
                   </Link>
                 </td>
@@ -119,8 +123,10 @@ export default function InvoiceTracker() {
                 </td>
                 <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f]">
                   <div className="row-actions flex gap-1">
-                    <button onClick={() => handleGeneratePDF(inv)}
-                      className="p-1 text-xs text-notion-secondary hover:text-notion-accent" title="Export PDF">⬇</button>
+                    <Link to={`/invoices/${inv.id}/view`}
+                      className="p-1 text-xs text-notion-secondary hover:text-notion-accent" title="View">👁</Link>
+                    <button onClick={() => handleCopyLink(inv)}
+                      className="p-1 text-xs text-notion-secondary hover:text-notion-accent" title="Copy share link">🔗</button>
                     <Link to={`/invoices/${inv.id}/edit`}
                       className="p-1 text-xs text-notion-secondary hover:text-notion-accent" title="Edit">✏</Link>
                     <button onClick={() => handleDelete(inv.id)}

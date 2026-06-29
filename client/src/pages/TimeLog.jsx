@@ -104,7 +104,7 @@ function EntryForm({ initial = {}, clients, onSave, onClose }) {
 
 // ── Chart helpers ─────────────────────────────────────────────────────────────
 
-function getChartBuckets(entries, period) {
+function getChartBuckets(entries, period, selectedMonth) {
   const now = new Date();
 
   if (period === 'week') {
@@ -125,10 +125,11 @@ function getChartBuckets(entries, period) {
   }
 
   if (period === 'month') {
-    const year = now.getFullYear();
-    const month = now.getMonth();
+    const [yearStr, monthNumStr] = selectedMonth.split('-');
+    const year = parseInt(yearStr, 10);
+    const month = parseInt(monthNumStr, 10) - 1;
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const monthStr = `${year}-${String(month + 1).padStart(2, '0')}`;
+    const monthStr = selectedMonth;
     const monthEntries = entries.filter(e => e.date && e.date.startsWith(monthStr));
     const buckets = [];
     let start = 1;
@@ -206,7 +207,7 @@ function getChartBuckets(entries, period) {
   return buckets;
 }
 
-function getPeriodEntries(entries, period) {
+function getPeriodEntries(entries, period, selectedMonth) {
   const now = new Date();
   if (period === 'week') {
     const mondayOffset = (now.getDay() + 6) % 7;
@@ -219,13 +220,31 @@ function getPeriodEntries(entries, period) {
     return entries.filter(e => e.date >= from && e.date <= to);
   }
   if (period === 'month') {
-    const ms = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    return entries.filter(e => e.date && e.date.startsWith(ms));
+    return entries.filter(e => e.date && e.date.startsWith(selectedMonth));
   }
   if (period === 'year') {
     return entries.filter(e => e.date && e.date.startsWith(String(now.getFullYear())));
   }
   return entries;
+}
+
+function getAvailableMonths(entries) {
+  const now = new Date();
+  const dates = entries.map(e => e.date).filter(Boolean).sort();
+  const earliest = dates.length ? new Date(dates[0]) : now;
+  const cur = new Date(now.getFullYear(), now.getMonth(), 1);
+  const start = new Date(earliest.getFullYear(), earliest.getMonth(), 1);
+  const months = [];
+  while (cur >= start) {
+    months.push(`${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}`);
+    cur.setMonth(cur.getMonth() - 1);
+  }
+  return months;
+}
+
+function formatMonthLabel(monthStr) {
+  const [year, month] = monthStr.split('-').map(Number);
+  return new Date(year, month - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 }
 
 function BarChart({ data, metric }) {
@@ -293,6 +312,10 @@ export default function TimeLog() {
   const [slashMenu, setSlashMenu] = useState(false);
   const [chartPeriod, setChartPeriod] = useState('week');
   const [chartMetric, setChartMetric] = useState('hours');
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
 
   // Timer state
   const [timerActive, setTimerActive] = useState(false);
@@ -428,11 +451,14 @@ export default function TimeLog() {
   ];
 
   // ── Chart data ──────────────────────────────────────────────────────────────
-  const chartBuckets = getChartBuckets(entries, chartPeriod);
-  const periodEntries = getPeriodEntries(entries, chartPeriod);
+  const chartBuckets = getChartBuckets(entries, chartPeriod, selectedMonth);
+  const periodEntries = getPeriodEntries(entries, chartPeriod, selectedMonth);
   const periodHours = periodEntries.reduce((s, e) => s + (e.hours || 0), 0);
   const periodAmount = periodEntries.reduce((s, e) => s + (e.amount || 0), 0);
-  const periodLabel = { week: 'this week', month: 'this month', year: 'this year', all: 'all time' }[chartPeriod];
+  const periodLabel = chartPeriod === 'month'
+    ? formatMonthLabel(selectedMonth)
+    : { week: 'this week', year: 'this year', all: 'all time' }[chartPeriod];
+  const availableMonths = getAvailableMonths(entries);
 
   return (
     <div>
@@ -519,6 +545,17 @@ export default function TimeLog() {
               </button>
             ))}
           </div>
+          {chartPeriod === 'month' && (
+            <select
+              value={selectedMonth}
+              onChange={e => setSelectedMonth(e.target.value)}
+              className="text-xs px-2 py-1 border border-notion-border dark:border-[#3a3a3a] rounded bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4]"
+            >
+              {availableMonths.map(m => (
+                <option key={m} value={m}>{formatMonthLabel(m)}</option>
+              ))}
+            </select>
+          )}
           {/* Metric toggle */}
           <div className="flex gap-1 p-0.5 bg-notion-sidebar dark:bg-[#252525] rounded-lg border border-notion-border dark:border-[#2f2f2f]">
             {[['hours', 'Hours'], ['amount', 'Earnings']].map(([val, lbl]) => (
@@ -543,6 +580,13 @@ export default function TimeLog() {
             <div className="text-xs text-notion-secondary dark:text-[#888886] mb-0.5">Hours · {periodLabel}</div>
             <div className="text-2xl font-semibold text-notion-text dark:text-[#e6e6e4] tabular-nums">
               {formatHours(periodHours)}
+            </div>
+          </div>
+          <div className="w-px bg-notion-border dark:bg-[#2f2f2f]" />
+          <div>
+            <div className="text-xs text-notion-secondary dark:text-[#888886] mb-0.5">Entries · {periodLabel}</div>
+            <div className="text-2xl font-semibold text-notion-text dark:text-[#e6e6e4] tabular-nums">
+              {periodEntries.length}
             </div>
           </div>
           <div className="w-px bg-notion-border dark:bg-[#2f2f2f]" />

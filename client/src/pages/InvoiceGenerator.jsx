@@ -16,10 +16,9 @@ export default function InvoiceGenerator() {
 
   const [clients, setClients] = useState([]);
   const [uninvoicedEntries, setUninvoicedEntries] = useState([]);
+  const [entryRange, setEntryRange] = useState({ from: '', to: '' });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [generatingPDF, setGeneratingPDF] = useState(false);
-  const [settings, setSettings] = useState({});
 
   const [form, setForm] = useState({
     client_id: searchParams.get('client') || '',
@@ -65,9 +64,13 @@ export default function InvoiceGenerator() {
 
   useEffect(() => {
     if (!form.client_id) { setUninvoicedEntries([]); return; }
-    timeEntriesApi.list({ client_id: form.client_id, status: 'Uninvoiced' })
-      .then(res => setUninvoicedEntries(res.entries));
-  }, [form.client_id]);
+    timeEntriesApi.list({
+      client_id: form.client_id,
+      status: 'Uninvoiced',
+      ...(entryRange.from ? { date_from: entryRange.from } : {}),
+      ...(entryRange.to ? { date_to: entryRange.to } : {}),
+    }).then(res => setUninvoicedEntries(res.entries));
+  }, [form.client_id, entryRange.from, entryRange.to]);
 
   function set(k, v) { setForm(f => ({ ...f, [k]: v })); }
 
@@ -101,7 +104,7 @@ export default function InvoiceGenerator() {
   const total = subtotal + taxAmount;
   const hoursTotal = form.items.reduce((s, i) => s + (parseFloat(i.hours) || 0), 0);
 
-  async function handleSave(andGenerate = false) {
+  async function handleSave(andView = false) {
     setSaving(true);
     try {
       const payload = {
@@ -128,20 +131,7 @@ export default function InvoiceGenerator() {
       }
       toast(isEdit ? 'Invoice updated' : 'Invoice created');
 
-      if (andGenerate) {
-        setGeneratingPDF(true);
-        try {
-          const res = await invoicesApi.generatePDF(saved.id);
-          window.open(`/${res.filepath}`, '_blank');
-          toast('PDF exported!');
-        } catch (err) {
-          toast(err.error || 'PDF generation failed', 'error');
-        } finally {
-          setGeneratingPDF(false);
-        }
-      }
-
-      navigate('/invoices');
+      navigate(andView ? `/invoices/${saved.id}/view` : '/invoices');
     } catch (err) {
       toast(err.error || 'Error saving invoice', 'error');
     } finally {
@@ -163,8 +153,8 @@ export default function InvoiceGenerator() {
           <button onClick={() => handleSave(false)} disabled={saving} className="btn-ghost">
             {saving ? 'Saving…' : 'Save draft'}
           </button>
-          <button onClick={() => handleSave(true)} disabled={saving || generatingPDF} className="btn-primary">
-            {generatingPDF ? 'Generating PDF…' : 'Save & Export PDF'}
+          <button onClick={() => handleSave(true)} disabled={saving} className="btn-primary">
+            {saving ? 'Saving…' : 'Save & View'}
           </button>
         </div>
       </div>
@@ -212,23 +202,56 @@ export default function InvoiceGenerator() {
           <div className="notion-card">
             <h2 className="font-medium text-sm mb-3">Line items</h2>
 
-            {/* Pull from uninvoiced entries */}
-            {uninvoicedEntries.length > 0 && (
+            {/* Pull from uninvoiced entries, optionally scoped to a date range */}
+            {form.client_id && (
               <div className="mb-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                <p className="text-xs font-medium text-blue-700 dark:text-blue-400 mb-2">
-                  {uninvoicedEntries.length} uninvoiced entries for this client:
-                </p>
-                <div className="space-y-1 max-h-32 overflow-y-auto">
-                  {uninvoicedEntries.map(e => (
-                    <button key={e.id} onClick={() => pullTimeEntry(e)}
-                      className="w-full text-left text-xs px-2 py-1 rounded hover:bg-blue-100 dark:hover:bg-blue-900/30 flex items-center justify-between text-blue-700 dark:text-blue-400">
-                      <span>{e.task || e.project || formatDate(e.date)}</span>
-                      <span>{e.hours} hrs · {formatCurrency(e.amount)}</span>
-                    </button>
-                  ))}
+                <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
+                  <p className="text-xs font-medium text-blue-700 dark:text-blue-400">
+                    Uninvoiced entries for this client
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="date"
+                      value={entryRange.from}
+                      onChange={e => setEntryRange(r => ({ ...r, from: e.target.value }))}
+                      className="text-xs px-2 py-1 border border-blue-200 dark:border-blue-800 rounded bg-white dark:bg-[#1e1e1e] text-notion-text dark:text-[#e6e6e4]"
+                    />
+                    <span className="text-xs text-blue-700 dark:text-blue-400">to</span>
+                    <input
+                      type="date"
+                      value={entryRange.to}
+                      onChange={e => setEntryRange(r => ({ ...r, to: e.target.value }))}
+                      className="text-xs px-2 py-1 border border-blue-200 dark:border-blue-800 rounded bg-white dark:bg-[#1e1e1e] text-notion-text dark:text-[#e6e6e4]"
+                    />
+                    {(entryRange.from || entryRange.to) && (
+                      <button onClick={() => setEntryRange({ from: '', to: '' })} className="text-xs text-blue-700 dark:text-blue-400 hover:underline">
+                        Clear
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <button onClick={() => uninvoicedEntries.forEach(pullTimeEntry)}
-                  className="mt-2 text-xs text-blue-700 dark:text-blue-400 hover:underline">+ Add all</button>
+
+                {uninvoicedEntries.length > 0 ? (
+                  <>
+                    <div className="space-y-1 max-h-32 overflow-y-auto">
+                      {uninvoicedEntries.map(e => (
+                        <button key={e.id} onClick={() => pullTimeEntry(e)}
+                          className="w-full text-left text-xs px-2 py-1 rounded hover:bg-blue-100 dark:hover:bg-blue-900/30 flex items-center justify-between text-blue-700 dark:text-blue-400">
+                          <span>{formatDate(e.date)} — {e.task || e.project || 'Work'}</span>
+                          <span>{e.hours} hrs · {formatCurrency(e.amount)}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <button onClick={() => uninvoicedEntries.forEach(pullTimeEntry)}
+                      className="mt-2 text-xs text-blue-700 dark:text-blue-400 hover:underline">
+                      + Add all {uninvoicedEntries.length} entries
+                    </button>
+                  </>
+                ) : (
+                  <p className="text-xs text-blue-700/70 dark:text-blue-400/70">
+                    No uninvoiced entries {(entryRange.from || entryRange.to) ? 'in this range.' : 'for this client.'}
+                  </p>
+                )}
               </div>
             )}
 

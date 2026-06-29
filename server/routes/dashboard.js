@@ -4,6 +4,7 @@ const { db } = require('../db/database');
 
 router.get('/', async (req, res, next) => {
   try {
+    const accountId = req.user.account_id;
     const now = new Date();
     const todayStr = now.toISOString().split('T')[0];
     const weekStart = new Date(now);
@@ -15,31 +16,33 @@ router.get('/', async (req, res, next) => {
     const sevenDaysStr = sevenDaysLater.toISOString().split('T')[0];
 
     await db.execute({
-      sql: `UPDATE invoices SET status = 'Overdue' WHERE status = 'Sent' AND due_date < ? AND due_date != ''`,
-      args: [todayStr],
+      sql: `UPDATE invoices SET status = 'Overdue' WHERE account_id = ? AND status = 'Sent' AND due_date < ? AND due_date != ''`,
+      args: [accountId, todayStr],
     });
 
     const { rows: [weekHours] } = await db.execute({
-      sql: `SELECT COALESCE(SUM(hours), 0) as total FROM time_entries WHERE date >= ?`,
-      args: [weekStartStr],
+      sql: `SELECT COALESCE(SUM(hours), 0) as total FROM time_entries WHERE account_id = ? AND date >= ?`,
+      args: [accountId, weekStartStr],
     });
     const { rows: [monthEarned] } = await db.execute({
-      sql: `SELECT COALESCE(SUM(amount), 0) as total FROM time_entries WHERE date >= ?`,
-      args: [monthStartStr],
+      sql: `SELECT COALESCE(SUM(amount), 0) as total FROM time_entries WHERE account_id = ? AND date >= ?`,
+      args: [accountId, monthStartStr],
     });
-    const { rows: [unpaidInvoices] } = await db.execute(
-      `SELECT COUNT(*) as count FROM invoices WHERE status IN ('Sent', 'Overdue')`
-    );
-    const { rows: [activeClients] } = await db.execute(
-      `SELECT COUNT(*) as count FROM clients WHERE status = 'Active'`
-    );
+    const { rows: [unpaidInvoices] } = await db.execute({
+      sql: `SELECT COUNT(*) as count FROM invoices WHERE account_id = ? AND status IN ('Sent', 'Overdue')`,
+      args: [accountId],
+    });
+    const { rows: [activeClients] } = await db.execute({
+      sql: `SELECT COUNT(*) as count FROM clients WHERE account_id = ? AND status = 'Active'`,
+      args: [accountId],
+    });
     const { rows: todayEntries } = await db.execute({
-      sql: `SELECT te.*, c.name as client_name FROM time_entries te LEFT JOIN clients c ON te.client_id = c.id WHERE te.date = ? ORDER BY te.created_at DESC`,
-      args: [todayStr],
+      sql: `SELECT te.*, c.name as client_name FROM time_entries te LEFT JOIN clients c ON te.client_id = c.id WHERE te.account_id = ? AND te.date = ? ORDER BY te.created_at DESC`,
+      args: [accountId, todayStr],
     });
     const { rows: upcomingInvoices } = await db.execute({
-      sql: `SELECT i.*, c.name as client_name FROM invoices i LEFT JOIN clients c ON i.client_id = c.id WHERE i.due_date BETWEEN ? AND ? AND i.status NOT IN ('Paid') ORDER BY i.due_date ASC`,
-      args: [todayStr, sevenDaysStr],
+      sql: `SELECT i.*, c.name as client_name FROM invoices i LEFT JOIN clients c ON i.client_id = c.id WHERE i.account_id = ? AND i.due_date BETWEEN ? AND ? AND i.status NOT IN ('Paid') ORDER BY i.due_date ASC`,
+      args: [accountId, todayStr, sevenDaysStr],
     });
 
     res.json({

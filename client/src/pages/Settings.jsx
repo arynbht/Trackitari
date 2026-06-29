@@ -1,10 +1,82 @@
 import { useState, useEffect } from 'react';
-import { settings as settingsApi } from '../utils/api.js';
+import { settings as settingsApi, account as accountApi } from '../utils/api.js';
 import Breadcrumb from '../components/layout/Breadcrumb.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 
-function PasswordField({ label, type, onSave }) {
+function ViewerLinkSection() {
+  const [token, setToken] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+
+  useEffect(() => {
+    accountApi.getViewerLink().then(data => {
+      setToken(data.token);
+      setLoading(false);
+    });
+  }, []);
+
+  const link = token ? `${window.location.origin}/viewer/${token}` : null;
+
+  async function handleGenerate() {
+    setBusy(true);
+    try {
+      const data = await accountApi.generateViewerLink();
+      setToken(data.token);
+      toast(token ? 'Viewer link regenerated — the old link no longer works' : 'Viewer link created');
+    } catch {
+      toast('Error creating viewer link', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRevoke() {
+    setBusy(true);
+    try {
+      await accountApi.revokeViewerLink();
+      setToken(null);
+      toast('Viewer link revoked');
+    } catch {
+      toast('Error revoking viewer link', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleCopy() {
+    navigator.clipboard.writeText(link);
+    toast('Link copied');
+  }
+
+  if (loading) return null;
+
+  return (
+    <div className="space-y-3">
+      <div>
+        <h2 className="font-semibold text-notion-text dark:text-[#e6e6e4]">Viewer access link</h2>
+        <p className="text-xs text-notion-secondary dark:text-[#888886] mt-0.5">
+          Anyone with this link gets read-only access to Dashboard, Time Log, and Daily Reports — no account needed.
+        </p>
+      </div>
+      {link ? (
+        <div className="flex gap-2 items-center">
+          <input readOnly value={link} className="flex-1 px-3 py-2 text-xs border border-notion-border dark:border-[#3a3a3a] rounded-lg bg-notion-sidebar dark:bg-[#252525] text-notion-text dark:text-[#e6e6e4]" />
+          <button type="button" onClick={handleCopy} className="btn-ghost text-sm px-3 py-2">Copy</button>
+          <button type="button" onClick={handleGenerate} disabled={busy} className="btn-ghost text-sm px-3 py-2">Regenerate</button>
+          <button type="button" onClick={handleRevoke} disabled={busy} className="text-sm px-3 py-2 text-red-500 hover:text-red-600">Revoke</button>
+        </div>
+      ) : (
+        <button type="button" onClick={handleGenerate} disabled={busy} className="btn-primary text-sm px-4 py-2">
+          {busy ? 'Generating…' : 'Generate viewer link'}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function PasswordField({ label }) {
   const [value, setValue] = useState('');
   const [saving, setSaving] = useState(false);
   const toast = useToast();
@@ -14,7 +86,7 @@ function PasswordField({ label, type, onSave }) {
     if (!value) return;
     setSaving(true);
     try {
-      await settingsApi.changePassword(type, value);
+      await settingsApi.changePassword(value);
       setValue('');
       toast(`${label} updated`);
     } catch (err) {
@@ -204,11 +276,14 @@ export default function Settings() {
         <div>
           <h2 className="font-semibold text-notion-text dark:text-[#e6e6e4]">Security</h2>
           <p className="text-xs text-notion-secondary dark:text-[#888886] mt-0.5">
-            Admin password gives full access. Viewer password gives read-only access to Dashboard, Time Log, and Daily Reports.
+            Change the password for your account.
           </p>
         </div>
-        <PasswordField label="Admin password" type="admin" />
-        <PasswordField label="Viewer password" type="viewer" />
+        <PasswordField label="Password" />
+      </div>
+
+      <div className="notion-card max-w-2xl mt-6">
+        <ViewerLinkSection />
       </div>
     </div>
   );

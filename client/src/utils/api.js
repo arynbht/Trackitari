@@ -86,6 +86,16 @@ export const invoices = {
   delete: (id) => api.delete(`/invoices/${id}`),
   nextNumber: () => api.get('/invoices/next-number'),
   generatePDF: (id) => api.post(`/invoices/${id}/generate-pdf`),
+  generateShareLink: (id) => api.post(`/invoices/${id}/share-link`),
+  revokeShareLink: (id) => api.delete(`/invoices/${id}/share-link`),
+};
+
+export const publicInvoice = {
+  get: (token) => fetch(`/api/public/invoices/${token}`).then(async res => {
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Invoice not found');
+    return data;
+  }),
 };
 
 export const files = {
@@ -96,12 +106,18 @@ export const files = {
   delete: (id) => api.delete(`/files/${id}`),
 };
 
+export const account = {
+  getViewerLink: () => api.get('/account/viewer-link'),
+  generateViewerLink: () => api.post('/account/viewer-link'),
+  revokeViewerLink: () => api.delete('/account/viewer-link'),
+};
+
 export const settings = {
   get: () => api.get('/settings'),
   update: (data) => api.put('/settings', data),
   export: () => window.open(`/api/settings/export${tokenParam()}`, '_blank'),
   import: (data) => api.post('/settings/import', data),
-  changePassword: (type, new_password) => api.post('/auth/change-password', { type, new_password }),
+  changePassword: (new_password) => api.post('/auth/change-password', { new_password }),
 };
 
 export default api;

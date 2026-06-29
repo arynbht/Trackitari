@@ -28,6 +28,7 @@ export default function Sidebar({ collapsed, setCollapsed }) {
     <aside className={`
       flex flex-col border-r border-notion-border dark:border-[#2f2f2f]
       bg-notion-sidebar dark:bg-[#1e1e1e] transition-all duration-200 flex-shrink-0
+      print:hidden
       ${collapsed ? 'w-12' : 'w-52'}
     `}>
       {/* Header */}

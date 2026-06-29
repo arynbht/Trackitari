@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const router = express.Router();
 const { put } = require('@vercel/blob');
 const { db } = require('../db/database');
@@ -6,9 +7,9 @@ const { generateInvoicePDFBuffer } = require('../services/pdfService');
 
 router.get('/next-number', async (req, res, next) => {
   try {
-    const { rows: [prefixRow] } = await db.execute("SELECT value FROM settings WHERE key = 'invoice_prefix'");
+    const { rows: [prefixRow] } = await db.execute({ sql: "SELECT value FROM settings WHERE key = 'invoice_prefix' AND account_id = ?", args: [req.user.account_id] });
     const prefix = prefixRow?.value || 'INV-';
-    const { rows: [last] } = await db.execute('SELECT invoice_number FROM invoices ORDER BY id DESC LIMIT 1');
+    const { rows: [last] } = await db.execute({ sql: 'SELECT invoice_number FROM invoices WHERE account_id = ? ORDER BY id DESC LIMIT 1', args: [req.user.account_id] });
     let nextNum = 1;
     if (last) {
       const parsed = parseInt(last.invoice_number.replace(prefix, ''), 10);
@@ -22,12 +23,13 @@ router.get('/', async (req, res, next) => {
   try {
     const todayStr = new Date().toISOString().split('T')[0];
     await db.execute({
-      sql: `UPDATE invoices SET status = 'Overdue' WHERE status = 'Sent' AND due_date < ? AND due_date != ''`,
-      args: [todayStr],
+      sql: `UPDATE invoices SET status = 'Overdue' WHERE account_id = ? AND status = 'Sent' AND due_date < ? AND due_date != ''`,
+      args: [req.user.account_id, todayStr],
     });
-    const { rows: invoices } = await db.execute(
-      `SELECT i.*, c.name as client_name FROM invoices i LEFT JOIN clients c ON i.client_id = c.id ORDER BY i.created_at DESC`
-    );
+    const { rows: invoices } = await db.execute({
+      sql: `SELECT i.*, c.name as client_name FROM invoices i LEFT JOIN clients c ON i.client_id = c.id WHERE i.account_id = ? ORDER BY i.created_at DESC`,
+      args: [req.user.account_id],
+    });
     res.json(invoices);
   } catch (err) { next(err); }
 });
@@ -35,8 +37,8 @@ router.get('/', async (req, res, next) => {
 router.get('/:id', async (req, res, next) => {
   try {
     const { rows: [invoice] } = await db.execute({
-      sql: `SELECT i.*, c.name as client_name, c.address as client_address FROM invoices i LEFT JOIN clients c ON i.client_id = c.id WHERE i.id = ?`,
-      args: [req.params.id],
+      sql: `SELECT i.*, c.name as client_name, c.address as client_address FROM invoices i LEFT JOIN clients c ON i.client_id = c.id WHERE i.id = ? AND i.account_id = ?`,
+      args: [req.params.id, req.user.account_id],
     });
     if (!invoice) return res.status(404).json({ error: 'Not found' });
 
@@ -61,15 +63,15 @@ router.post('/', async (req, res, next) => {
     const balance = totalCents - paidCents;
 
     const result = await db.execute({
-      sql: `INSERT INTO invoices (client_id, invoice_number, date_sent, due_date, hours_billed, subtotal, tax_rate, tax_amount, total, paid, balance, status, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [client_id || null, invoice_number, date_sent, due_date, hours_billed, subtotalCents, tax_rate, taxCents, totalCents, paidCents, balance, status, notes],
+      sql: `INSERT INTO invoices (account_id, client_id, invoice_number, date_sent, due_date, hours_billed, subtotal, tax_rate, tax_amount, total, paid, balance, status, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [req.user.account_id, client_id || null, invoice_number, date_sent, due_date, hours_billed, subtotalCents, tax_rate, taxCents, totalCents, paidCents, balance, status, notes],
     });
     const invoiceId = Number(result.lastInsertRowid);
 
     if (items.length > 0) {
       await db.batch(items.map(item => ({
-        sql: 'INSERT INTO invoice_items (invoice_id, time_entry_id, description, hours, rate, amount) VALUES (?, ?, ?, ?, ?, ?)',
-        args: [invoiceId, item.time_entry_id || null, item.description, item.hours || 0, Math.round((item.rate || 0) * 100), Math.round((item.amount || 0) * 100)],
+        sql: 'INSERT INTO invoice_items (account_id, invoice_id, time_entry_id, description, hours, rate, amount) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        args: [req.user.account_id, invoiceId, item.time_entry_id || null, item.description, item.hours || 0, Math.round((item.rate || 0) * 100), Math.round((item.amount || 0) * 100)],
       })), 'write');
     }
 
@@ -81,7 +83,7 @@ router.post('/', async (req, res, next) => {
 
 router.put('/:id', async (req, res, next) => {
   try {
-    const { rows: [existing] } = await db.execute({ sql: 'SELECT * FROM invoices WHERE id = ?', args: [req.params.id] });
+    const { rows: [existing] } = await db.execute({ sql: 'SELECT * FROM invoices WHERE id = ? AND account_id = ?', args: [req.params.id, req.user.account_id] });
     if (!existing) return res.status(404).json({ error: 'Not found' });
 
     const {
@@ -113,8 +115,8 @@ router.put('/:id', async (req, res, next) => {
       await db.execute({ sql: 'DELETE FROM invoice_items WHERE invoice_id = ?', args: [req.params.id] });
       if (items.length > 0) {
         await db.batch(items.map(item => ({
-          sql: 'INSERT INTO invoice_items (invoice_id, time_entry_id, description, hours, rate, amount) VALUES (?, ?, ?, ?, ?, ?)',
-          args: [req.params.id, item.time_entry_id || null, item.description, item.hours || 0, Math.round((item.rate || 0) * 100), Math.round((item.amount || 0) * 100)],
+          sql: 'INSERT INTO invoice_items (account_id, invoice_id, time_entry_id, description, hours, rate, amount) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          args: [req.user.account_id, req.params.id, item.time_entry_id || null, item.description, item.hours || 0, Math.round((item.rate || 0) * 100), Math.round((item.amount || 0) * 100)],
         })), 'write');
       }
     }
@@ -131,8 +133,8 @@ router.put('/:id', async (req, res, next) => {
 router.post('/:id/generate-pdf', async (req, res, next) => {
   try {
     const { rows: [invoice] } = await db.execute({
-      sql: `SELECT i.*, c.name as client_name, c.address as client_address FROM invoices i LEFT JOIN clients c ON i.client_id = c.id WHERE i.id = ?`,
-      args: [req.params.id],
+      sql: `SELECT i.*, c.name as client_name, c.address as client_address FROM invoices i LEFT JOIN clients c ON i.client_id = c.id WHERE i.id = ? AND i.account_id = ?`,
+      args: [req.params.id, req.user.account_id],
     });
     if (!invoice) return res.status(404).json({ error: 'Not found' });
 
@@ -140,7 +142,7 @@ router.post('/:id/generate-pdf', async (req, res, next) => {
       sql: `SELECT ii.*, te.date as entry_date, te.project as entry_project FROM invoice_items ii LEFT JOIN time_entries te ON ii.time_entry_id = te.id WHERE ii.invoice_id = ? ORDER BY te.date ASC, ii.id ASC`,
       args: [req.params.id],
     });
-    const { rows: settingsRows } = await db.execute('SELECT key, value FROM settings');
+    const { rows: settingsRows } = await db.execute({ sql: 'SELECT key, value FROM settings WHERE account_id = ?', args: [req.user.account_id] });
     const settings = Object.fromEntries(settingsRows.map(r => [r.key, r.value]));
 
     const pdfBuffer = await generateInvoicePDFBuffer({ invoice, items, settings });
@@ -152,17 +154,35 @@ router.post('/:id/generate-pdf', async (req, res, next) => {
     });
 
     await db.execute({
-      sql: `INSERT OR REPLACE INTO attachments (invoice_id, filename, filepath, filetype, size) VALUES (?, ?, ?, 'application/pdf', ?)`,
-      args: [invoice.id, filename, blob.url, pdfBuffer.length],
+      sql: `INSERT OR REPLACE INTO attachments (account_id, invoice_id, filename, filepath, filetype, size) VALUES (?, ?, ?, ?, 'application/pdf', ?)`,
+      args: [req.user.account_id, invoice.id, filename, blob.url, pdfBuffer.length],
     });
 
     res.json({ success: true, url: blob.url, filepath: blob.url, filename });
   } catch (err) { next(err); }
 });
 
+router.post('/:id/share-link', async (req, res, next) => {
+  try {
+    const { rows: [invoice] } = await db.execute({ sql: 'SELECT id FROM invoices WHERE id = ? AND account_id = ?', args: [req.params.id, req.user.account_id] });
+    if (!invoice) return res.status(404).json({ error: 'Not found' });
+
+    const token = crypto.randomBytes(24).toString('hex');
+    await db.execute({ sql: 'UPDATE invoices SET share_token = ? WHERE id = ?', args: [token, req.params.id] });
+    res.json({ token });
+  } catch (err) { next(err); }
+});
+
+router.delete('/:id/share-link', async (req, res, next) => {
+  try {
+    await db.execute({ sql: 'UPDATE invoices SET share_token = NULL WHERE id = ? AND account_id = ?', args: [req.params.id, req.user.account_id] });
+    res.json({ success: true });
+  } catch (err) { next(err); }
+});
+
 router.delete('/:id', async (req, res, next) => {
   try {
-    await db.execute({ sql: 'DELETE FROM invoices WHERE id = ?', args: [req.params.id] });
+    await db.execute({ sql: 'DELETE FROM invoices WHERE id = ? AND account_id = ?', args: [req.params.id, req.user.account_id] });
     res.json({ success: true });
   } catch (err) { next(err); }
 });

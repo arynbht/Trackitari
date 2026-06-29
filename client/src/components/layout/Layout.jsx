@@ -9,11 +9,11 @@ export default function Layout({ children }) {
 
   return (
     <ToastProvider>
-      <div className="flex h-screen overflow-hidden bg-white dark:bg-[#191919]">
+      <div className="flex h-screen overflow-hidden bg-white dark:bg-[#191919] print:h-auto print:overflow-visible">
         <Sidebar collapsed={collapsed} setCollapsed={setCollapsed} />
         <main
           key={location.pathname}
-          className="flex-1 overflow-y-auto page-enter"
+          className="flex-1 overflow-y-auto page-enter print:overflow-visible"
         >
           <div className="max-w-6xl mx-auto px-8 py-8">
             {children}

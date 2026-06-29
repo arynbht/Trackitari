@@ -38,9 +38,15 @@ export default function Landing() {
           </button>
           <button
             onClick={() => navigate('/login')}
-            className="btn-primary px-5 py-1.5 text-sm"
+            className="btn-ghost px-4 py-1.5 text-sm"
           >
             Sign in
+          </button>
+          <button
+            onClick={() => navigate('/register')}
+            className="btn-primary px-5 py-1.5 text-sm"
+          >
+            Create account
           </button>
         </div>
       </header>
@@ -58,10 +64,10 @@ export default function Landing() {
             InvoiceOS helps freelancers and contractors track time, write daily reports, and generate invoices — all in one clean workspace.
           </p>
           <button
-            onClick={() => navigate('/login')}
+            onClick={() => navigate('/register')}
             className="btn-primary px-8 py-2.5 text-sm"
           >
-            Sign in to your workspace →
+            Create your workspace →
           </button>
         </div>
 

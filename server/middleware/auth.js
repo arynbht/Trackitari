@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken');
-const JWT_SECRET = process.env.JWT_SECRET || 'invoiceos-dev-secret-change-me';
+const JWT_SECRET = require('../config/jwtSecret');
 
 // When mounted at /api, req.path is relative (e.g. /time-entries/export/pdf)
 const VIEWER_ALLOWED_POSTS = ['/time-entries/export/pdf'];
