@@ -1,10 +1,13 @@
 import { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { X, ClipboardList, Paperclip } from 'lucide-react';
 import { dailyReports, clients as clientsApi, files as filesApi } from '../utils/api.js';
 import { formatDate, todayISO } from '../utils/formatters.js';
 import Modal from '../components/ui/Modal.jsx';
 import Breadcrumb from '../components/layout/Breadcrumb.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { fadeUp, staggerContainer } from '../utils/motion.js';
 
 function ReportEditor({ report, clients, onSave, onClose }) {
   const [form, setForm] = useState({
@@ -54,7 +57,7 @@ function ReportEditor({ report, clients, onSave, onClose }) {
     onSave({ ...form, total_hours: totalHours, tasks, client_id: form.client_id || null });
   }
 
-  const baseInputCls = 'px-2 py-1.5 text-sm border border-notion-border dark:border-[#3a3a3a] rounded-md bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4] focus:outline-none focus:border-notion-accent';
+  const baseInputCls = 'px-2 py-1.5 text-sm border border-notion-border rounded-md bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent';
   const inputCls = 'w-full ' + baseInputCls;
   const textareaCls = inputCls + ' resize-none';
 
@@ -62,11 +65,11 @@ function ReportEditor({ report, clients, onSave, onClose }) {
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Date *</label>
+          <label className="block text-xs text-notion-secondary mb-1">Date *</label>
           <input type="date" value={form.date} onChange={e => set('date', e.target.value)} required className={inputCls} disabled={!!report?.id} />
         </div>
         <div>
-          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Client</label>
+          <label className="block text-xs text-notion-secondary mb-1">Client</label>
           <select value={form.client_id} onChange={e => set('client_id', e.target.value)} className={inputCls}>
             <option value="">No client</option>
             {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -77,8 +80,8 @@ function ReportEditor({ report, clients, onSave, onClose }) {
       {/* Tasks */}
       <div>
         <div className="flex items-center justify-between mb-2">
-          <label className="text-xs font-medium text-notion-secondary dark:text-[#888886]">Tasks</label>
-          <span className="text-xs text-notion-secondary dark:text-[#888886]">Total: {totalHours.toFixed(2)} hrs</span>
+          <label className="text-xs font-medium text-notion-secondary">Tasks</label>
+          <span className="text-xs text-notion-secondary">Total: {totalHours.toFixed(2)} hrs</span>
         </div>
         <div className="space-y-1">
           {form.tasks.map((task, i) => (
@@ -98,7 +101,7 @@ function ReportEditor({ report, clients, onSave, onClose }) {
               />
               {form.tasks.length > 1 && (
                 <button type="button" onClick={() => removeTask(i)}
-                  className="text-notion-secondary hover:text-red-500 text-sm">✕</button>
+                  className="p-1 text-notion-secondary hover:text-red-500"><X size={14} /></button>
               )}
             </div>
           ))}
@@ -107,18 +110,18 @@ function ReportEditor({ report, clients, onSave, onClose }) {
       </div>
 
       <div>
-        <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">End-of-day summary</label>
+        <label className="block text-xs text-notion-secondary mb-1">End-of-day summary</label>
         <textarea value={form.summary} onChange={e => set('summary', e.target.value)} rows={3} className={textareaCls} placeholder="What did you accomplish today?" />
       </div>
 
       <div>
-        <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Blockers</label>
+        <label className="block text-xs text-notion-secondary mb-1">Blockers</label>
         <textarea value={form.blockers} onChange={e => set('blockers', e.target.value)} rows={2} className={textareaCls} placeholder="Any blockers or issues?" />
       </div>
 
       {report?.id && (
         <div>
-          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Attachments</label>
+          <label className="block text-xs text-notion-secondary mb-1">Attachments</label>
           {(report.attachments || []).map(a => (
             <div key={a.id} className="text-xs text-notion-accent mb-1">
               <a href={`/${a.filepath}`} target="_blank" rel="noreferrer" className="hover:underline">{a.filename}</a>
@@ -224,36 +227,43 @@ export default function DailyReports() {
             value={search}
             onChange={handleSearch}
             placeholder="Search reports…"
-            className="w-full px-2 py-1.5 text-sm border border-notion-border dark:border-[#3a3a3a] rounded-md bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4] focus:outline-none focus:border-notion-accent"
+            className="w-full px-2 py-1.5 text-sm border border-notion-border rounded-md bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent"
           />
-          <div className="overflow-y-auto flex-1 space-y-0.5">
+          <motion.div
+            className="overflow-y-auto flex-1 space-y-0.5"
+            initial="hidden"
+            animate="visible"
+            variants={staggerContainer}
+          >
             {loading && <div className="text-xs text-notion-secondary px-2 py-2">Loading…</div>}
             {!loading && reports.length === 0 && (
-              <div className="text-xs text-notion-secondary dark:text-[#888886] px-2 py-2">No reports yet.</div>
+              <div className="text-xs text-notion-secondary px-2 py-2">No reports yet.</div>
             )}
-            {reports.map(r => (
-              <div
+            {reports.map((r, i) => (
+              <motion.div
                 key={r.id}
+                custom={i}
+                variants={fadeUp}
                 onClick={() => openReport(r)}
                 className={`px-2 py-2 rounded cursor-pointer text-sm transition-colors
                   ${selected?.id === r.id
-                    ? 'bg-notion-hover dark:bg-[#2a2a2a] font-medium text-notion-text dark:text-[#e6e6e4]'
-                    : 'text-notion-secondary dark:text-[#888886] hover:bg-notion-hover dark:hover:bg-[#2a2a2a]'
+                    ? 'bg-notion-hover font-medium text-notion-text'
+                    : 'text-notion-secondary hover:bg-notion-hover'
                   }`}
               >
                 <p className="font-medium text-xs">{formatDate(r.date)}</p>
                 {r.client_name && <p className="text-xs opacity-70 truncate">{r.client_name}</p>}
                 <p className="text-xs opacity-50">{r.total_hours?.toFixed(1)} hrs</p>
-              </div>
+              </motion.div>
             ))}
-          </div>
+          </motion.div>
         </div>
 
         {/* Detail panel */}
-        <div className="flex-1 border border-notion-border dark:border-[#2f2f2f] rounded-lg overflow-y-auto p-6">
+        <div className="flex-1 border border-notion-border rounded-lg overflow-y-auto p-6">
           {!selected && (
-            <div className="flex flex-col items-center justify-center h-full text-notion-secondary dark:text-[#888886]">
-              <p className="text-3xl mb-2">📋</p>
+            <div className="flex flex-col items-center justify-center h-full text-notion-secondary">
+              <ClipboardList size={36} className="mb-2 opacity-60" />
               <p className="text-sm">Select a report to view</p>
             </div>
           )}
@@ -261,9 +271,9 @@ export default function DailyReports() {
             <div>
               <div className="flex items-start justify-between mb-4">
                 <div>
-                  <h2 className="text-2xl font-bold text-notion-text dark:text-[#e6e6e4]">{formatDate(selected.date)}</h2>
+                  <h2 className="text-2xl font-bold text-notion-text">{formatDate(selected.date)}</h2>
                   {selected.client_name && (
-                    <p className="text-sm text-notion-secondary dark:text-[#888886] mt-0.5">{selected.client_name}</p>
+                    <p className="text-sm text-notion-secondary mt-0.5">{selected.client_name}</p>
                   )}
                 </div>
                 {!isViewer && (
@@ -277,12 +287,12 @@ export default function DailyReports() {
               {/* Tasks */}
               {selected.tasks?.length > 0 && (
                 <div className="mb-4">
-                  <h3 className="text-xs font-medium text-notion-secondary dark:text-[#888886] uppercase tracking-wider mb-2">Tasks</h3>
+                  <h3 className="text-xs font-medium text-notion-secondary uppercase tracking-wider mb-2">Tasks</h3>
                   <div className="space-y-1">
                     {selected.tasks.map(t => (
-                      <div key={t.id} className="flex items-center justify-between py-1 border-b border-notion-border dark:border-[#2f2f2f]">
-                        <span className="text-sm text-notion-text dark:text-[#e6e6e4]">{t.description}</span>
-                        <span className="text-sm text-notion-secondary dark:text-[#888886]">{parseFloat(t.hours).toFixed(2)} hrs</span>
+                      <div key={t.id} className="flex items-center justify-between py-1 border-b border-notion-border">
+                        <span className="text-sm text-notion-text">{t.description}</span>
+                        <span className="text-sm text-notion-secondary">{parseFloat(t.hours).toFixed(2)} hrs</span>
                       </div>
                     ))}
                     <div className="flex items-center justify-between py-1 font-medium">
@@ -295,25 +305,25 @@ export default function DailyReports() {
 
               {selected.summary && (
                 <div className="mb-4">
-                  <h3 className="text-xs font-medium text-notion-secondary dark:text-[#888886] uppercase tracking-wider mb-2">Summary</h3>
-                  <p className="text-sm text-notion-text dark:text-[#e6e6e4] whitespace-pre-wrap">{selected.summary}</p>
+                  <h3 className="text-xs font-medium text-notion-secondary uppercase tracking-wider mb-2">Summary</h3>
+                  <p className="text-sm text-notion-text whitespace-pre-wrap">{selected.summary}</p>
                 </div>
               )}
 
               {selected.blockers && (
                 <div className="mb-4">
-                  <h3 className="text-xs font-medium text-notion-secondary dark:text-[#888886] uppercase tracking-wider mb-2">Blockers</h3>
-                  <p className="text-sm text-notion-text dark:text-[#e6e6e4] whitespace-pre-wrap">{selected.blockers}</p>
+                  <h3 className="text-xs font-medium text-notion-secondary uppercase tracking-wider mb-2">Blockers</h3>
+                  <p className="text-sm text-notion-text whitespace-pre-wrap">{selected.blockers}</p>
                 </div>
               )}
 
               {selected.attachments?.length > 0 && (
                 <div>
-                  <h3 className="text-xs font-medium text-notion-secondary dark:text-[#888886] uppercase tracking-wider mb-2">Attachments</h3>
+                  <h3 className="text-xs font-medium text-notion-secondary uppercase tracking-wider mb-2">Attachments</h3>
                   {selected.attachments.map(a => (
                     <a key={a.id} href={`/${a.filepath}`} target="_blank" rel="noreferrer"
-                      className="block text-sm text-notion-accent hover:underline mb-1">
-                      📎 {a.filename}
+                      className="flex items-center gap-1.5 text-sm text-notion-accent hover:underline mb-1">
+                      <Paperclip size={14} /> {a.filename}
                     </a>
                   ))}
                 </div>

@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { clients as clientsApi } from '../utils/api.js';
 import { formatCurrency, formatHours, formatDate, statusColor, contractTypeColor } from '../utils/formatters.js';
 import Breadcrumb from '../components/layout/Breadcrumb.jsx';
+import { fadeUp, staggerContainer, VIEWPORT } from '../utils/motion.js';
 
 export default function ClientDetail() {
   const { id } = useParams();
@@ -14,7 +16,7 @@ export default function ClientDetail() {
     clientsApi.get(id).then(setData).catch(() => navigate('/clients')).finally(() => setLoading(false));
   }, [id]);
 
-  if (loading) return <div className="text-notion-secondary dark:text-[#888886] animate-pulse">Loading…</div>;
+  if (loading) return <div className="text-notion-secondary animate-pulse">Loading…</div>;
   if (!data) return null;
 
   return (
@@ -26,31 +28,36 @@ export default function ClientDetail() {
           <div className="flex items-center gap-2 mt-1">
             <span className={`status-badge ${contractTypeColor(data.contract_type)}`}>{data.contract_type}</span>
             <span className={`status-badge ${statusColor(data.status)}`}>{data.status}</span>
-            <span className="text-sm text-notion-secondary dark:text-[#888886]">{formatCurrency(data.rate)}/hr</span>
+            <span className="text-sm text-notion-secondary">{formatCurrency(data.rate)}/hr</span>
           </div>
-          {data.address && <p className="text-sm text-notion-secondary dark:text-[#888886] mt-1">{data.address}</p>}
+          {data.address && <p className="text-sm text-notion-secondary mt-1">{data.address}</p>}
         </div>
         <Link to={`/invoices/new?client=${id}`} className="btn-primary">Generate invoice</Link>
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-3 mb-8">
+      <motion.div
+        className="grid grid-cols-3 gap-3 mb-8"
+        initial="hidden"
+        animate="visible"
+        variants={staggerContainer}
+      >
         {[
           { label: 'Total hours', value: formatHours(data.timeEntries?.reduce((s, e) => s + (e.hours || 0), 0)) },
           { label: 'Total invoiced', value: formatCurrency(data.invoices?.reduce((s, i) => s + (i.total || 0), 0)) },
           { label: 'Outstanding', value: formatCurrency(data.invoices?.reduce((s, i) => s + (i.balance || 0), 0)) },
-        ].map(({ label, value }) => (
-          <div key={label} className="notion-card">
-            <p className="text-xs text-notion-secondary dark:text-[#888886] mb-1">{label}</p>
-            <p className="text-xl font-bold text-notion-text dark:text-[#e6e6e4]">{value}</p>
-          </div>
+        ].map(({ label, value }, i) => (
+          <motion.div key={label} custom={i} variants={fadeUp} className="notion-card card-lift">
+            <p className="text-xs text-notion-secondary mb-1">{label}</p>
+            <p className="text-xl font-bold text-notion-text">{value}</p>
+          </motion.div>
         ))}
-      </div>
+      </motion.div>
 
       {/* Time entries */}
       <section className="mb-8">
-        <h2 className="font-semibold text-notion-text dark:text-[#e6e6e4] mb-3">Time Entries</h2>
-        <div className="border border-notion-border dark:border-[#2f2f2f] rounded-lg overflow-hidden">
+        <h2 className="font-semibold text-notion-text mb-3">Time Entries</h2>
+        <div className="border border-notion-border rounded-lg overflow-hidden">
           <table className="notion-table">
             <thead>
               <tr>
@@ -59,7 +66,7 @@ export default function ClientDetail() {
             </thead>
             <tbody>
               {(data.timeEntries || []).length === 0 && (
-                <tr><td colSpan={6} className="text-center py-6 text-notion-secondary dark:text-[#888886] text-sm">No time entries yet.</td></tr>
+                <tr><td colSpan={6} className="text-center py-6 text-notion-secondary text-sm">No time entries yet.</td></tr>
               )}
               {(data.timeEntries || []).map(e => (
                 <tr key={e.id} className="group">
@@ -78,8 +85,8 @@ export default function ClientDetail() {
 
       {/* Invoices */}
       <section className="mb-8">
-        <h2 className="font-semibold text-notion-text dark:text-[#e6e6e4] mb-3">Invoices</h2>
-        <div className="border border-notion-border dark:border-[#2f2f2f] rounded-lg overflow-hidden">
+        <h2 className="font-semibold text-notion-text mb-3">Invoices</h2>
+        <div className="border border-notion-border rounded-lg overflow-hidden">
           <table className="notion-table">
             <thead>
               <tr>
@@ -88,7 +95,7 @@ export default function ClientDetail() {
             </thead>
             <tbody>
               {(data.invoices || []).length === 0 && (
-                <tr><td colSpan={6} className="text-center py-6 text-notion-secondary dark:text-[#888886] text-sm">No invoices yet.</td></tr>
+                <tr><td colSpan={6} className="text-center py-6 text-notion-secondary text-sm">No invoices yet.</td></tr>
               )}
               {(data.invoices || []).map(inv => (
                 <tr key={inv.id} className="group">
@@ -107,18 +114,26 @@ export default function ClientDetail() {
 
       {/* Reports */}
       <section>
-        <h2 className="font-semibold text-notion-text dark:text-[#e6e6e4] mb-3">Daily Reports</h2>
-        <div className="grid grid-cols-3 gap-2">
+        <h2 className="font-semibold text-notion-text mb-3">Daily Reports</h2>
+        <motion.div
+          className="grid grid-cols-3 gap-2"
+          initial="hidden"
+          whileInView="visible"
+          viewport={VIEWPORT}
+          variants={staggerContainer}
+        >
           {(data.reports || []).length === 0 && (
-            <p className="text-sm text-notion-secondary dark:text-[#888886] col-span-3">No reports yet.</p>
+            <p className="text-sm text-notion-secondary col-span-3">No reports yet.</p>
           )}
-          {(data.reports || []).map(r => (
-            <Link key={r.id} to="/daily-reports" className="notion-card hover:border-notion-accent transition-colors text-sm">
-              <p className="font-medium text-notion-text dark:text-[#e6e6e4]">{formatDate(r.date)}</p>
-              <p className="text-xs text-notion-secondary dark:text-[#888886] mt-0.5">{r.total_hours} hrs</p>
-            </Link>
+          {(data.reports || []).map((r, i) => (
+            <motion.div key={r.id} custom={i} variants={fadeUp}>
+              <Link to="/daily-reports" className="notion-card card-lift hover:border-notion-accent transition-colors text-sm block">
+                <p className="font-medium text-notion-text">{formatDate(r.date)}</p>
+                <p className="text-xs text-notion-secondary mt-0.5">{r.total_hours} hrs</p>
+              </Link>
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
       </section>
     </div>
   );

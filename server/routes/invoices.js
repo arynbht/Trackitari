@@ -42,7 +42,10 @@ router.get('/:id', async (req, res, next) => {
     });
     if (!invoice) return res.status(404).json({ error: 'Not found' });
 
-    const { rows: items } = await db.execute({ sql: 'SELECT * FROM invoice_items WHERE invoice_id = ?', args: [req.params.id] });
+    const { rows: items } = await db.execute({
+      sql: `SELECT ii.*, te.date as entry_date, te.project as entry_project FROM invoice_items ii LEFT JOIN time_entries te ON ii.time_entry_id = te.id WHERE ii.invoice_id = ? ORDER BY te.date ASC, ii.id ASC`,
+      args: [req.params.id],
+    });
     const { rows: attachments } = await db.execute({ sql: 'SELECT * FROM attachments WHERE invoice_id = ?', args: [req.params.id] });
     res.json({ ...invoice, items, attachments });
   } catch (err) { next(err); }

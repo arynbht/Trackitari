@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext.jsx';
+import { fadeIn } from '../utils/motion.js';
 
 export default function ViewerRedeem() {
   const { token } = useParams();
@@ -20,19 +22,19 @@ export default function ViewerRedeem() {
   }, [token]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-white dark:bg-[#191919]">
-      <div className="text-center px-6 max-w-sm">
+    <div className="min-h-screen flex items-center justify-center bg-notion-bg">
+      <motion.div initial="hidden" animate="visible" variants={fadeIn} className="text-center px-6 max-w-sm">
         {error ? (
           <>
             <p className="text-sm text-red-500 mb-2">{error}</p>
-            <p className="text-xs text-notion-secondary dark:text-[#888886]">
+            <p className="text-xs text-notion-secondary">
               This link may have been revoked. Ask the workspace owner for a new one.
             </p>
           </>
         ) : (
-          <p className="text-sm text-notion-secondary dark:text-[#888886]">Signing in…</p>
+          <p className="text-sm text-notion-secondary">Signing in…</p>
         )}
-      </div>
+      </motion.div>
     </div>
   );
 }

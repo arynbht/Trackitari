@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { Printer, Link2 } from 'lucide-react';
 import { invoices as invoicesApi, settings as settingsApi } from '../utils/api.js';
 import Breadcrumb from '../components/layout/Breadcrumb.jsx';
 import InvoiceView from '../components/invoice/InvoiceView.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
+import { fadeUp } from '../utils/motion.js';
 
 export default function InvoiceDetail() {
   const { id } = useParams();
@@ -55,7 +58,7 @@ export default function InvoiceDetail() {
     }
   }
 
-  if (loading) return <div className="text-notion-secondary dark:text-[#888886] animate-pulse">Loading…</div>;
+  if (loading) return <div className="text-notion-secondary animate-pulse">Loading…</div>;
 
   return (
     <div>
@@ -64,15 +67,15 @@ export default function InvoiceDetail() {
         <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
           <h1 className="page-title">{invoice.invoice_number}</h1>
           <div className="flex items-center gap-2">
-            <button onClick={() => window.print()} className="btn-ghost text-sm">🖨 Print / Save PDF</button>
+            <button onClick={() => window.print()} className="btn-ghost text-sm"><Printer size={14} /> Print / Save PDF</button>
             {invoice.share_token ? (
               <>
-                <button onClick={handleCopyLink} className="btn-ghost text-sm">🔗 Copy link</button>
+                <button onClick={handleCopyLink} className="btn-ghost text-sm"><Link2 size={14} /> Copy link</button>
                 <button onClick={handleRevokeLink} disabled={busy} className="text-sm text-red-500 hover:text-red-600 px-3">Revoke link</button>
               </>
             ) : (
               <button onClick={handleGenerateLink} disabled={busy} className="btn-ghost text-sm">
-                {busy ? 'Generating…' : '🔗 Create share link'}
+                {busy ? 'Generating…' : <><Link2 size={14} /> Create share link</>}
               </button>
             )}
             <Link to={`/invoices/${id}/edit`} className="btn-primary text-sm">Edit</Link>
@@ -80,7 +83,9 @@ export default function InvoiceDetail() {
         </div>
       </div>
 
-      <InvoiceView invoice={invoice} items={invoice.items} settings={settings} />
+      <motion.div initial="hidden" animate="visible" variants={fadeUp}>
+        <InvoiceView invoice={invoice} items={invoice.items} settings={settings} />
+      </motion.div>
     </div>
   );
 }

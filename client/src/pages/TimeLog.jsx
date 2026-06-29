@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import { timeEntries, clients as clientsApi } from '../utils/api.js';
 import { formatCurrency, formatHours, formatDate, statusColor, todayISO, calcHours } from '../utils/formatters.js';
 import InlineEdit from '../components/ui/InlineEdit.jsx';
@@ -7,6 +8,8 @@ import SlashMenu from '../components/ui/SlashMenu.jsx';
 import Breadcrumb from '../components/layout/Breadcrumb.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { fadeUp } from '../utils/motion.js';
+import { Plus, Check, Download, Printer, Play, Pencil, X } from 'lucide-react';
 
 const STATUS_OPTIONS = ['Uninvoiced', 'Invoiced', 'Paid'];
 const SORT_KEYS = ['date', 'client_name', 'project', 'hours', 'amount', 'status'];
@@ -37,17 +40,17 @@ function EntryForm({ initial = {}, clients, onSave, onClose }) {
     onSave({ ...form, hours, rate, client_id: form.client_id || null });
   }
 
-  const inputCls = 'w-full px-2 py-1.5 text-sm border border-notion-border dark:border-[#3a3a3a] rounded-md bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4] focus:outline-none focus:border-notion-accent';
+  const inputCls = 'w-full px-2 py-1.5 text-sm border border-notion-border rounded-md bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent';
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Date *</label>
+          <label className="block text-xs text-notion-secondary mb-1">Date *</label>
           <input type="date" value={form.date} onChange={e => set('date', e.target.value)} required className={inputCls} />
         </div>
         <div>
-          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Client</label>
+          <label className="block text-xs text-notion-secondary mb-1">Client</label>
           <select value={form.client_id} onChange={e => set('client_id', e.target.value)} className={inputCls}>
             <option value="">No client</option>
             {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -56,42 +59,42 @@ function EntryForm({ initial = {}, clients, onSave, onClose }) {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Project</label>
+          <label className="block text-xs text-notion-secondary mb-1">Project</label>
           <input value={form.project} onChange={e => set('project', e.target.value)} className={inputCls} placeholder="Project name" />
         </div>
         <div>
-          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Task</label>
+          <label className="block text-xs text-notion-secondary mb-1">Task</label>
           <input value={form.task} onChange={e => set('task', e.target.value)} className={inputCls} placeholder="Task description" />
         </div>
       </div>
       <div className="grid grid-cols-3 gap-3">
         <div>
-          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Start</label>
+          <label className="block text-xs text-notion-secondary mb-1">Start</label>
           <input type="time" value={form.start_time} onChange={e => handleTimeChange('start_time', e.target.value)} className={inputCls} />
         </div>
         <div>
-          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">End</label>
+          <label className="block text-xs text-notion-secondary mb-1">End</label>
           <input type="time" value={form.end_time} onChange={e => handleTimeChange('end_time', e.target.value)} className={inputCls} />
         </div>
         <div>
-          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Hours</label>
+          <label className="block text-xs text-notion-secondary mb-1">Hours</label>
           <input type="number" step="0.25" min="0" value={form.hours} onChange={e => set('hours', e.target.value)} className={inputCls} placeholder="0.00" />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Rate ($/hr)</label>
+          <label className="block text-xs text-notion-secondary mb-1">Rate ($/hr)</label>
           <input type="number" step="0.01" min="0" value={form.rate} onChange={e => set('rate', e.target.value)} className={inputCls} placeholder="0.00" />
         </div>
         <div>
-          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Status</label>
+          <label className="block text-xs text-notion-secondary mb-1">Status</label>
           <select value={form.status} onChange={e => set('status', e.target.value)} className={inputCls}>
             {STATUS_OPTIONS.map(s => <option key={s}>{s}</option>)}
           </select>
         </div>
       </div>
       <div>
-        <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Notes</label>
+        <label className="block text-xs text-notion-secondary mb-1">Notes</label>
         <textarea value={form.notes} onChange={e => set('notes', e.target.value)} rows={2} className={inputCls} placeholder="Optional notes…" />
       </div>
       <div className="flex justify-end gap-2 pt-2">
@@ -250,7 +253,7 @@ function formatMonthLabel(monthStr) {
 function BarChart({ data, metric }) {
   if (!data.length) {
     return (
-      <div className="h-28 flex items-center justify-center text-sm text-notion-secondary dark:text-[#888886]">
+      <div className="h-28 flex items-center justify-center text-sm text-notion-secondary">
         No data
       </div>
     );
@@ -286,7 +289,7 @@ function BarChart({ data, metric }) {
         {data.map((d, i) => (
           <div
             key={i}
-            className="flex-1 text-center truncate text-notion-secondary dark:text-[#888886]"
+            className="flex-1 text-center truncate text-notion-secondary"
             style={{ fontSize: '9px' }}
           >
             {d.label}
@@ -428,7 +431,7 @@ export default function TimeLog() {
 
   function SortTh({ k, label }) {
     return (
-      <th className="py-2 px-3 text-left text-xs font-medium text-notion-secondary dark:text-[#888886] uppercase tracking-wider border-b border-notion-border dark:border-[#2f2f2f] bg-notion-sidebar dark:bg-[#252525] cursor-pointer select-none hover:text-notion-text dark:hover:text-[#e6e6e4]"
+      <th className="py-2 px-3 text-left text-xs font-medium text-notion-secondary uppercase tracking-wider border-b border-notion-border bg-notion-sidebar cursor-pointer select-none hover:text-notion-text"
         onClick={() => toggleSort(k)}>
         {label} {sort.key === k ? (sort.dir === 'asc' ? '↑' : '↓') : ''}
       </th>
@@ -444,10 +447,10 @@ export default function TimeLog() {
   }
 
   const slashCommands = [
-    { icon: '＋', label: 'New time entry', action: () => { setEditing(null); setShowModal(true); } },
-    { icon: '✓', label: 'Mark selected as Invoiced', action: () => handleBulkStatus('Invoiced') },
-    { icon: '⬇', label: 'Export CSV', action: () => timeEntries.exportCSV() },
-    { icon: '⎙', label: 'Export PDF', action: handleExportPDF },
+    { icon: <Plus size={14} />, label: 'New time entry', action: () => { setEditing(null); setShowModal(true); } },
+    { icon: <Check size={14} />, label: 'Mark selected as Invoiced', action: () => handleBulkStatus('Invoiced') },
+    { icon: <Download size={14} />, label: 'Export CSV', action: () => timeEntries.exportCSV() },
+    { icon: <Printer size={14} />, label: 'Export PDF', action: handleExportPDF },
   ];
 
   // ── Chart data ──────────────────────────────────────────────────────────────
@@ -466,9 +469,9 @@ export default function TimeLog() {
       <div className="flex items-center justify-between mb-2">
         <h1 className="page-title">Time Log</h1>
         <div className="flex items-center gap-2">
-          <button onClick={() => timeEntries.exportCSV()} className="btn-ghost text-xs">⬇ CSV</button>
+          <button onClick={() => timeEntries.exportCSV()} className="btn-ghost text-xs"><Download size={14} /> CSV</button>
           <button onClick={handleExportPDF} className="btn-ghost text-xs" title={selected.size > 0 ? `Export ${selected.size} selected as PDF` : 'Export all as PDF'}>
-            ⎙ PDF{selected.size > 0 ? ` (${selected.size})` : ''}
+            <Printer size={14} /> PDF{selected.size > 0 ? ` (${selected.size})` : ''}
           </button>
           {!isViewer && selected.size > 0 && (
             <button onClick={() => handleBulkStatus('Invoiced')} className="btn-ghost text-xs">
@@ -485,12 +488,12 @@ export default function TimeLog() {
             </div>
           ) : (
             <button onClick={handleStartTimer} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
-              ▶ Start Timer
+              <Play size={14} /> Start Timer
             </button>
           ))}
           {!isViewer && (
             <>
-              <div className="relative border-l border-notion-border dark:border-[#2f2f2f] pl-2 ml-1">
+              <div className="relative border-l border-notion-border pl-2 ml-1">
                 <button onClick={() => setSlashMenu(s => !s)} className="btn-ghost text-xs" title="Commands">/</button>
                 {slashMenu && (
                   <div className="absolute right-0 top-8 z-50">
@@ -498,47 +501,53 @@ export default function TimeLog() {
                   </div>
                 )}
               </div>
-              <button onClick={() => { setEditing(null); setShowModal(true); }} className="btn-primary">+ New entry</button>
+              <button onClick={() => { setEditing(null); setShowModal(true); }} className="btn-primary"><Plus size={14} /> New entry</button>
             </>
           )}
         </div>
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap gap-2 mb-4 p-3 bg-notion-sidebar dark:bg-[#252525] rounded-lg border border-notion-border dark:border-[#2f2f2f]">
+      <div className="flex flex-wrap gap-2 mb-4 p-3 bg-notion-sidebar rounded-lg border border-notion-border">
         <select value={filters.client_id} onChange={e => setFilters(f => ({ ...f, client_id: e.target.value }))}
-          className="text-xs px-2 py-1 border border-notion-border dark:border-[#3a3a3a] rounded bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4]">
+          className="text-xs px-2 py-1 border border-notion-border rounded bg-notion-bg text-notion-text">
           <option value="">All clients</option>
           {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
         <input type="date" value={filters.date_from} onChange={e => setFilters(f => ({ ...f, date_from: e.target.value }))}
-          className="text-xs px-2 py-1 border border-notion-border dark:border-[#3a3a3a] rounded bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4]" />
+          className="text-xs px-2 py-1 border border-notion-border rounded bg-notion-bg text-notion-text" />
         <input type="date" value={filters.date_to} onChange={e => setFilters(f => ({ ...f, date_to: e.target.value }))}
-          className="text-xs px-2 py-1 border border-notion-border dark:border-[#3a3a3a] rounded bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4]" />
+          className="text-xs px-2 py-1 border border-notion-border rounded bg-notion-bg text-notion-text" />
         <select value={filters.status} onChange={e => setFilters(f => ({ ...f, status: e.target.value }))}
-          className="text-xs px-2 py-1 border border-notion-border dark:border-[#3a3a3a] rounded bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4]">
+          className="text-xs px-2 py-1 border border-notion-border rounded bg-notion-bg text-notion-text">
           <option value="">All statuses</option>
           {STATUS_OPTIONS.map(s => <option key={s}>{s}</option>)}
         </select>
         {Object.values(filters).some(Boolean) && (
           <button onClick={() => setFilters({ client_id: '', date_from: '', date_to: '', status: '' })}
-            className="text-xs text-notion-secondary dark:text-[#888886] hover:text-red-500">✕ Clear</button>
+            className="inline-flex items-center gap-1 text-xs text-notion-secondary hover:text-red-500"><X size={12} /> Clear</button>
         )}
       </div>
 
       {/* Chart */}
-      <div className="mb-4 border border-notion-border dark:border-[#2f2f2f] rounded-lg p-4 bg-white dark:bg-[#1e1e1e]">
+      <motion.div
+        initial="hidden"
+        animate="visible"
+        custom={0}
+        variants={fadeUp}
+        className="card-lift mb-4 border border-notion-border rounded-lg p-4 bg-notion-bg"
+      >
         <div className="flex items-center justify-between mb-4">
           {/* Period selector */}
-          <div className="flex gap-1 p-0.5 bg-notion-sidebar dark:bg-[#252525] rounded-lg border border-notion-border dark:border-[#2f2f2f]">
+          <div className="flex gap-1 p-0.5 bg-notion-sidebar rounded-lg border border-notion-border">
             {CHART_PERIODS.map(p => (
               <button
                 key={p}
                 onClick={() => setChartPeriod(p)}
                 className={`text-xs px-3 py-1 rounded-md transition-colors capitalize ${
                   chartPeriod === p
-                    ? 'bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4] shadow-sm font-medium'
-                    : 'text-notion-secondary dark:text-[#888886] hover:text-notion-text dark:hover:text-[#e6e6e4]'
+                    ? 'bg-notion-bg text-notion-text shadow-sm font-medium'
+                    : 'text-notion-secondary hover:text-notion-text'
                 }`}
               >
                 {p}
@@ -549,7 +558,7 @@ export default function TimeLog() {
             <select
               value={selectedMonth}
               onChange={e => setSelectedMonth(e.target.value)}
-              className="text-xs px-2 py-1 border border-notion-border dark:border-[#3a3a3a] rounded bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4]"
+              className="text-xs px-2 py-1 border border-notion-border rounded bg-notion-bg text-notion-text"
             >
               {availableMonths.map(m => (
                 <option key={m} value={m}>{formatMonthLabel(m)}</option>
@@ -557,15 +566,15 @@ export default function TimeLog() {
             </select>
           )}
           {/* Metric toggle */}
-          <div className="flex gap-1 p-0.5 bg-notion-sidebar dark:bg-[#252525] rounded-lg border border-notion-border dark:border-[#2f2f2f]">
+          <div className="flex gap-1 p-0.5 bg-notion-sidebar rounded-lg border border-notion-border">
             {[['hours', 'Hours'], ['amount', 'Earnings']].map(([val, lbl]) => (
               <button
                 key={val}
                 onClick={() => setChartMetric(val)}
                 className={`text-xs px-3 py-1 rounded-md transition-colors ${
                   chartMetric === val
-                    ? 'bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4] shadow-sm font-medium'
-                    : 'text-notion-secondary dark:text-[#888886] hover:text-notion-text dark:hover:text-[#e6e6e4]'
+                    ? 'bg-notion-bg text-notion-text shadow-sm font-medium'
+                    : 'text-notion-secondary hover:text-notion-text'
                 }`}
               >
                 {lbl}
@@ -577,22 +586,22 @@ export default function TimeLog() {
         {/* Period totals */}
         <div className="flex gap-6 mb-4">
           <div>
-            <div className="text-xs text-notion-secondary dark:text-[#888886] mb-0.5">Hours · {periodLabel}</div>
-            <div className="text-2xl font-semibold text-notion-text dark:text-[#e6e6e4] tabular-nums">
+            <div className="text-xs text-notion-secondary mb-0.5">Hours · {periodLabel}</div>
+            <div className="text-2xl font-semibold text-notion-text tabular-nums">
               {formatHours(periodHours)}
             </div>
           </div>
-          <div className="w-px bg-notion-border dark:bg-[#2f2f2f]" />
+          <div className="w-px bg-notion-border" />
           <div>
-            <div className="text-xs text-notion-secondary dark:text-[#888886] mb-0.5">Entries · {periodLabel}</div>
-            <div className="text-2xl font-semibold text-notion-text dark:text-[#e6e6e4] tabular-nums">
+            <div className="text-xs text-notion-secondary mb-0.5">Entries · {periodLabel}</div>
+            <div className="text-2xl font-semibold text-notion-text tabular-nums">
               {periodEntries.length}
             </div>
           </div>
-          <div className="w-px bg-notion-border dark:bg-[#2f2f2f]" />
+          <div className="w-px bg-notion-border" />
           <div>
-            <div className="text-xs text-notion-secondary dark:text-[#888886] mb-0.5">Earned · {periodLabel}</div>
-            <div className="text-2xl font-semibold text-notion-text dark:text-[#e6e6e4] tabular-nums">
+            <div className="text-xs text-notion-secondary mb-0.5">Earned · {periodLabel}</div>
+            <div className="text-2xl font-semibold text-notion-text tabular-nums">
               {formatCurrency(periodAmount)}
             </div>
           </div>
@@ -600,18 +609,24 @@ export default function TimeLog() {
 
         {/* Bars */}
         {loading
-          ? <div className="h-28 flex items-center justify-center text-sm text-notion-secondary dark:text-[#888886]">Loading…</div>
+          ? <div className="h-28 flex items-center justify-center text-sm text-notion-secondary">Loading…</div>
           : <BarChart data={chartBuckets} metric={chartMetric} />
         }
-      </div>
+      </motion.div>
 
       {/* Table */}
-      <div className="border border-notion-border dark:border-[#2f2f2f] rounded-lg overflow-x-auto">
+      <motion.div
+        initial="hidden"
+        animate="visible"
+        custom={1}
+        variants={fadeUp}
+        className="border border-notion-border rounded-lg overflow-x-auto"
+      >
         <table className="notion-table">
           <thead>
             <tr>
               {!isViewer && (
-                <th className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] bg-notion-sidebar dark:bg-[#252525] w-8">
+                <th className="py-2 px-3 border-b border-notion-border bg-notion-sidebar w-8">
                   <input type="checkbox"
                     checked={selected.size === entries.length && entries.length > 0}
                     onChange={e => setSelected(e.target.checked ? new Set(entries.map(x => x.id)) : new Set())}
@@ -621,59 +636,59 @@ export default function TimeLog() {
               <SortTh k="date" label="Date" />
               <SortTh k="client_name" label="Client" />
               <SortTh k="project" label="Project" />
-              <th className="py-2 px-3 text-left text-xs font-medium text-notion-secondary uppercase tracking-wider border-b border-notion-border dark:border-[#2f2f2f] bg-notion-sidebar dark:bg-[#252525]">Task</th>
-              <th className="py-2 px-3 text-left text-xs font-medium text-notion-secondary uppercase tracking-wider border-b border-notion-border dark:border-[#2f2f2f] bg-notion-sidebar dark:bg-[#252525]">Start / End</th>
+              <th className="py-2 px-3 text-left text-xs font-medium text-notion-secondary uppercase tracking-wider border-b border-notion-border bg-notion-sidebar">Task</th>
+              <th className="py-2 px-3 text-left text-xs font-medium text-notion-secondary uppercase tracking-wider border-b border-notion-border bg-notion-sidebar">Start / End</th>
               <SortTh k="hours" label="Hours" />
               <SortTh k="amount" label="Amount" />
               <SortTh k="status" label="Status" />
-              {!isViewer && <th className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] bg-notion-sidebar dark:bg-[#252525] w-16"></th>}
+              {!isViewer && <th className="py-2 px-3 border-b border-notion-border bg-notion-sidebar w-16"></th>}
             </tr>
           </thead>
           <tbody>
             {loading && (
-              <tr><td colSpan={isViewer ? 8 : 10} className="text-center py-8 text-notion-secondary dark:text-[#888886]">Loading…</td></tr>
+              <tr><td colSpan={isViewer ? 8 : 10} className="text-center py-8 text-notion-secondary">Loading…</td></tr>
             )}
             {!loading && sorted.length === 0 && (
-              <tr><td colSpan={isViewer ? 8 : 10} className="text-center py-8 text-notion-secondary dark:text-[#888886]">No entries found.</td></tr>
+              <tr><td colSpan={isViewer ? 8 : 10} className="text-center py-8 text-notion-secondary">No entries found.</td></tr>
             )}
             {sorted.map(entry => (
               <tr key={entry.id} className="group">
                 {!isViewer && (
-                  <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f]">
+                  <td className="py-2 px-3 border-b border-notion-border">
                     <input type="checkbox"
                       checked={selected.has(entry.id)}
                       onChange={e => setSelected(s => { const n = new Set(s); e.target.checked ? n.add(entry.id) : n.delete(entry.id); return n; })}
                       className="rounded" />
                   </td>
                 )}
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] whitespace-nowrap text-sm">
+                <td className="py-2 px-3 border-b border-notion-border whitespace-nowrap text-sm">
                   {isViewer
                     ? entry.date
                     : <InlineEdit value={entry.date} type="date" onChange={v => handleInlineUpdate(entry.id, 'date', v)} />}
                 </td>
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-sm">
-                  {entry.client_name || <span className="text-notion-secondary dark:text-[#888886]">—</span>}
+                <td className="py-2 px-3 border-b border-notion-border text-sm">
+                  {entry.client_name || <span className="text-notion-secondary">—</span>}
                 </td>
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-sm">
+                <td className="py-2 px-3 border-b border-notion-border text-sm">
                   {isViewer
-                    ? (entry.project || <span className="text-notion-secondary dark:text-[#888886]">—</span>)
+                    ? (entry.project || <span className="text-notion-secondary">—</span>)
                     : <InlineEdit value={entry.project} onChange={v => handleInlineUpdate(entry.id, 'project', v)} placeholder="—" />}
                 </td>
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-sm max-w-[180px]">
+                <td className="py-2 px-3 border-b border-notion-border text-sm max-w-[180px]">
                   {isViewer
-                    ? (entry.task || <span className="text-notion-secondary dark:text-[#888886]">—</span>)
+                    ? (entry.task || <span className="text-notion-secondary">—</span>)
                     : <InlineEdit value={entry.task} onChange={v => handleInlineUpdate(entry.id, 'task', v)} placeholder="—" />}
                 </td>
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-xs text-notion-secondary dark:text-[#888886] whitespace-nowrap">
+                <td className="py-2 px-3 border-b border-notion-border text-xs text-notion-secondary whitespace-nowrap">
                   {entry.start_time || '—'} {entry.end_time ? `→ ${entry.end_time}` : ''}
                 </td>
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-sm font-medium">
+                <td className="py-2 px-3 border-b border-notion-border text-sm font-medium">
                   {formatHours(entry.hours)}
                 </td>
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-sm font-medium">
+                <td className="py-2 px-3 border-b border-notion-border text-sm font-medium">
                   {formatCurrency(entry.amount)}
                 </td>
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f]">
+                <td className="py-2 px-3 border-b border-notion-border">
                   {isViewer
                     ? <span className="text-xs">{entry.status}</span>
                     : <InlineEdit
@@ -684,12 +699,12 @@ export default function TimeLog() {
                       />}
                 </td>
                 {!isViewer && (
-                  <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f]">
+                  <td className="py-2 px-3 border-b border-notion-border">
                     <div className="row-actions flex gap-1">
                       <button onClick={() => { setEditing(entry); setShowModal(true); }}
-                        className="p-1 text-xs text-notion-secondary hover:text-notion-accent" title="Edit">✏</button>
+                        className="p-1 text-xs text-notion-secondary hover:text-notion-accent" title="Edit"><Pencil size={14} /></button>
                       <button onClick={() => handleDelete(entry.id)}
-                        className="p-1 text-xs text-notion-secondary hover:text-red-500" title="Delete">✕</button>
+                        className="p-1 text-xs text-notion-secondary hover:text-red-500" title="Delete"><X size={14} /></button>
                     </div>
                   </td>
                 )}
@@ -698,16 +713,16 @@ export default function TimeLog() {
           </tbody>
           {!loading && entries.length > 0 && (
             <tfoot>
-              <tr className="bg-notion-sidebar dark:bg-[#252525]">
-                <td colSpan={isViewer ? 5 : 6} className="py-2 px-3 text-xs font-medium text-notion-secondary dark:text-[#888886] text-right border-t border-notion-border dark:border-[#2f2f2f]">Totals</td>
-                <td className="py-2 px-3 text-sm font-semibold border-t border-notion-border dark:border-[#2f2f2f]">{formatHours(totals.total_hours)}</td>
-                <td className="py-2 px-3 text-sm font-semibold border-t border-notion-border dark:border-[#2f2f2f]">{formatCurrency(totals.total_amount)}</td>
-                <td colSpan={isViewer ? 1 : 2} className="border-t border-notion-border dark:border-[#2f2f2f]"></td>
+              <tr className="bg-notion-sidebar">
+                <td colSpan={isViewer ? 5 : 6} className="py-2 px-3 text-xs font-medium text-notion-secondary text-right border-t border-notion-border">Totals</td>
+                <td className="py-2 px-3 text-sm font-semibold border-t border-notion-border">{formatHours(totals.total_hours)}</td>
+                <td className="py-2 px-3 text-sm font-semibold border-t border-notion-border">{formatCurrency(totals.total_amount)}</td>
+                <td colSpan={isViewer ? 1 : 2} className="border-t border-notion-border"></td>
               </tr>
             </tfoot>
           )}
         </table>
-      </div>
+      </motion.div>
 
       <Modal open={showModal} onClose={() => { setShowModal(false); setEditing(null); }} title={editing?.id ? 'Edit Time Entry' : 'New Time Entry'} size="lg">
         <EntryForm

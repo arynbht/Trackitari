@@ -29,7 +29,7 @@ export default function InlineEdit({ value, onChange, type = 'text', className =
       <span
         data-inline-edit
         onClick={() => setEditing(true)}
-        className={`block w-full hover:bg-notion-hover dark:hover:bg-[#2a2a2a] rounded px-1 -mx-1 cursor-text ${className} ${!value ? 'text-notion-secondary dark:text-[#888886]' : ''}`}
+        className={`block w-full hover:bg-notion-hover rounded px-1 -mx-1 cursor-text ${className} ${!value ? 'text-notion-secondary' : ''}`}
       >
         {value || placeholder}
       </span>
@@ -44,7 +44,7 @@ export default function InlineEdit({ value, onChange, type = 'text', className =
         onChange={e => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={handleKey}
-        className={`notion-input rounded px-1 bg-white dark:bg-[#2a2a2a] border border-notion-accent ${className}`}
+        className={`notion-input rounded px-1 bg-notion-bg border border-notion-accent ${className}`}
       >
         {options.map(o => (
           <option key={o.value ?? o} value={o.value ?? o}>{o.label ?? o}</option>
@@ -62,7 +62,7 @@ export default function InlineEdit({ value, onChange, type = 'text', className =
       onBlur={commit}
       onKeyDown={handleKey}
       placeholder={placeholder}
-      className={`notion-input rounded px-1 bg-white dark:bg-[#2a2a2a] border border-notion-accent ${className}`}
+      className={`notion-input rounded px-1 bg-notion-bg border border-notion-accent ${className}`}
     />
   );
 }

@@ -5,19 +5,28 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'system-ui', 'sans-serif'],
+        sans: ['Jost', 'system-ui', 'sans-serif'],
+        serif: ['Fraunces', 'Georgia', 'serif'],
+        mono: ['"JetBrains Mono"', 'monospace'],
       },
       colors: {
+        // Backed by CSS variables (defined in globals.css under :root / .dark) so every
+        // existing notion-* utility automatically follows the active theme - no renaming
+        // and no per-component dark: overrides needed.
         notion: {
-          bg: '#ffffff',
-          sidebar: '#f7f7f5',
-          hover: '#efefef',
-          border: '#e9e9e7',
-          text: '#37352f',
-          secondary: '#787774',
-          accent: '#2383e2',
-          'accent-hover': '#0a6cbf',
+          bg: 'var(--color-bg)',
+          sidebar: 'var(--color-surface)',
+          hover: 'var(--color-surface-2)',
+          border: 'var(--color-border)',
+          text: 'var(--color-text)',
+          secondary: 'var(--color-muted)',
+          accent: 'var(--color-accent)',
+          'accent-hover': 'var(--color-accent-hover)',
         },
+      },
+      boxShadow: {
+        card: 'var(--shadow-card)',
+        lift: 'var(--shadow-lift)',
       },
       transitionProperty: {
         'opacity-transform': 'opacity, transform',
