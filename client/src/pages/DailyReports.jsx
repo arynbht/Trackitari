@@ -213,16 +213,16 @@ export default function DailyReports() {
   return (
     <div>
       <Breadcrumb items={[{ label: 'Daily Reports' }]} />
-      <div className="flex items-center justify-between mb-2">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-2">
         <h1 className="page-title">Daily Reports</h1>
         {!isViewer && (
           <button onClick={() => { setEditing(null); setShowModal(true); }} className="btn-primary">+ New report</button>
         )}
       </div>
 
-      <div className="flex gap-4 h-[calc(100vh-160px)]">
+      <div className="flex flex-col md:flex-row gap-4 h-auto md:h-[calc(100vh-160px)]">
         {/* Sidebar list */}
-        <div className="w-56 flex-shrink-0 flex flex-col gap-2">
+        <div className="w-full md:w-56 flex-shrink-0 flex flex-col gap-2 h-64 md:h-auto">
           <input
             value={search}
             onChange={handleSearch}
@@ -260,7 +260,7 @@ export default function DailyReports() {
         </div>
 
         {/* Detail panel */}
-        <div className="flex-1 border border-notion-border rounded-lg overflow-y-auto p-6">
+        <div className="flex-1 border border-notion-border rounded-lg overflow-y-auto p-4 md:p-6 min-h-[300px] md:min-h-0">
           {!selected && (
             <div className="flex flex-col items-center justify-center h-full text-notion-secondary">
               <ClipboardList size={36} className="mb-2 opacity-60" />

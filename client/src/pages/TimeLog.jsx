@@ -466,9 +466,9 @@ export default function TimeLog() {
   return (
     <div>
       <Breadcrumb items={[{ label: 'Time Log' }]} />
-      <div className="flex items-center justify-between mb-2">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-2">
         <h1 className="page-title">Time Log</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => timeEntries.exportCSV()} className="btn-ghost text-xs"><Download size={14} /> CSV</button>
           <button onClick={handleExportPDF} className="btn-ghost text-xs" title={selected.size > 0 ? `Export ${selected.size} selected as PDF` : 'Export all as PDF'}>
             <Printer size={14} /> PDF{selected.size > 0 ? ` (${selected.size})` : ''}

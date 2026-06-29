@@ -57,7 +57,7 @@ export default function ClientDetail() {
       {/* Time entries */}
       <section className="mb-8">
         <h2 className="font-semibold text-notion-text mb-3">Time Entries</h2>
-        <div className="border border-notion-border rounded-lg overflow-hidden">
+        <div className="border border-notion-border rounded-lg overflow-x-auto">
           <table className="notion-table">
             <thead>
               <tr>
@@ -86,7 +86,7 @@ export default function ClientDetail() {
       {/* Invoices */}
       <section className="mb-8">
         <h2 className="font-semibold text-notion-text mb-3">Invoices</h2>
-        <div className="border border-notion-border rounded-lg overflow-hidden">
+        <div className="border border-notion-border rounded-lg overflow-x-auto">
           <table className="notion-table">
             <thead>
               <tr>
@@ -116,7 +116,7 @@ export default function ClientDetail() {
       <section>
         <h2 className="font-semibold text-notion-text mb-3">Daily Reports</h2>
         <motion.div
-          className="grid grid-cols-3 gap-2"
+          className="grid grid-cols-1 sm:grid-cols-3 gap-2"
           initial="hidden"
           whileInView="visible"
           viewport={VIEWPORT}

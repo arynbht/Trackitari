@@ -214,7 +214,7 @@ export default function Settings() {
           {/* Business info */}
           <motion.div custom={0} variants={fadeUp} className="notion-card space-y-4">
             <SectionHeader icon={Building2} title="Business information" desc="Shown on every invoice you send to a client." />
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs text-notion-secondary mb-1">Your name</label>
                 <input value={form.your_name} onChange={e => setForm(f => ({ ...f, your_name: e.target.value }))} className={inputCls} placeholder="Jane Smith" />
@@ -241,7 +241,7 @@ export default function Settings() {
           {/* Defaults */}
           <motion.div custom={1} variants={fadeUp} className="notion-card space-y-4">
             <SectionHeader icon={SlidersHorizontal} title="Defaults" desc="Starting values for new entries and invoices — you can always override them individually." />
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs text-notion-secondary mb-1">Default hourly rate ({form.currency_symbol || '$'})</label>
                 <input type="number" step="0.01" min="0" value={form.default_rate} onChange={e => setForm(f => ({ ...f, default_rate: e.target.value }))} className={inputCls} placeholder="75.00" />

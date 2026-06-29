@@ -55,14 +55,14 @@ export default function InvoiceTracker() {
   return (
     <div>
       <Breadcrumb items={[{ label: 'Invoices' }]} />
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-2">
         <h1 className="page-title">Invoices</h1>
         <Link to="/invoices/new" className="btn-primary">+ Generate invoice</Link>
       </div>
 
       {/* Summary */}
       <motion.div
-        className="grid grid-cols-3 gap-3 mb-6"
+        className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6"
         initial="hidden"
         animate="visible"
         variants={staggerContainer}

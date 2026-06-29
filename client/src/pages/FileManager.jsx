@@ -77,7 +77,7 @@ export default function FileManager() {
         </label>
       </motion.div>
 
-      <div className="border border-notion-border rounded-lg overflow-hidden">
+      <div className="border border-notion-border rounded-lg overflow-x-auto">
         <table className="notion-table">
           <thead>
             <tr>
