@@ -43,6 +43,23 @@ router.post('/upload', upload.single('file'), async (req, res, next) => {
   if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
   try {
     const { report_id, invoice_id } = req.body;
+
+    // Security check: ensure target report/invoice belongs to this account
+    if (report_id) {
+      const { rows: [rpt] } = await db.execute({
+        sql: 'SELECT id FROM daily_reports WHERE id = ? AND account_id = ?',
+        args: [report_id, req.user.account_id]
+      });
+      if (!rpt) return res.status(403).json({ error: 'Unauthorized report association' });
+    }
+    if (invoice_id) {
+      const { rows: [inv] } = await db.execute({
+        sql: 'SELECT id FROM invoices WHERE id = ? AND account_id = ?',
+        args: [invoice_id, req.user.account_id]
+      });
+      if (!inv) return res.status(403).json({ error: 'Unauthorized invoice association' });
+    }
+
     const sub = req.query.type === 'report' ? 'reports'
       : req.query.type === 'invoice' ? 'invoices' : 'misc';
     const uniqueName = `${sub}/${Date.now()}-${req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_')}`;

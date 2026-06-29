@@ -65,13 +65,13 @@ function ReportEditor({ report, clients, onSave, onClose }) {
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">Date *</label>
-          <input type="date" value={form.date} onChange={e => set('date', e.target.value)} required className={inputCls} disabled={!!report?.id} />
+          <label htmlFor="report-date" className="block text-xs text-notion-secondary mb-1">Date *</label>
+          <input id="report-date" type="date" value={form.date} onChange={e => set('date', e.target.value)} required className={inputCls} disabled={!!report?.id} />
         </div>
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">Client</label>
-          <select value={form.client_id} onChange={e => set('client_id', e.target.value)} className={inputCls}>
-            <option value="">No client</option>
+          <label htmlFor="report-client" className="block text-xs text-notion-secondary mb-1">Client</label>
+          <select id="report-client" value={form.client_id} onChange={e => set('client_id', e.target.value)} className={inputCls}>
+            <option value="">No client (internal project)</option>
             {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
@@ -110,13 +110,13 @@ function ReportEditor({ report, clients, onSave, onClose }) {
       </div>
 
       <div>
-        <label className="block text-xs text-notion-secondary mb-1">End-of-day summary</label>
-        <textarea value={form.summary} onChange={e => set('summary', e.target.value)} rows={3} className={textareaCls} placeholder="What did you accomplish today?" />
+        <label htmlFor="report-summary" className="block text-xs text-notion-secondary mb-1">End-of-day summary</label>
+        <textarea id="report-summary" value={form.summary} onChange={e => set('summary', e.target.value)} rows={3} className={textareaCls} placeholder="What did you accomplish today?" />
       </div>
 
       <div>
-        <label className="block text-xs text-notion-secondary mb-1">Blockers</label>
-        <textarea value={form.blockers} onChange={e => set('blockers', e.target.value)} rows={2} className={textareaCls} placeholder="Any blockers or issues?" />
+        <label htmlFor="report-blockers" className="block text-xs text-notion-secondary mb-1">Blockers</label>
+        <textarea id="report-blockers" value={form.blockers} onChange={e => set('blockers', e.target.value)} rows={2} className={textareaCls} placeholder="Any blockers or issues?" />
       </div>
 
       {report?.id && (

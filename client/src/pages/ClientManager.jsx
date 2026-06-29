@@ -13,7 +13,7 @@ const STATUSES = ['Active', 'Archived'];
 
 function ClientForm({ initial = {}, onSave, onClose }) {
   const [form, setForm] = useState({
-    name: '', contract_type: 'Hourly', rate: '', status: 'Active', address: '', notes: '',
+    name: '', contract_type: 'Hourly', status: 'Active', address: '', notes: '',
     ...initial,
     rate: initial.rate !== undefined ? (initial.rate / 100) : '',
   });
@@ -23,34 +23,34 @@ function ClientForm({ initial = {}, onSave, onClose }) {
   return (
     <form onSubmit={e => { e.preventDefault(); onSave({ ...form, rate: parseFloat(form.rate) || 0 }); }} className="space-y-3">
       <div>
-        <label className="block text-xs text-notion-secondary mb-1">Client name *</label>
-        <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className={inputCls} placeholder="Acme Corp" />
+        <label htmlFor="client-name" className="block text-xs text-notion-secondary mb-1">Client name *</label>
+        <input id="client-name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className={inputCls} placeholder="Acme Corp" />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">Contract type</label>
-          <select value={form.contract_type} onChange={e => setForm(f => ({ ...f, contract_type: e.target.value }))} className={inputCls}>
+          <label htmlFor="client-contract-type" className="block text-xs text-notion-secondary mb-1">Contract type</label>
+          <select id="client-contract-type" value={form.contract_type} onChange={e => setForm(f => ({ ...f, contract_type: e.target.value }))} className={inputCls}>
             {CONTRACT_TYPES.map(t => <option key={t}>{t}</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">Rate ($/hr)</label>
-          <input type="number" step="0.01" min="0" value={form.rate} onChange={e => setForm(f => ({ ...f, rate: e.target.value }))} className={inputCls} placeholder="0.00" />
+          <label htmlFor="client-rate" className="block text-xs text-notion-secondary mb-1">Rate ($/hr)</label>
+          <input id="client-rate" type="number" step="0.01" min="0" value={form.rate} onChange={e => setForm(f => ({ ...f, rate: e.target.value }))} className={inputCls} placeholder="0.00" />
         </div>
       </div>
       <div>
-        <label className="block text-xs text-notion-secondary mb-1">Status</label>
-        <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))} className={inputCls}>
+        <label htmlFor="client-status" className="block text-xs text-notion-secondary mb-1">Status</label>
+        <select id="client-status" value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))} className={inputCls}>
           {STATUSES.map(s => <option key={s}>{s}</option>)}
         </select>
       </div>
       <div>
-        <label className="block text-xs text-notion-secondary mb-1">Address</label>
-        <textarea value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} rows={2} className={inputCls + ' resize-none'} placeholder="123 Main St, City, State" />
+        <label htmlFor="client-address" className="block text-xs text-notion-secondary mb-1">Address</label>
+        <textarea id="client-address" value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} rows={2} className={inputCls + ' resize-none'} placeholder="123 Main St, City, State" />
       </div>
       <div>
-        <label className="block text-xs text-notion-secondary mb-1">Notes</label>
-        <textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2} className={inputCls + ' resize-none'} placeholder="Any notes…" />
+        <label htmlFor="client-notes" className="block text-xs text-notion-secondary mb-1">Notes</label>
+        <textarea id="client-notes" value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2} className={inputCls + ' resize-none'} placeholder="Any notes…" />
       </div>
       <div className="flex justify-end gap-2 pt-2">
         <button type="button" onClick={onClose} className="btn-ghost">Cancel</button>

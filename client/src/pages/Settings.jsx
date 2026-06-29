@@ -216,25 +216,25 @@ export default function Settings() {
             <SectionHeader icon={Building2} title="Business information" desc="Shown on every invoice you send to a client." />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs text-notion-secondary mb-1">Your name</label>
-                <input value={form.your_name} onChange={e => setForm(f => ({ ...f, your_name: e.target.value }))} className={inputCls} placeholder="Jane Smith" />
+                <label htmlFor="setting-your-name" className="block text-xs text-notion-secondary mb-1">Your name</label>
+                <input id="setting-your-name" value={form.your_name} onChange={e => setForm(f => ({ ...f, your_name: e.target.value }))} className={inputCls} placeholder="Jane Smith" />
               </div>
               <div>
-                <label className="block text-xs text-notion-secondary mb-1">Business name</label>
-                <input value={form.business_name} onChange={e => setForm(f => ({ ...f, business_name: e.target.value }))} className={inputCls} placeholder="Smith Consulting" />
+                <label htmlFor="setting-business-name" className="block text-xs text-notion-secondary mb-1">Business name</label>
+                <input id="setting-business-name" value={form.business_name} onChange={e => setForm(f => ({ ...f, business_name: e.target.value }))} className={inputCls} placeholder="Smith Consulting" />
               </div>
               <div>
-                <label className="block text-xs text-notion-secondary mb-1">Email</label>
-                <input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} className={inputCls} placeholder="jane@example.com" />
+                <label htmlFor="setting-email" className="block text-xs text-notion-secondary mb-1">Email</label>
+                <input id="setting-email" type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} className={inputCls} placeholder="jane@example.com" />
               </div>
               <div>
-                <label className="block text-xs text-notion-secondary mb-1">Phone</label>
-                <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} className={inputCls} placeholder="+1 555 000 0000" />
+                <label htmlFor="setting-phone" className="block text-xs text-notion-secondary mb-1">Phone</label>
+                <input id="setting-phone" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} className={inputCls} placeholder="+1 555 000 0000" />
               </div>
             </div>
             <div>
-              <label className="block text-xs text-notion-secondary mb-1">Business address</label>
-              <textarea value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} rows={2} className={inputCls + ' resize-none'} placeholder="123 Main St, City, State 00000" />
+              <label htmlFor="setting-address" className="block text-xs text-notion-secondary mb-1">Business address</label>
+              <textarea id="setting-address" value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} rows={2} className={inputCls + ' resize-none'} placeholder="123 Main St, City, State 00000" />
             </div>
           </motion.div>
 
@@ -243,24 +243,24 @@ export default function Settings() {
             <SectionHeader icon={SlidersHorizontal} title="Defaults" desc="Starting values for new entries and invoices — you can always override them individually." />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs text-notion-secondary mb-1">Default hourly rate ({form.currency_symbol || '$'})</label>
-                <input type="number" step="0.01" min="0" value={form.default_rate} onChange={e => setForm(f => ({ ...f, default_rate: e.target.value }))} className={inputCls} placeholder="75.00" />
+                <label htmlFor="setting-default-rate" className="block text-xs text-notion-secondary mb-1">Default hourly rate ({form.currency_symbol || '$'})</label>
+                <input id="setting-default-rate" type="number" step="0.01" min="0" value={form.default_rate} onChange={e => setForm(f => ({ ...f, default_rate: e.target.value }))} className={inputCls} placeholder="75.00" />
               </div>
               <div>
-                <label className="block text-xs text-notion-secondary mb-1">Default tax rate (%)</label>
-                <input type="number" step="0.1" min="0" value={form.tax_rate} onChange={e => setForm(f => ({ ...f, tax_rate: e.target.value }))} className={inputCls} placeholder="10" />
+                <label htmlFor="setting-tax-rate" className="block text-xs text-notion-secondary mb-1">Default tax rate (%)</label>
+                <input id="setting-tax-rate" type="number" step="0.1" min="0" value={form.tax_rate} onChange={e => setForm(f => ({ ...f, tax_rate: e.target.value }))} className={inputCls} placeholder="10" />
               </div>
               <div>
-                <label className="block text-xs text-notion-secondary mb-1">Invoice number prefix</label>
-                <input value={form.invoice_prefix} onChange={e => setForm(f => ({ ...f, invoice_prefix: e.target.value }))} className={inputCls} placeholder="INV-" />
+                <label htmlFor="setting-invoice-prefix" className="block text-xs text-notion-secondary mb-1">Invoice number prefix</label>
+                <input id="setting-invoice-prefix" value={form.invoice_prefix} onChange={e => setForm(f => ({ ...f, invoice_prefix: e.target.value }))} className={inputCls} placeholder="INV-" />
               </div>
               <div>
-                <label className="block text-xs text-notion-secondary mb-1">Currency symbol</label>
-                <input value={form.currency_symbol} onChange={e => setForm(f => ({ ...f, currency_symbol: e.target.value }))} className={inputCls} placeholder="$" maxLength={3} />
+                <label htmlFor="setting-currency-symbol" className="block text-xs text-notion-secondary mb-1">Currency symbol</label>
+                <input id="setting-currency-symbol" value={form.currency_symbol} onChange={e => setForm(f => ({ ...f, currency_symbol: e.target.value }))} className={inputCls} placeholder="$" maxLength={3} />
               </div>
               <div>
-                <label className="block text-xs text-notion-secondary mb-1">Date format</label>
-                <select value={form.date_format} onChange={e => setForm(f => ({ ...f, date_format: e.target.value }))} className={inputCls}>
+                <label htmlFor="setting-date-format" className="block text-xs text-notion-secondary mb-1">Date format</label>
+                <select id="setting-date-format" value={form.date_format} onChange={e => setForm(f => ({ ...f, date_format: e.target.value }))} className={inputCls}>
                   <option value="MM/DD/YYYY">MM/DD/YYYY</option>
                   <option value="DD/MM/YYYY">DD/MM/YYYY</option>
                   <option value="YYYY-MM-DD">YYYY-MM-DD</option>
