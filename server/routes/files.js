@@ -22,15 +22,19 @@ const upload = multer({
 
 router.get('/', async (req, res, next) => {
   try {
-    const { rows: files } = await db.execute(`
-      SELECT a.*,
-        CASE WHEN a.report_id IS NOT NULL THEN 'Report' WHEN a.invoice_id IS NOT NULL THEN 'Invoice' ELSE 'Misc' END as associated_type,
-        CASE WHEN a.report_id IS NOT NULL THEN dr.date WHEN a.invoice_id IS NOT NULL THEN i.invoice_number ELSE NULL END as associated_label
-      FROM attachments a
-      LEFT JOIN daily_reports dr ON a.report_id = dr.id
-      LEFT JOIN invoices i ON a.invoice_id = i.id
-      ORDER BY a.uploaded_at DESC
-    `);
+    const { rows: files } = await db.execute({
+      sql: `
+        SELECT a.*,
+          CASE WHEN a.report_id IS NOT NULL THEN 'Report' WHEN a.invoice_id IS NOT NULL THEN 'Invoice' ELSE 'Misc' END as associated_type,
+          CASE WHEN a.report_id IS NOT NULL THEN dr.date WHEN a.invoice_id IS NOT NULL THEN i.invoice_number ELSE NULL END as associated_label
+        FROM attachments a
+        LEFT JOIN daily_reports dr ON a.report_id = dr.id
+        LEFT JOIN invoices i ON a.invoice_id = i.id
+        WHERE a.account_id = ?
+        ORDER BY a.uploaded_at DESC
+      `,
+      args: [req.user.account_id],
+    });
     res.json(files);
   } catch (err) { next(err); }
 });
@@ -49,8 +53,8 @@ router.post('/upload', upload.single('file'), async (req, res, next) => {
     });
 
     const result = await db.execute({
-      sql: 'INSERT INTO attachments (report_id, invoice_id, filename, filepath, filetype, size) VALUES (?, ?, ?, ?, ?, ?)',
-      args: [report_id || null, invoice_id || null, req.file.originalname, blob.url, req.file.mimetype, req.file.size],
+      sql: 'INSERT INTO attachments (account_id, report_id, invoice_id, filename, filepath, filetype, size) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      args: [req.user.account_id, report_id || null, invoice_id || null, req.file.originalname, blob.url, req.file.mimetype, req.file.size],
     });
     const id = Number(result.lastInsertRowid);
     const { rows: [attachment] } = await db.execute({ sql: 'SELECT * FROM attachments WHERE id = ?', args: [id] });
@@ -60,14 +64,14 @@ router.post('/upload', upload.single('file'), async (req, res, next) => {
 
 router.delete('/:id', async (req, res, next) => {
   try {
-    const { rows: [file] } = await db.execute({ sql: 'SELECT * FROM attachments WHERE id = ?', args: [req.params.id] });
+    const { rows: [file] } = await db.execute({ sql: 'SELECT * FROM attachments WHERE id = ? AND account_id = ?', args: [req.params.id, req.user.account_id] });
     if (!file) return res.status(404).json({ error: 'Not found' });
 
     if (file.filepath && file.filepath.startsWith('https://')) {
       try { await del(file.filepath); } catch (e) { console.warn('Blob delete failed:', e.message); }
     }
 
-    await db.execute({ sql: 'DELETE FROM attachments WHERE id = ?', args: [req.params.id] });
+    await db.execute({ sql: 'DELETE FROM attachments WHERE id = ? AND account_id = ?', args: [req.params.id, req.user.account_id] });
     res.json({ success: true });
   } catch (err) { next(err); }
 });

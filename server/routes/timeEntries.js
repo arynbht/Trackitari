@@ -7,20 +7,20 @@ router.get('/', async (req, res, next) => {
   try {
     const { client_id, date_from, date_to, status, project } = req.query;
 
-    let query = `SELECT te.*, c.name as client_name FROM time_entries te LEFT JOIN clients c ON te.client_id = c.id WHERE 1=1`;
-    const args = [];
+    let where = ' WHERE te.account_id = ?';
+    const args = [req.user.account_id];
 
-    if (client_id) { query += ' AND te.client_id = ?'; args.push(client_id); }
-    if (date_from) { query += ' AND te.date >= ?'; args.push(date_from); }
-    if (date_to) { query += ' AND te.date <= ?'; args.push(date_to); }
-    if (status) { query += ' AND te.status = ?'; args.push(status); }
-    if (project) { query += ' AND te.project LIKE ?'; args.push(`%${project}%`); }
-    query += ' ORDER BY te.date DESC, te.created_at DESC';
+    if (client_id) { where += ' AND te.client_id = ?'; args.push(client_id); }
+    if (date_from) { where += ' AND te.date >= ?'; args.push(date_from); }
+    if (date_to) { where += ' AND te.date <= ?'; args.push(date_to); }
+    if (status) { where += ' AND te.status = ?'; args.push(status); }
+    if (project) { where += ' AND te.project LIKE ?'; args.push(`%${project}%`); }
 
+    const query = `SELECT te.*, c.name as client_name FROM time_entries te LEFT JOIN clients c ON te.client_id = c.id${where} ORDER BY te.date DESC, te.created_at DESC`;
     const { rows: entries } = await db.execute({ sql: query, args });
 
-    const totalsQuery = `SELECT COALESCE(SUM(hours), 0) as total_hours, COALESCE(SUM(amount), 0) as total_amount FROM time_entries te WHERE 1=1${client_id ? ' AND te.client_id = ?' : ''}`;
-    const { rows: [totals] } = await db.execute({ sql: totalsQuery, args: client_id ? [client_id] : [] });
+    const totalsQuery = `SELECT COALESCE(SUM(hours), 0) as total_hours, COALESCE(SUM(amount), 0) as total_amount FROM time_entries te${where}`;
+    const { rows: [totals] } = await db.execute({ sql: totalsQuery, args });
 
     res.json({ entries, totals });
   } catch (err) { next(err); }
@@ -28,13 +28,17 @@ router.get('/', async (req, res, next) => {
 
 router.get('/export/csv', async (req, res, next) => {
   try {
-    const { rows: entries } = await db.execute(`
-      SELECT te.date, c.name as client, te.project, te.task,
-             te.start_time, te.end_time, te.hours, te.rate, te.amount, te.status, te.notes
-      FROM time_entries te
-      LEFT JOIN clients c ON te.client_id = c.id
-      ORDER BY te.date DESC
-    `);
+    const { rows: entries } = await db.execute({
+      sql: `
+        SELECT te.date, c.name as client, te.project, te.task,
+               te.start_time, te.end_time, te.hours, te.rate, te.amount, te.status, te.notes
+        FROM time_entries te
+        LEFT JOIN clients c ON te.client_id = c.id
+        WHERE te.account_id = ?
+        ORDER BY te.date DESC
+      `,
+      args: [req.user.account_id],
+    });
 
     const headers = ['Date', 'Client', 'Project', 'Task', 'Start', 'End', 'Hours', 'Rate', 'Amount', 'Status', 'Notes'];
     const rows = entries.map(e => [
@@ -58,16 +62,17 @@ router.post('/export/pdf', async (req, res, next) => {
     if (Array.isArray(ids) && ids.length > 0) {
       const placeholders = ids.map(() => '?').join(',');
       ({ rows: entries } = await db.execute({
-        sql: `SELECT te.*, c.name as client_name FROM time_entries te LEFT JOIN clients c ON te.client_id = c.id WHERE te.id IN (${placeholders}) ORDER BY te.date ASC`,
-        args: ids,
+        sql: `SELECT te.*, c.name as client_name FROM time_entries te LEFT JOIN clients c ON te.client_id = c.id WHERE te.account_id = ? AND te.id IN (${placeholders}) ORDER BY te.date ASC`,
+        args: [req.user.account_id, ...ids],
       }));
     } else {
-      ({ rows: entries } = await db.execute(
-        `SELECT te.*, c.name as client_name FROM time_entries te LEFT JOIN clients c ON te.client_id = c.id ORDER BY te.date ASC`
-      ));
+      ({ rows: entries } = await db.execute({
+        sql: `SELECT te.*, c.name as client_name FROM time_entries te LEFT JOIN clients c ON te.client_id = c.id WHERE te.account_id = ? ORDER BY te.date ASC`,
+        args: [req.user.account_id],
+      }));
     }
 
-    const { rows: settingsRows } = await db.execute('SELECT key, value FROM settings');
+    const { rows: settingsRows } = await db.execute({ sql: 'SELECT key, value FROM settings WHERE account_id = ?', args: [req.user.account_id] });
     const settings = Object.fromEntries(settingsRows.map(r => [r.key, r.value]));
 
     res.setHeader('Content-Type', 'application/pdf');
@@ -88,8 +93,8 @@ router.post('/', async (req, res, next) => {
     const amount = Math.round(hours * rateCents);
 
     const result = await db.execute({
-      sql: 'INSERT INTO time_entries (client_id, project, task, date, start_time, end_time, hours, rate, amount, status, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      args: [client_id || null, project, task, date, start_time, end_time, hours, rateCents, amount, status, notes],
+      sql: 'INSERT INTO time_entries (account_id, client_id, project, task, date, start_time, end_time, hours, rate, amount, status, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      args: [req.user.account_id, client_id || null, project, task, date, start_time, end_time, hours, rateCents, amount, status, notes],
     });
     const id = Number(result.lastInsertRowid);
     const { rows: [entry] } = await db.execute({
@@ -102,7 +107,7 @@ router.post('/', async (req, res, next) => {
 
 router.put('/:id', async (req, res, next) => {
   try {
-    const { rows: [existing] } = await db.execute({ sql: 'SELECT * FROM time_entries WHERE id = ?', args: [req.params.id] });
+    const { rows: [existing] } = await db.execute({ sql: 'SELECT * FROM time_entries WHERE id = ? AND account_id = ?', args: [req.params.id, req.user.account_id] });
     if (!existing) return res.status(404).json({ error: 'Not found' });
 
     const { client_id, project, task, date, start_time, end_time, hours, rate, status, notes } = req.body;
@@ -136,8 +141,8 @@ router.patch('/bulk-status', async (req, res, next) => {
     if (!Array.isArray(ids) || !status) return res.status(400).json({ error: 'ids array and status required' });
 
     await db.batch(ids.map(id => ({
-      sql: 'UPDATE time_entries SET status = ? WHERE id = ?',
-      args: [status, id],
+      sql: 'UPDATE time_entries SET status = ? WHERE id = ? AND account_id = ?',
+      args: [status, id, req.user.account_id],
     })), 'write');
 
     res.json({ success: true, updated: ids.length });
@@ -146,7 +151,7 @@ router.patch('/bulk-status', async (req, res, next) => {
 
 router.delete('/:id', async (req, res, next) => {
   try {
-    await db.execute({ sql: 'DELETE FROM time_entries WHERE id = ?', args: [req.params.id] });
+    await db.execute({ sql: 'DELETE FROM time_entries WHERE id = ? AND account_id = ?', args: [req.params.id, req.user.account_id] });
     res.json({ success: true });
   } catch (err) { next(err); }
 });

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { Pencil, X } from 'lucide-react';
 import { clients as clientsApi } from '../utils/api.js';
 import { formatCurrency, formatHours, statusColor, contractTypeColor } from '../utils/formatters.js';
 import Modal from '../components/ui/Modal.jsx';
@@ -17,38 +18,38 @@ function ClientForm({ initial = {}, onSave, onClose }) {
     rate: initial.rate !== undefined ? (initial.rate / 100) : '',
   });
 
-  const inputCls = 'w-full px-2 py-1.5 text-sm border border-notion-border dark:border-[#3a3a3a] rounded-md bg-white dark:bg-[#2a2a2a] text-notion-text dark:text-[#e6e6e4] focus:outline-none focus:border-notion-accent';
+  const inputCls = 'w-full px-2 py-1.5 text-sm border border-notion-border rounded-md bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent';
 
   return (
     <form onSubmit={e => { e.preventDefault(); onSave({ ...form, rate: parseFloat(form.rate) || 0 }); }} className="space-y-3">
       <div>
-        <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Client name *</label>
+        <label className="block text-xs text-notion-secondary mb-1">Client name *</label>
         <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className={inputCls} placeholder="Acme Corp" />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Contract type</label>
+          <label className="block text-xs text-notion-secondary mb-1">Contract type</label>
           <select value={form.contract_type} onChange={e => setForm(f => ({ ...f, contract_type: e.target.value }))} className={inputCls}>
             {CONTRACT_TYPES.map(t => <option key={t}>{t}</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Rate ($/hr)</label>
+          <label className="block text-xs text-notion-secondary mb-1">Rate ($/hr)</label>
           <input type="number" step="0.01" min="0" value={form.rate} onChange={e => setForm(f => ({ ...f, rate: e.target.value }))} className={inputCls} placeholder="0.00" />
         </div>
       </div>
       <div>
-        <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Status</label>
+        <label className="block text-xs text-notion-secondary mb-1">Status</label>
         <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))} className={inputCls}>
           {STATUSES.map(s => <option key={s}>{s}</option>)}
         </select>
       </div>
       <div>
-        <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Address</label>
+        <label className="block text-xs text-notion-secondary mb-1">Address</label>
         <textarea value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} rows={2} className={inputCls + ' resize-none'} placeholder="123 Main St, City, State" />
       </div>
       <div>
-        <label className="block text-xs text-notion-secondary dark:text-[#888886] mb-1">Notes</label>
+        <label className="block text-xs text-notion-secondary mb-1">Notes</label>
         <textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2} className={inputCls + ' resize-none'} placeholder="Any notes…" />
       </div>
       <div className="flex justify-end gap-2 pt-2">
@@ -113,7 +114,7 @@ export default function ClientManager() {
         <button onClick={() => { setEditing(null); setShowModal(true); }} className="btn-primary">+ Add client</button>
       </div>
 
-      <div className="border border-notion-border dark:border-[#2f2f2f] rounded-lg overflow-x-auto">
+      <div className="border border-notion-border rounded-lg overflow-x-auto">
         <table className="notion-table">
           <thead>
             <tr>
@@ -129,38 +130,38 @@ export default function ClientManager() {
             </tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={9} className="text-center py-8 text-notion-secondary dark:text-[#888886]">Loading…</td></tr>}
+            {loading && <tr><td colSpan={9} className="text-center py-8 text-notion-secondary">Loading…</td></tr>}
             {!loading && clientList.length === 0 && (
-              <tr><td colSpan={9} className="text-center py-8 text-notion-secondary dark:text-[#888886]">No clients yet. Add your first client above.</td></tr>
+              <tr><td colSpan={9} className="text-center py-8 text-notion-secondary">No clients yet. Add your first client above.</td></tr>
             )}
             {clientList.map(client => (
               <tr key={client.id} className="group">
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f]">
-                  <Link to={`/clients/${client.id}`} className="font-medium text-notion-text dark:text-[#e6e6e4] hover:text-notion-accent">
+                <td className="py-2 px-3 border-b border-notion-border">
+                  <Link to={`/clients/${client.id}`} className="font-medium text-notion-text hover:text-notion-accent">
                     {client.name}
                   </Link>
                 </td>
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f]">
+                <td className="py-2 px-3 border-b border-notion-border">
                   <span className={`status-badge ${contractTypeColor(client.contract_type)}`}>{client.contract_type}</span>
                 </td>
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-sm">
+                <td className="py-2 px-3 border-b border-notion-border text-sm">
                   {formatCurrency(client.rate)}/hr
                 </td>
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-sm">{formatHours(client.total_hours)}</td>
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-sm">{formatCurrency(client.total_invoiced)}</td>
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-sm">{formatCurrency(client.total_paid)}</td>
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f] text-sm font-medium">
+                <td className="py-2 px-3 border-b border-notion-border text-sm">{formatHours(client.total_hours)}</td>
+                <td className="py-2 px-3 border-b border-notion-border text-sm">{formatCurrency(client.total_invoiced)}</td>
+                <td className="py-2 px-3 border-b border-notion-border text-sm">{formatCurrency(client.total_paid)}</td>
+                <td className="py-2 px-3 border-b border-notion-border text-sm font-medium">
                   {client.outstanding > 0 ? <span className="text-amber-600">{formatCurrency(client.outstanding)}</span> : formatCurrency(0)}
                 </td>
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f]">
+                <td className="py-2 px-3 border-b border-notion-border">
                   <span className={`status-badge ${statusColor(client.status)}`}>{client.status}</span>
                 </td>
-                <td className="py-2 px-3 border-b border-notion-border dark:border-[#2f2f2f]">
+                <td className="py-2 px-3 border-b border-notion-border">
                   <div className="row-actions flex gap-1">
                     <button onClick={() => { setEditing(client); setShowModal(true); }}
-                      className="p-1 text-xs text-notion-secondary hover:text-notion-accent" title="Edit">✏</button>
+                      className="p-1 text-notion-secondary hover:text-notion-accent" title="Edit"><Pencil size={14} /></button>
                     <button onClick={() => handleDelete(client.id)}
-                      className="p-1 text-xs text-notion-secondary hover:text-red-500" title="Delete">✕</button>
+                      className="p-1 text-notion-secondary hover:text-red-500" title="Delete"><X size={14} /></button>
                   </div>
                 </td>
               </tr>

@@ -6,11 +6,32 @@ const { initDb } = require('./db/database');
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+app.set('trust proxy', 1);
+
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+const corsOptions = process.env.NODE_ENV === 'production'
+  ? {
+      origin(origin, callback) {
+        // Same-origin requests (no Origin header) and requests from the configured allow-list are permitted.
+        if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+        callback(new Error('Not allowed by CORS'));
+      },
+    }
+  : {};
+
 // Start DB init immediately at cold-start; share the promise across all requests
 const dbReady = initDb();
 
-app.use(cors());
+app.use(cors(corsOptions));
 app.use(express.json());
+
+app.use((req, res, next) => {
+  const start = Date.now();
+  res.on('finish', () => {
+    console.log(`${req.method} ${req.path} ${res.statusCode} ${Date.now() - start}ms`);
+  });
+  next();
+});
 
 // Block requests until DB is ready (only matters on the first cold-start request)
 app.use(async (req, res, next) => {
@@ -26,8 +47,10 @@ app.use(async (req, res, next) => {
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 app.use('/api/auth', require('./routes/auth'));
+app.use('/api/public', require('./routes/public'));
 app.use('/api', require('./middleware/auth'));
 
+app.use('/api/account', require('./routes/account'));
 app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/clients', require('./routes/clients'));
 app.use('/api/time-entries', require('./routes/timeEntries'));
@@ -38,7 +61,8 @@ app.use('/api/settings', require('./routes/settings'));
 
 app.use((err, req, res, next) => {
   console.error(err.stack);
-  res.status(500).json({ error: err.message });
+  const message = process.env.NODE_ENV === 'production' ? 'Internal server error' : err.message;
+  res.status(500).json({ error: message });
 });
 
 if (process.env.NODE_ENV === 'production') {

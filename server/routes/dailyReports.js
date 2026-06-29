@@ -8,13 +8,14 @@ router.get('/', async (req, res, next) => {
     let reports;
     if (q) {
       ({ rows: reports } = await db.execute({
-        sql: `SELECT dr.*, c.name as client_name FROM daily_reports dr LEFT JOIN clients c ON dr.client_id = c.id WHERE dr.summary LIKE ? OR dr.blockers LIKE ? ORDER BY dr.date DESC`,
-        args: [`%${q}%`, `%${q}%`],
+        sql: `SELECT dr.*, c.name as client_name FROM daily_reports dr LEFT JOIN clients c ON dr.client_id = c.id WHERE dr.account_id = ? AND (dr.summary LIKE ? OR dr.blockers LIKE ?) ORDER BY dr.date DESC`,
+        args: [req.user.account_id, `%${q}%`, `%${q}%`],
       }));
     } else {
-      ({ rows: reports } = await db.execute(
-        `SELECT dr.*, c.name as client_name FROM daily_reports dr LEFT JOIN clients c ON dr.client_id = c.id ORDER BY dr.date DESC`
-      ));
+      ({ rows: reports } = await db.execute({
+        sql: `SELECT dr.*, c.name as client_name FROM daily_reports dr LEFT JOIN clients c ON dr.client_id = c.id WHERE dr.account_id = ? ORDER BY dr.date DESC`,
+        args: [req.user.account_id],
+      }));
     }
     res.json(reports);
   } catch (err) { next(err); }
@@ -23,8 +24,8 @@ router.get('/', async (req, res, next) => {
 router.get('/:id', async (req, res, next) => {
   try {
     const { rows: [report] } = await db.execute({
-      sql: `SELECT dr.*, c.name as client_name FROM daily_reports dr LEFT JOIN clients c ON dr.client_id = c.id WHERE dr.id = ?`,
-      args: [req.params.id],
+      sql: `SELECT dr.*, c.name as client_name FROM daily_reports dr LEFT JOIN clients c ON dr.client_id = c.id WHERE dr.id = ? AND dr.account_id = ?`,
+      args: [req.params.id, req.user.account_id],
     });
     if (!report) return res.status(404).json({ error: 'Not found' });
 
@@ -40,19 +41,19 @@ router.post('/', async (req, res, next) => {
     const { date, client_id, summary = '', blockers = '', total_hours = 0, tasks = [] } = req.body;
     if (!date) return res.status(400).json({ error: 'Date is required' });
 
-    const { rows: [existing] } = await db.execute({ sql: 'SELECT id FROM daily_reports WHERE date = ?', args: [date] });
+    const { rows: [existing] } = await db.execute({ sql: 'SELECT id FROM daily_reports WHERE date = ? AND account_id = ?', args: [date, req.user.account_id] });
     if (existing) return res.status(409).json({ error: 'A report for this date already exists', id: existing.id });
 
     const result = await db.execute({
-      sql: 'INSERT INTO daily_reports (date, client_id, summary, blockers, total_hours) VALUES (?, ?, ?, ?, ?)',
-      args: [date, client_id || null, summary, blockers, total_hours],
+      sql: 'INSERT INTO daily_reports (account_id, date, client_id, summary, blockers, total_hours) VALUES (?, ?, ?, ?, ?, ?)',
+      args: [req.user.account_id, date, client_id || null, summary, blockers, total_hours],
     });
     const reportId = Number(result.lastInsertRowid);
 
     if (tasks.length > 0) {
       await db.batch(tasks.map(t => ({
-        sql: 'INSERT INTO report_tasks (report_id, description, hours) VALUES (?, ?, ?)',
-        args: [reportId, t.description, t.hours || 0],
+        sql: 'INSERT INTO report_tasks (account_id, report_id, description, hours) VALUES (?, ?, ?, ?)',
+        args: [req.user.account_id, reportId, t.description, t.hours || 0],
       })), 'write');
     }
 
@@ -64,7 +65,7 @@ router.post('/', async (req, res, next) => {
 
 router.put('/:id', async (req, res, next) => {
   try {
-    const { rows: [existing] } = await db.execute({ sql: 'SELECT * FROM daily_reports WHERE id = ?', args: [req.params.id] });
+    const { rows: [existing] } = await db.execute({ sql: 'SELECT * FROM daily_reports WHERE id = ? AND account_id = ?', args: [req.params.id, req.user.account_id] });
     if (!existing) return res.status(404).json({ error: 'Not found' });
 
     const { client_id, summary, blockers, total_hours, tasks } = req.body;
@@ -83,8 +84,8 @@ router.put('/:id', async (req, res, next) => {
       await db.execute({ sql: 'DELETE FROM report_tasks WHERE report_id = ?', args: [req.params.id] });
       if (tasks.length > 0) {
         await db.batch(tasks.map(t => ({
-          sql: 'INSERT INTO report_tasks (report_id, description, hours) VALUES (?, ?, ?)',
-          args: [req.params.id, t.description, t.hours || 0],
+          sql: 'INSERT INTO report_tasks (account_id, report_id, description, hours) VALUES (?, ?, ?, ?)',
+          args: [req.user.account_id, req.params.id, t.description, t.hours || 0],
         })), 'write');
       }
     }
@@ -101,7 +102,7 @@ router.put('/:id', async (req, res, next) => {
 
 router.delete('/:id', async (req, res, next) => {
   try {
-    await db.execute({ sql: 'DELETE FROM daily_reports WHERE id = ?', args: [req.params.id] });
+    await db.execute({ sql: 'DELETE FROM daily_reports WHERE id = ? AND account_id = ?', args: [req.params.id, req.user.account_id] });
     res.json({ success: true });
   } catch (err) { next(err); }
 });

@@ -1,10 +1,20 @@
 const express = require('express');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
-const { db } = require('../db/database');
+const rateLimit = require('express-rate-limit');
+const { z } = require('zod');
+const { db, hashPassword } = require('../db/database');
 
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'invoiceos-dev-secret-change-me';
+const JWT_SECRET = require('../config/jwtSecret');
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many attempts. Try again later.' },
+});
 
 function verifyPassword(input, stored) {
   const [salt, hash] = stored.split(':');
@@ -12,25 +22,66 @@ function verifyPassword(input, stored) {
   return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), derived);
 }
 
-router.post('/login', async (req, res) => {
+const registerSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Enter a valid email address'),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
+  accountName: z.string().trim().max(200).optional(),
+});
+
+router.post('/login', authLimiter, async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
   const { password } = req.body;
-  if (!password) return res.status(400).json({ error: 'Password required' });
+  if (!email || !password) return res.status(400).json({ error: 'Email and password required' });
 
   try {
-    const { rows: [adminRow] } = await db.execute("SELECT value FROM settings WHERE key = 'admin_password'");
-    const { rows: [viewerRow] } = await db.execute("SELECT value FROM settings WHERE key = 'viewer_password'");
+    const { rows: [user] } = await db.execute({ sql: 'SELECT * FROM users WHERE email = ?', args: [email] });
+    if (!user || !verifyPassword(password, user.password_hash)) {
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+    const token = jwt.sign({ user_id: user.id, account_id: user.account_id, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
+    res.json({ token, role: user.role });
+  } catch (err) {
+    console.error(err);
+    res.status(401).json({ error: 'Invalid email or password' });
+  }
+});
 
-    if (adminRow?.value && verifyPassword(password, adminRow.value)) {
-      const token = jwt.sign({ role: 'admin' }, JWT_SECRET, { expiresIn: '7d' });
-      return res.json({ token, role: 'admin' });
-    }
-    if (viewerRow?.value && verifyPassword(password, viewerRow.value)) {
-      const token = jwt.sign({ role: 'viewer' }, JWT_SECRET, { expiresIn: '7d' });
-      return res.json({ token, role: 'viewer' });
-    }
-    res.status(401).json({ error: 'Invalid password' });
-  } catch {
-    res.status(401).json({ error: 'Invalid password' });
+router.post('/register', authLimiter, async (req, res) => {
+  const parsed = registerSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid input' });
+  const { email, password, accountName } = parsed.data;
+
+  try {
+    const { rows: [existing] } = await db.execute({ sql: 'SELECT id FROM users WHERE email = ?', args: [email] });
+    if (existing) return res.status(409).json({ error: 'An account with this email already exists' });
+
+    const accountResult = await db.execute({ sql: 'INSERT INTO accounts (name) VALUES (?)', args: [accountName || email] });
+    const accountId = Number(accountResult.lastInsertRowid);
+
+    const userResult = await db.execute({
+      sql: "INSERT INTO users (account_id, email, password_hash, role) VALUES (?, ?, ?, 'admin')",
+      args: [accountId, email, hashPassword(password)],
+    });
+    const userId = Number(userResult.lastInsertRowid);
+
+    const token = jwt.sign({ user_id: userId, account_id: accountId, role: 'admin' }, JWT_SECRET, { expiresIn: '7d' });
+    res.status(201).json({ token, role: 'admin' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to create account' });
+  }
+});
+
+router.get('/viewer-login/:token', authLimiter, async (req, res) => {
+  try {
+    const { rows: [account] } = await db.execute({ sql: 'SELECT id FROM accounts WHERE viewer_token = ?', args: [req.params.token] });
+    if (!account) return res.status(404).json({ error: 'This link is invalid or has been revoked' });
+
+    const token = jwt.sign({ account_id: account.id, role: 'viewer' }, JWT_SECRET, { expiresIn: '7d' });
+    res.json({ token, role: 'viewer' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to redeem link' });
   }
 });
 
@@ -45,20 +96,16 @@ router.post('/change-password', async (req, res) => {
   } catch {
     return res.status(401).json({ error: 'Invalid token' });
   }
-  if (payload.role !== 'admin') return res.status(403).json({ error: 'Admin only' });
 
-  const { type, new_password } = req.body;
-  if (!['admin', 'viewer'].includes(type)) return res.status(400).json({ error: 'type must be admin or viewer' });
-  if (!new_password || new_password.length < 4) return res.status(400).json({ error: 'Password must be at least 4 characters' });
-
-  const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.scryptSync(new_password, salt, 64).toString('hex');
+  const { new_password } = req.body;
+  if (!new_password || new_password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
 
   try {
-    await db.execute({ sql: "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", args: [`${type}_password`, `${salt}:${hash}`] });
+    await db.execute({ sql: 'UPDATE users SET password_hash = ? WHERE id = ?', args: [hashPassword(new_password), payload.user_id] });
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: 'Failed to update password' });
   }
 });
 

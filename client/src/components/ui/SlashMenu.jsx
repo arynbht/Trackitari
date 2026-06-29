@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
+import { motion } from 'framer-motion';
+import { EASE } from '../../utils/motion.js';
 
 export default function SlashMenu({ commands, onClose }) {
   const [query, setQuery] = useState('');
@@ -20,18 +22,23 @@ export default function SlashMenu({ commands, onClose }) {
   }
 
   return (
-    <div className="slash-menu bg-white dark:bg-[#252525] border border-notion-border dark:border-[#3a3a3a] rounded-lg shadow-xl w-64 overflow-hidden z-50">
+    <motion.div
+      initial={{ opacity: 0, y: -4 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.15, ease: EASE }}
+      className="bg-notion-sidebar border border-notion-border rounded-lg shadow-lift w-64 overflow-hidden z-50"
+    >
       <input
         ref={ref}
         value={query}
         onChange={e => setQuery(e.target.value)}
         onKeyDown={handleKey}
         placeholder="Search commands..."
-        className="w-full px-3 py-2 text-sm border-b border-notion-border dark:border-[#3a3a3a] bg-transparent notion-input"
+        className="w-full px-3 py-2 text-sm border-b border-notion-border bg-transparent notion-input"
       />
       <div className="max-h-48 overflow-y-auto py-1">
         {filtered.length === 0 && (
-          <div className="px-3 py-2 text-xs text-notion-secondary dark:text-[#888886]">No commands found</div>
+          <div className="px-3 py-2 text-xs text-notion-secondary">No commands found</div>
         )}
         {filtered.map((cmd, i) => (
           <button
@@ -41,7 +48,7 @@ export default function SlashMenu({ commands, onClose }) {
               w-full text-left px-3 py-2 text-sm flex items-center gap-2
               ${i === selected
                 ? 'bg-notion-accent text-white'
-                : 'text-notion-text dark:text-[#e6e6e4] hover:bg-notion-hover dark:hover:bg-[#2a2a2a]'
+                : 'text-notion-text hover:bg-notion-hover'
               }
             `}
           >
@@ -50,6 +57,6 @@ export default function SlashMenu({ commands, onClose }) {
           </button>
         ))}
       </div>
-    </div>
+    </motion.div>
   );
 }
