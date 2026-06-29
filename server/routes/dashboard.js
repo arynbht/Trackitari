@@ -15,6 +15,21 @@ router.get('/', async (req, res, next) => {
     sevenDaysLater.setDate(now.getDate() + 7);
     const sevenDaysStr = sevenDaysLater.toISOString().split('T')[0];
 
+    if (req.user.role === 'viewer') {
+      const { rows: [weekHours] } = await db.execute({
+        sql: `SELECT COALESCE(SUM(hours), 0) as total FROM time_entries WHERE account_id = ? AND date >= ?`,
+        args: [accountId, weekStartStr],
+      });
+      return res.json({
+        weekHours: weekHours.total,
+        monthEarned: 0,
+        unpaidInvoices: 0,
+        activeClients: 0,
+        todayEntries: [],
+        upcomingInvoices: [],
+      });
+    }
+
     await db.execute({
       sql: `UPDATE invoices SET status = 'Overdue' WHERE account_id = ? AND status = 'Sent' AND due_date < ? AND due_date != ''`,
       args: [accountId, todayStr],

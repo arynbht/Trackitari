@@ -5,10 +5,12 @@ import { dashboard, settings as settingsApi } from '../utils/api.js';
 import { formatCurrency, formatDate, formatHours } from '../utils/formatters.js';
 import Breadcrumb from '../components/layout/Breadcrumb.jsx';
 import { fadeUp, staggerContainer, VIEWPORT } from '../utils/motion.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import {
   Clock, DollarSign, FileText, Users,
   ArrowRight, Plus, Calendar, AlertCircle,
-  CheckCircle2, Flame, PlayCircle, PlusCircle, Activity
+  CheckCircle2, Flame, PlayCircle, PlusCircle, Activity,
+  ClipboardList
 } from 'lucide-react';
 
 function StatCard({ label, value, sub, color, icon: Icon, custom }) {
@@ -57,16 +59,24 @@ function timeOfDayGreeting() {
 }
 
 export default function Dashboard() {
+  const { auth } = useAuth();
   const [data, setData] = useState(null);
   const [name, setName] = useState('');
+  const [businessName, setBusinessName] = useState('');
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
+  const isViewer = auth?.role === 'viewer';
+
   useEffect(() => {
-    Promise.all([dashboard.get(), settingsApi.get().catch(() => ({}))])
+    Promise.all([
+      dashboard.get().catch(() => ({})),
+      settingsApi.get().catch(() => ({}))
+    ])
       .then(([dashboardData, settings]) => {
         setData(dashboardData);
         setName(settings.your_name || '');
+        setBusinessName(settings.business_name || '');
       })
       .finally(() => setLoading(false));
   }, []);
@@ -78,6 +88,93 @@ export default function Dashboard() {
       <Activity size={20} className="animate-spin" /> Loading dashboard...
     </div>
   );
+
+  if (isViewer) {
+    return (
+      <motion.div className="max-w-4xl mx-auto pb-10" initial="hidden" animate="visible" variants={staggerContainer}>
+        <Breadcrumb items={[{ label: 'Overview' }]} />
+
+        {/* Welcome Header */}
+        <motion.div custom={0} variants={fadeUp} className="flex flex-col md:flex-row md:items-end justify-between mb-8 mt-2 gap-4">
+          <div>
+            <p className="text-sm text-notion-secondary mb-1 font-medium flex items-center gap-1.5">
+              <Calendar size={14} /> {today}
+            </p>
+            <h1 className="text-4xl font-serif font-semibold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-notion-text to-notion-secondary">
+              Welcome to the Workspace Portal
+            </h1>
+            <p className="text-sm text-notion-secondary mt-1">
+              You are viewing the guest workspace for {businessName || name || 'us'}.
+            </p>
+          </div>
+        </motion.div>
+
+        {/* Read-only Access Notice Banner */}
+        <motion.div
+          variants={fadeUp}
+          className="mb-8 p-5 bg-gradient-to-r from-orange-50 to-orange-100/50 border border-orange-100 dark:from-orange-950/20 dark:to-orange-900/10 dark:border-orange-900/30 rounded-2xl flex gap-4 items-start shadow-sm"
+        >
+          <div className="p-2 bg-white/85 dark:bg-black/20 text-orange-600 dark:text-orange-400 rounded-xl flex-shrink-0 mt-0.5 animate-pulse">
+            <Clock size={20} />
+          </div>
+          <div>
+            <h3 className="font-serif font-bold text-notion-text text-sm mb-1">Guest Mode Active</h3>
+            <p className="text-xs text-notion-secondary leading-relaxed">
+              You have secure, view-only privileges. Browse work logs and daily updates from the sidebar navigation or use the links below to access detailed views.
+            </p>
+          </div>
+        </motion.div>
+
+        {/* Navigation Cards */}
+        <motion.div variants={staggerContainer} className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+          <motion.div
+            variants={fadeUp}
+            onClick={() => navigate('/time-log')}
+            className="card-lift bg-white dark:bg-notion-sidebar border border-notion-border rounded-2xl p-6 shadow-sm flex flex-col justify-between min-h-[160px] cursor-pointer hover:border-orange-500/30 dark:hover:border-orange-400/20 transition-all relative overflow-hidden"
+          >
+            <div className="absolute -right-6 -top-6 w-24 h-24 bg-orange-500/5 dark:bg-orange-400/5 rounded-full blur-xl pointer-events-none" />
+            <div className="flex items-center justify-between mb-4">
+              <div className="p-3 bg-orange-500/10 dark:bg-orange-500/20 text-orange-500 dark:text-orange-400 rounded-xl">
+                <Clock size={22} />
+              </div>
+              <span className="text-xs text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/30 font-semibold px-2.5 py-1 rounded-full">
+                {formatHours(data?.weekHours)} hrs this week
+              </span>
+            </div>
+            <div>
+              <h2 className="font-serif font-bold text-notion-text text-lg mb-1 flex items-center gap-1.5 group">
+                Time Log <ArrowRight size={16} className="text-notion-secondary group-hover:translate-x-1 transition-transform" />
+              </h2>
+              <p className="text-xs text-notion-secondary">
+                Review work hours, tasks, and historical logging for projects.
+              </p>
+            </div>
+          </motion.div>
+
+          <motion.div
+            variants={fadeUp}
+            onClick={() => navigate('/daily-reports')}
+            className="card-lift bg-white dark:bg-notion-sidebar border border-notion-border rounded-2xl p-6 shadow-sm flex flex-col justify-between min-h-[160px] cursor-pointer hover:border-emerald-500/30 dark:hover:border-emerald-400/20 transition-all relative overflow-hidden"
+          >
+            <div className="absolute -right-6 -top-6 w-24 h-24 bg-emerald-500/5 dark:bg-emerald-400/5 rounded-full blur-xl pointer-events-none" />
+            <div className="flex items-center justify-between mb-4">
+              <div className="p-3 bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-500 dark:text-emerald-400 rounded-xl">
+                <ClipboardList size={22} />
+              </div>
+            </div>
+            <div>
+              <h2 className="font-serif font-bold text-notion-text text-lg mb-1 flex items-center gap-1.5 group">
+                Daily Reports <ArrowRight size={16} className="text-notion-secondary group-hover:translate-x-1 transition-transform" />
+              </h2>
+              <p className="text-xs text-notion-secondary">
+                Read daily summaries, progress reports, and blockers.
+              </p>
+            </div>
+          </motion.div>
+        </motion.div>
+      </motion.div>
+    );
+  }
 
   return (
     <motion.div className="max-w-6xl mx-auto pb-10" initial="hidden" animate="visible" variants={staggerContainer}>

@@ -74,11 +74,25 @@ router.post('/register', authLimiter, async (req, res) => {
 
 router.get('/viewer-login/:token', authLimiter, async (req, res) => {
   try {
-    const { rows: [account] } = await db.execute({ sql: 'SELECT id FROM accounts WHERE viewer_token = ?', args: [req.params.token] });
+    const { rows: [account] } = await db.execute({
+      sql: `
+        SELECT a.id,
+               (SELECT value FROM settings WHERE account_id = a.id AND key = 'business_name') as business_name,
+               (SELECT value FROM settings WHERE account_id = a.id AND key = 'your_name') as your_name
+        FROM accounts a
+        WHERE a.viewer_token = ?
+      `,
+      args: [req.params.token]
+    });
     if (!account) return res.status(404).json({ error: 'This link is invalid or has been revoked' });
 
     const token = jwt.sign({ account_id: account.id, role: 'viewer' }, JWT_SECRET, { expiresIn: '7d' });
-    res.json({ token, role: 'viewer' });
+    res.json({
+      token,
+      role: 'viewer',
+      businessName: account.business_name || '',
+      ownerName: account.your_name || ''
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to redeem link' });
