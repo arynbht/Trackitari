@@ -14,7 +14,7 @@ const corsOptions = process.env.NODE_ENV === 'production'
       origin(origin, callback) {
         // Same-origin requests (no Origin header) and requests from the configured allow-list are permitted.
         if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-        callback(new Error('Not allowed by CORS'));
+        callback(null, false);
       },
     }
   : {};
@@ -22,7 +22,7 @@ const corsOptions = process.env.NODE_ENV === 'production'
 // Start DB init immediately at cold-start; share the promise across all requests
 const dbReady = initDb();
 
-app.use(cors(corsOptions));
+app.use('/api', cors(corsOptions));
 app.use(express.json());
 
 app.use((req, res, next) => {
