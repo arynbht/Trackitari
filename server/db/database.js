@@ -240,6 +240,31 @@ async function migrateMultiTenancy() {
       'ALTER TABLE settings_new RENAME TO settings',
     ]);
   }
+
+  // Create table for customizable scoped viewer links
+  await db.executeMultiple(`
+    CREATE TABLE IF NOT EXISTS viewer_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      token TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      client_id INTEGER REFERENCES clients(id) ON DELETE SET NULL,
+      project TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS viewer_link_clients (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      viewer_link_id INTEGER NOT NULL REFERENCES viewer_links(id) ON DELETE CASCADE,
+      client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS viewer_link_time_entries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      viewer_link_id INTEGER NOT NULL REFERENCES viewer_links(id) ON DELETE CASCADE,
+      time_entry_id INTEGER NOT NULL REFERENCES time_entries(id) ON DELETE CASCADE
+    );
+  `);
 }
 
 module.exports = { db, initDb, hashPassword };

@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard, Clock, ClipboardList, Users, Receipt, FolderOpen,
-  Settings, Sun, Moon, LogOut, ChevronLeft, ChevronRight, X
+  Settings, Sun, Moon, LogOut, ChevronLeft, ChevronRight, X, Link2
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -13,6 +13,7 @@ const ADMIN_NAV = [
   { to: '/clients', icon: Users, label: 'Clients' },
   { to: '/invoices', icon: Receipt, label: 'Invoices' },
   { to: '/files', icon: FolderOpen, label: 'Files' },
+  { to: '/viewer-links', icon: Link2, label: 'Viewer Links' },
 ];
 
 const VIEWER_NAV = [

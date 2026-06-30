@@ -16,6 +16,7 @@ import InvoiceGenerator from './pages/InvoiceGenerator.jsx';
 import InvoiceDetail from './pages/InvoiceDetail.jsx';
 import FileManager from './pages/FileManager.jsx';
 import Settings from './pages/Settings.jsx';
+import ViewerLinks from './pages/ViewerLinks.jsx';
 
 export default function App() {
   const { auth } = useAuth();
@@ -65,6 +66,7 @@ export default function App() {
             <Route path="/invoices/:id/view" element={<InvoiceDetail />} />
             <Route path="/files" element={<FileManager />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/viewer-links" element={<ViewerLinks />} />
           </>
         )}
         <Route path="*" element={<Navigate to="/dashboard" replace />} />

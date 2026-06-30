@@ -5,18 +5,57 @@ const { db } = require('../db/database');
 router.get('/', async (req, res, next) => {
   try {
     const { q } = req.query;
-    let reports;
+    let where = ' WHERE dr.account_id = ?';
+    const args = [req.user.account_id];
+
     if (q) {
-      ({ rows: reports } = await db.execute({
-        sql: `SELECT dr.*, c.name as client_name FROM daily_reports dr LEFT JOIN clients c ON dr.client_id = c.id WHERE dr.account_id = ? AND (dr.summary LIKE ? OR dr.blockers LIKE ?) ORDER BY dr.date DESC`,
-        args: [req.user.account_id, `%${q}%`, `%${q}%`],
-      }));
-    } else {
-      ({ rows: reports } = await db.execute({
-        sql: `SELECT dr.*, c.name as client_name FROM daily_reports dr LEFT JOIN clients c ON dr.client_id = c.id WHERE dr.account_id = ? ORDER BY dr.date DESC`,
-        args: [req.user.account_id],
-      }));
+      where += ' AND (dr.summary LIKE ? OR dr.blockers LIKE ?)';
+      args.push(`%${q}%`, `%${q}%`);
     }
+
+    if (req.user.role === 'viewer') {
+      if (req.user.viewer_link_id) {
+        // 1. Client filter
+        const { rows: allowedClients } = await db.execute({
+          sql: 'SELECT client_id FROM viewer_link_clients WHERE viewer_link_id = ?',
+          args: [req.user.viewer_link_id]
+        });
+        if (allowedClients.length > 0) {
+          const clientIds = allowedClients.map(c => c.client_id);
+          const placeholders = clientIds.map(() => '?').join(',');
+          where += ` AND dr.client_id IN (${placeholders})`;
+          args.push(...clientIds);
+        }
+
+        // 2. Specific time entries / work log items filter
+        const { rows: allowedEntries } = await db.execute({
+          sql: 'SELECT time_entry_id FROM viewer_link_time_entries WHERE viewer_link_id = ?',
+          args: [req.user.viewer_link_id]
+        });
+        if (allowedEntries.length > 0) {
+          // Find corresponding daily reports: only those reports whose date and client match allowed time entries!
+          where += ` AND EXISTS (
+            SELECT 1 FROM time_entries te
+            JOIN viewer_link_time_entries vlte ON te.id = vlte.time_entry_id
+            WHERE vlte.viewer_link_id = ?
+              AND te.date = dr.date
+              AND COALESCE(te.client_id, -1) = COALESCE(dr.client_id, -1)
+          )`;
+          args.push(req.user.viewer_link_id);
+        }
+      } else if (req.user.viewer_link_client_id) {
+        where += ' AND dr.client_id = ?';
+        args.push(req.user.viewer_link_client_id);
+      }
+
+      if (req.user.viewer_link_project) {
+        where += ' AND (dr.id IN (SELECT DISTINCT report_id FROM report_tasks WHERE description LIKE ?) OR dr.summary LIKE ?)';
+        args.push(`%${req.user.viewer_link_project}%`, `%${req.user.viewer_link_project}%`);
+      }
+    }
+
+    const query = `SELECT dr.*, c.name as client_name FROM daily_reports dr LEFT JOIN clients c ON dr.client_id = c.id${where} ORDER BY dr.date DESC`;
+    const { rows: reports } = await db.execute({ sql: query, args });
     res.json(reports);
   } catch (err) { next(err); }
 });
@@ -31,6 +70,54 @@ router.get('/:id', async (req, res, next) => {
 
     const { rows: tasks } = await db.execute({ sql: 'SELECT * FROM report_tasks WHERE report_id = ?', args: [req.params.id] });
     const { rows: attachments } = await db.execute({ sql: 'SELECT * FROM attachments WHERE report_id = ?', args: [req.params.id] });
+
+    if (req.user.role === 'viewer') {
+      if (req.user.viewer_link_id) {
+        // 1. Check clients whitelist
+        const { rows: allowedClients } = await db.execute({
+          sql: 'SELECT client_id FROM viewer_link_clients WHERE viewer_link_id = ?',
+          args: [req.user.viewer_link_id]
+        });
+        if (allowedClients.length > 0) {
+          const clientIds = allowedClients.map(c => Number(c.client_id));
+          if (!clientIds.includes(Number(report.client_id))) {
+            return res.status(404).json({ error: 'Not found' });
+          }
+        }
+
+        // 2. Check time entries whitelist (corresponding reports)
+        const { rows: allowedEntries } = await db.execute({
+          sql: 'SELECT time_entry_id FROM viewer_link_time_entries WHERE viewer_link_id = ?',
+          args: [req.user.viewer_link_id]
+        });
+        if (allowedEntries.length > 0) {
+          const { rows: [matchingEntry] } = await db.execute({
+            sql: `
+              SELECT 1 FROM time_entries te
+              JOIN viewer_link_time_entries vlte ON te.id = vlte.time_entry_id
+              WHERE vlte.viewer_link_id = ?
+                AND te.date = ?
+                AND COALESCE(te.client_id, -1) = COALESCE(?, -1)
+              LIMIT 1
+            `,
+            args: [req.user.viewer_link_id, report.date, report.client_id]
+          });
+          if (!matchingEntry) {
+            return res.status(404).json({ error: 'Not found' });
+          }
+        }
+      } else if (req.user.viewer_link_client_id && report.client_id !== req.user.viewer_link_client_id) {
+        return res.status(404).json({ error: 'Not found' });
+      }
+
+      if (req.user.viewer_link_project) {
+        const reportMatchesProject = (report.summary || '').toLowerCase().includes(req.user.viewer_link_project.toLowerCase()) ||
+          tasks.some(t => (t.description || '').toLowerCase().includes(req.user.viewer_link_project.toLowerCase()));
+        if (!reportMatchesProject) {
+          return res.status(404).json({ error: 'Not found' });
+        }
+      }
+    }
 
     res.json({ ...report, tasks, attachments });
   } catch (err) { next(err); }

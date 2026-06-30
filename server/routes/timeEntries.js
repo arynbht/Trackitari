@@ -3,6 +3,46 @@ const router = express.Router();
 const { db } = require('../db/database');
 const { generateTimeLogPDF } = require('../services/pdfService');
 
+async function applyViewerRestrictions(user, whereClause, args) {
+  let where = whereClause;
+  if (user.role === 'viewer') {
+    if (user.viewer_link_id) {
+      // 1. Client filter
+      const { rows: allowedClients } = await db.execute({
+        sql: 'SELECT client_id FROM viewer_link_clients WHERE viewer_link_id = ?',
+        args: [user.viewer_link_id]
+      });
+      if (allowedClients.length > 0) {
+        const clientIds = allowedClients.map(c => c.client_id);
+        const placeholders = clientIds.map(() => '?').join(',');
+        where += ` AND te.client_id IN (${placeholders})`;
+        args.push(...clientIds);
+      }
+
+      // 2. Time entries filter
+      const { rows: allowedEntries } = await db.execute({
+        sql: 'SELECT time_entry_id FROM viewer_link_time_entries WHERE viewer_link_id = ?',
+        args: [user.viewer_link_id]
+      });
+      if (allowedEntries.length > 0) {
+        const entryIds = allowedEntries.map(e => e.time_entry_id);
+        const placeholders = entryIds.map(() => '?').join(',');
+        where += ` AND te.id IN (${placeholders})`;
+        args.push(...entryIds);
+      }
+    } else if (user.viewer_link_client_id) {
+      where += ' AND te.client_id = ?';
+      args.push(user.viewer_link_client_id);
+    }
+
+    if (user.viewer_link_project) {
+      where += ' AND te.project = ?';
+      args.push(user.viewer_link_project);
+    }
+  }
+  return where;
+}
+
 router.get('/', async (req, res, next) => {
   try {
     const { client_id, date_from, date_to, status, project } = req.query;
@@ -16,6 +56,8 @@ router.get('/', async (req, res, next) => {
     if (status) { where += ' AND te.status = ?'; args.push(status); }
     if (project) { where += ' AND te.project LIKE ?'; args.push(`%${project}%`); }
 
+    where = await applyViewerRestrictions(req.user, where, args);
+
     const query = `SELECT te.*, c.name as client_name FROM time_entries te LEFT JOIN clients c ON te.client_id = c.id${where} ORDER BY te.date DESC, te.created_at DESC`;
     const { rows: entries } = await db.execute({ sql: query, args });
 
@@ -28,16 +70,21 @@ router.get('/', async (req, res, next) => {
 
 router.get('/export/csv', async (req, res, next) => {
   try {
+    let where = ' WHERE te.account_id = ?';
+    const args = [req.user.account_id];
+
+    where = await applyViewerRestrictions(req.user, where, args);
+
     const { rows: entries } = await db.execute({
       sql: `
         SELECT te.date, c.name as client, te.project, te.task,
                te.start_time, te.end_time, te.hours, te.rate, te.amount, te.status, te.notes
         FROM time_entries te
         LEFT JOIN clients c ON te.client_id = c.id
-        WHERE te.account_id = ?
+        ${where}
         ORDER BY te.date DESC
       `,
-      args: [req.user.account_id],
+      args: args,
     });
 
     const headers = ['Date', 'Client', 'Project', 'Task', 'Start', 'End', 'Hours', 'Rate', 'Amount', 'Status', 'Notes'];
@@ -59,18 +106,22 @@ router.post('/export/pdf', async (req, res, next) => {
   try {
     const { ids } = req.body;
     let entries;
+
+    let where = ' WHERE te.account_id = ?';
+    const args = [req.user.account_id];
+
+    where = await applyViewerRestrictions(req.user, where, args);
+
     if (Array.isArray(ids) && ids.length > 0) {
       const placeholders = ids.map(() => '?').join(',');
-      ({ rows: entries } = await db.execute({
-        sql: `SELECT te.*, c.name as client_name FROM time_entries te LEFT JOIN clients c ON te.client_id = c.id WHERE te.account_id = ? AND te.id IN (${placeholders}) ORDER BY te.date ASC`,
-        args: [req.user.account_id, ...ids],
-      }));
-    } else {
-      ({ rows: entries } = await db.execute({
-        sql: `SELECT te.*, c.name as client_name FROM time_entries te LEFT JOIN clients c ON te.client_id = c.id WHERE te.account_id = ? ORDER BY te.date ASC`,
-        args: [req.user.account_id],
-      }));
+      where += ` AND te.id IN (${placeholders})`;
+      args.push(...ids);
     }
+
+    ({ rows: entries } = await db.execute({
+      sql: `SELECT te.*, c.name as client_name FROM time_entries te LEFT JOIN clients c ON te.client_id = c.id ${where} ORDER BY te.date ASC`,
+      args,
+    }));
 
     const { rows: settingsRows } = await db.execute({ sql: 'SELECT key, value FROM settings WHERE account_id = ?', args: [req.user.account_id] });
     const settings = Object.fromEntries(settingsRows.map(r => [r.key, r.value]));

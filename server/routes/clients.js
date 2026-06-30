@@ -4,28 +4,65 @@ const { db } = require('../db/database');
 
 router.get('/', async (req, res, next) => {
   try {
-    const { rows: clients } = await db.execute({
-      sql: `
-        SELECT c.*,
-          COALESCE(SUM(te.hours), 0) as total_hours,
-          COALESCE(SUM(CASE WHEN i.status != 'Draft' THEN i.total ELSE 0 END), 0) as total_invoiced,
-          COALESCE(SUM(i.paid), 0) as total_paid,
-          COALESCE(SUM(i.balance), 0) as outstanding
-        FROM clients c
-        LEFT JOIN time_entries te ON te.client_id = c.id
-        LEFT JOIN invoices i ON i.client_id = c.id
-        WHERE c.account_id = ?
-        GROUP BY c.id
-        ORDER BY c.created_at DESC
-      `,
-      args: [req.user.account_id],
-    });
+    let sql = `
+      SELECT c.*,
+        COALESCE(SUM(te.hours), 0) as total_hours,
+        COALESCE(SUM(CASE WHEN i.status != 'Draft' THEN i.total ELSE 0 END), 0) as total_invoiced,
+        COALESCE(SUM(i.paid), 0) as total_paid,
+        COALESCE(SUM(i.balance), 0) as outstanding
+      FROM clients c
+      LEFT JOIN time_entries te ON te.client_id = c.id
+      LEFT JOIN invoices i ON i.client_id = c.id
+      WHERE c.account_id = ?
+    `;
+    const args = [req.user.account_id];
+
+    if (req.user.role === 'viewer') {
+      if (req.user.viewer_link_id) {
+        const { rows: allowedClients } = await db.execute({
+          sql: 'SELECT client_id FROM viewer_link_clients WHERE viewer_link_id = ?',
+          args: [req.user.viewer_link_id]
+        });
+        if (allowedClients.length > 0) {
+          const clientIds = allowedClients.map(c => c.client_id);
+          const placeholders = clientIds.map(() => '?').join(',');
+          sql += ` AND c.id IN (${placeholders})`;
+          args.push(...clientIds);
+        }
+      } else if (req.user.viewer_link_client_id) {
+        sql += ' AND c.id = ?';
+        args.push(req.user.viewer_link_client_id);
+      }
+    }
+
+    sql += `
+      GROUP BY c.id
+      ORDER BY c.created_at DESC
+    `;
+
+    const { rows: clients } = await db.execute({ sql, args });
     res.json(clients);
   } catch (err) { next(err); }
 });
 
 router.get('/:id', async (req, res, next) => {
   try {
+    if (req.user.role === 'viewer') {
+      if (req.user.viewer_link_id) {
+        const { rows: allowedClients } = await db.execute({
+          sql: 'SELECT client_id FROM viewer_link_clients WHERE viewer_link_id = ?',
+          args: [req.user.viewer_link_id]
+        });
+        if (allowedClients.length > 0) {
+          const clientIds = allowedClients.map(c => Number(c.client_id));
+          if (!clientIds.includes(Number(req.params.id))) {
+            return res.status(404).json({ error: 'Client not found' });
+          }
+        }
+      } else if (req.user.viewer_link_client_id && Number(req.params.id) !== Number(req.user.viewer_link_client_id)) {
+        return res.status(404).json({ error: 'Client not found' });
+      }
+    }
     const { rows: [client] } = await db.execute({ sql: 'SELECT * FROM clients WHERE id = ? AND account_id = ?', args: [req.params.id, req.user.account_id] });
     if (!client) return res.status(404).json({ error: 'Client not found' });
 

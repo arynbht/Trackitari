@@ -24,81 +24,7 @@ function SectionHeader({ icon: Icon, title, desc }) {
   );
 }
 
-function ViewerLinkSection() {
-  const [token, setToken] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const toast = useToast();
 
-  useEffect(() => {
-    accountApi.getViewerLink().then(data => {
-      setToken(data.token);
-      setLoading(false);
-    });
-  }, []);
-
-  const link = token ? `${window.location.origin}/viewer/${token}` : null;
-
-  async function handleGenerate() {
-    setBusy(true);
-    try {
-      const data = await accountApi.generateViewerLink();
-      setToken(data.token);
-      toast(token ? 'Viewer link regenerated — the old link no longer works' : 'Viewer link created');
-    } catch {
-      toast('Error creating viewer link', 'error');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleRevoke() {
-    setBusy(true);
-    try {
-      await accountApi.revokeViewerLink();
-      setToken(null);
-      toast('Viewer link revoked');
-    } catch {
-      toast('Error revoking viewer link', 'error');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function handleCopy() {
-    navigator.clipboard.writeText(link);
-    toast('Link copied');
-  }
-
-  if (loading) return null;
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <SectionHeader
-          icon={Link2}
-          title="Viewer access link"
-          desc="Anyone with this link gets read-only access to Dashboard, Time Log, and Daily Reports — no account needed."
-        />
-        <span className={`status-badge whitespace-nowrap ${link ? 'bg-emerald-500/10 text-emerald-600' : 'bg-notion-hover text-notion-secondary'}`}>
-          {link ? 'Active' : 'Not generated'}
-        </span>
-      </div>
-      {link ? (
-        <div className="flex gap-2 items-center">
-          <input readOnly value={link} className="flex-1 px-3 py-2 text-xs border border-notion-border rounded-lg bg-notion-sidebar text-notion-text" />
-          <button type="button" onClick={handleCopy} className="btn-ghost text-sm px-3 py-2">Copy</button>
-          <button type="button" onClick={handleGenerate} disabled={busy} className="btn-ghost text-sm px-3 py-2">Regenerate</button>
-          <button type="button" onClick={handleRevoke} disabled={busy} className="text-sm px-3 py-2 text-red-500 hover:text-red-600">Revoke</button>
-        </div>
-      ) : (
-        <button type="button" onClick={handleGenerate} disabled={busy} className="btn-primary text-sm px-4 py-2">
-          {busy ? 'Generating…' : 'Generate viewer link'}
-        </button>
-      )}
-    </div>
-  );
-}
 
 function PasswordField({ label }) {
   const [value, setValue] = useState('');
@@ -311,9 +237,7 @@ export default function Settings() {
           <PasswordField label="Password" />
         </motion.div>
 
-        <motion.div custom={5} variants={fadeUp} className="notion-card max-w-2xl mt-6">
-          <ViewerLinkSection />
-        </motion.div>
+
       </motion.div>
     </div>
   );

@@ -58,6 +58,7 @@ app.use('/api/daily-reports', require('./routes/dailyReports'));
 app.use('/api/invoices', require('./routes/invoices'));
 app.use('/api/files', require('./routes/files'));
 app.use('/api/settings', require('./routes/settings'));
+app.use('/api/viewer-links', require('./routes/viewerLinks'));
 
 app.use((err, req, res, next) => {
   console.error(err.stack);

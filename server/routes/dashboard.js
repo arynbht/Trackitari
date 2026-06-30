@@ -16,10 +16,44 @@ router.get('/', async (req, res, next) => {
     const sevenDaysStr = sevenDaysLater.toISOString().split('T')[0];
 
     if (req.user.role === 'viewer') {
-      const { rows: [weekHours] } = await db.execute({
-        sql: `SELECT COALESCE(SUM(hours), 0) as total FROM time_entries WHERE account_id = ? AND date >= ?`,
-        args: [accountId, weekStartStr],
-      });
+      let sql = `SELECT COALESCE(SUM(hours), 0) as total FROM time_entries te WHERE te.account_id = ? AND te.date >= ?`;
+      const args = [accountId, weekStartStr];
+
+      if (req.user.viewer_link_id) {
+        // 1. Client filter
+        const { rows: allowedClients } = await db.execute({
+          sql: 'SELECT client_id FROM viewer_link_clients WHERE viewer_link_id = ?',
+          args: [req.user.viewer_link_id]
+        });
+        if (allowedClients.length > 0) {
+          const clientIds = allowedClients.map(c => c.client_id);
+          const placeholders = clientIds.map(() => '?').join(',');
+          sql += ` AND te.client_id IN (${placeholders})`;
+          args.push(...clientIds);
+        }
+
+        // 2. Time entries filter
+        const { rows: allowedEntries } = await db.execute({
+          sql: 'SELECT time_entry_id FROM viewer_link_time_entries WHERE viewer_link_id = ?',
+          args: [req.user.viewer_link_id]
+        });
+        if (allowedEntries.length > 0) {
+          const entryIds = allowedEntries.map(e => e.time_entry_id);
+          const placeholders = entryIds.map(() => '?').join(',');
+          sql += ` AND te.id IN (${placeholders})`;
+          args.push(...entryIds);
+        }
+      } else if (req.user.viewer_link_client_id) {
+        sql += ' AND te.client_id = ?';
+        args.push(req.user.viewer_link_client_id);
+      }
+
+      if (req.user.viewer_link_project) {
+        sql += ' AND te.project = ?';
+        args.push(req.user.viewer_link_project);
+      }
+
+      const { rows: [weekHours] } = await db.execute({ sql, args });
       return res.json({
         weekHours: weekHours.total,
         monthEarned: 0,

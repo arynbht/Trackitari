@@ -120,4 +120,10 @@ export const settings = {
   changePassword: (new_password) => api.post('/auth/change-password', { new_password }),
 };
 
+export const viewerLinks = {
+  list: () => api.get('/viewer-links'),
+  create: (data) => api.post('/viewer-links', data),
+  delete: (id) => api.delete(`/viewer-links/${id}`),
+};
+
 export default api;

@@ -74,6 +74,44 @@ router.post('/register', authLimiter, async (req, res) => {
 
 router.get('/viewer-login/:token', authLimiter, async (req, res) => {
   try {
+    // 1. Check if token matches a custom viewer link
+    const { rows: [link] } = await db.execute({
+      sql: 'SELECT * FROM viewer_links WHERE token = ?',
+      args: [req.params.token]
+    });
+
+    if (link) {
+      const { rows: [account] } = await db.execute({
+        sql: `
+          SELECT a.id,
+                 (SELECT value FROM settings WHERE account_id = a.id AND key = 'business_name') as business_name,
+                 (SELECT value FROM settings WHERE account_id = a.id AND key = 'your_name') as your_name
+          FROM accounts a
+          WHERE a.id = ?
+        `,
+        args: [link.account_id]
+      });
+
+      if (!account) return res.status(404).json({ error: 'Account not found' });
+
+      // Sign the token with client_id and project restrictions
+      const token = jwt.sign({
+        account_id: account.id,
+        role: 'viewer',
+        viewer_link_id: link.id,
+        viewer_link_client_id: link.client_id,
+        viewer_link_project: link.project || null
+      }, JWT_SECRET, { expiresIn: '7d' });
+
+      return res.json({
+        token,
+        role: 'viewer',
+        businessName: account.business_name || '',
+        ownerName: account.your_name || ''
+      });
+    }
+
+    // 2. Legacy fallback
     const { rows: [account] } = await db.execute({
       sql: `
         SELECT a.id,
