@@ -60,9 +60,12 @@ router.get('/export', async (req, res, next) => {
 router.post('/import', async (req, res, next) => {
   try {
     const accountId = req.user.account_id;
-    const { clients, time_entries, daily_reports, report_tasks, invoices, invoice_items, settings } = req.body;
+    const {
+      clients = [], time_entries = [], daily_reports = [],
+      report_tasks = [], invoices = [], invoice_items = [], settings = [],
+    } = req.body;
 
-    // Only this account's rows are wiped and replaced - other tenants' data is untouched.
+    // Wipe this account's rows in child-first order so FK constraints don't fire.
     await db.batch([
       { sql: 'DELETE FROM invoice_items WHERE account_id = ?', args: [accountId] },
       { sql: 'DELETE FROM report_tasks WHERE account_id = ?', args: [accountId] },
@@ -73,63 +76,64 @@ router.post('/import', async (req, res, next) => {
       { sql: 'DELETE FROM clients WHERE account_id = ?', args: [accountId] },
     ], 'write');
 
-    // Ids are never reused from the export - every row gets a fresh id on import, with foreign
-    // keys remapped accordingly. Ids are a shared sequence across all accounts, so re-inserting
-    // an exported row under its original id could collide with - and overwrite - a different
-    // tenant's unrelated row that happens to share that id.
+    // Fresh IDs on every import — never reuse exported IDs which are part of a shared
+    // autoincrement sequence and could collide with another tenant's rows.
+    // Each table is inserted in a single db.batch() call (one network round-trip) using
+    // RETURNING id so we can build the FK remap maps without sequential round-trips.
+
     const clientIdMap = new Map();
-    for (const c of clients || []) {
-      const result = await db.execute({
-        sql: 'INSERT INTO clients (account_id, name, contract_type, rate, status, address, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    if (clients.length > 0) {
+      const results = await db.batch(clients.map(c => ({
+        sql: 'INSERT INTO clients (account_id, name, contract_type, rate, status, address, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
         args: [accountId, c.name, c.contract_type, c.rate, c.status, c.address, c.notes, c.created_at],
-      });
-      clientIdMap.set(c.id, Number(result.lastInsertRowid));
+      })), 'write');
+      clients.forEach((c, i) => clientIdMap.set(c.id, Number(results[i].rows[0].id)));
     }
 
     const reportIdMap = new Map();
-    for (const r of daily_reports || []) {
-      const result = await db.execute({
-        sql: 'INSERT INTO daily_reports (account_id, date, client_id, summary, blockers, total_hours, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    if (daily_reports.length > 0) {
+      const results = await db.batch(daily_reports.map(r => ({
+        sql: 'INSERT INTO daily_reports (account_id, date, client_id, summary, blockers, total_hours, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id',
         args: [accountId, r.date, clientIdMap.get(r.client_id) ?? null, r.summary, r.blockers, r.total_hours, r.created_at],
-      });
-      reportIdMap.set(r.id, Number(result.lastInsertRowid));
+      })), 'write');
+      daily_reports.forEach((r, i) => reportIdMap.set(r.id, Number(results[i].rows[0].id)));
     }
 
-    const reportTaskInserts = (report_tasks || []).filter(t => reportIdMap.has(t.report_id));
-    if (reportTaskInserts.length > 0) {
-      await db.batch(reportTaskInserts.map(t => ({
+    const taskInserts = report_tasks.filter(t => reportIdMap.has(t.report_id));
+    if (taskInserts.length > 0) {
+      await db.batch(taskInserts.map(t => ({
         sql: 'INSERT INTO report_tasks (account_id, report_id, description, hours) VALUES (?, ?, ?, ?)',
         args: [accountId, reportIdMap.get(t.report_id), t.description, t.hours],
       })), 'write');
     }
 
     const timeEntryIdMap = new Map();
-    for (const t of time_entries || []) {
-      const result = await db.execute({
-        sql: 'INSERT INTO time_entries (account_id, client_id, project, task, date, start_time, end_time, hours, rate, amount, status, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    if (time_entries.length > 0) {
+      const results = await db.batch(time_entries.map(t => ({
+        sql: 'INSERT INTO time_entries (account_id, client_id, project, task, date, start_time, end_time, hours, rate, amount, status, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
         args: [accountId, clientIdMap.get(t.client_id) ?? null, t.project, t.task, t.date, t.start_time, t.end_time, t.hours, t.rate, t.amount, t.status, t.notes, t.created_at],
-      });
-      timeEntryIdMap.set(t.id, Number(result.lastInsertRowid));
+      })), 'write');
+      time_entries.forEach((t, i) => timeEntryIdMap.set(t.id, Number(results[i].rows[0].id)));
     }
 
     const invoiceIdMap = new Map();
-    for (const i of invoices || []) {
-      const result = await db.execute({
-        sql: 'INSERT INTO invoices (account_id, client_id, invoice_number, date_sent, due_date, hours_billed, subtotal, tax_rate, tax_amount, total, paid, balance, status, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    if (invoices.length > 0) {
+      const results = await db.batch(invoices.map(i => ({
+        sql: 'INSERT INTO invoices (account_id, client_id, invoice_number, date_sent, due_date, hours_billed, subtotal, tax_rate, tax_amount, total, paid, balance, status, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
         args: [accountId, clientIdMap.get(i.client_id) ?? null, i.invoice_number, i.date_sent, i.due_date, i.hours_billed, i.subtotal, i.tax_rate, i.tax_amount, i.total, i.paid, i.balance, i.status, i.notes, i.created_at],
-      });
-      invoiceIdMap.set(i.id, Number(result.lastInsertRowid));
+      })), 'write');
+      invoices.forEach((inv, i) => invoiceIdMap.set(inv.id, Number(results[i].rows[0].id)));
     }
 
-    const invoiceItemInserts = (invoice_items || []).filter(item => invoiceIdMap.has(item.invoice_id));
-    if (invoiceItemInserts.length > 0) {
-      await db.batch(invoiceItemInserts.map(item => ({
+    const itemInserts = invoice_items.filter(item => invoiceIdMap.has(item.invoice_id));
+    if (itemInserts.length > 0) {
+      await db.batch(itemInserts.map(item => ({
         sql: 'INSERT INTO invoice_items (account_id, invoice_id, time_entry_id, description, hours, rate, amount) VALUES (?, ?, ?, ?, ?, ?, ?)',
         args: [accountId, invoiceIdMap.get(item.invoice_id), timeEntryIdMap.get(item.time_entry_id) ?? null, item.description, item.hours, item.rate, item.amount],
       })), 'write');
     }
 
-    const settingsInserts = (settings || []).filter(s => !s.key.endsWith('_password'));
+    const settingsInserts = settings.filter(s => !s.key.endsWith('_password'));
     if (settingsInserts.length > 0) {
       await db.batch(settingsInserts.map(s => ({
         sql: 'INSERT OR REPLACE INTO settings (account_id, key, value) VALUES (?, ?, ?)',

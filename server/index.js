@@ -23,7 +23,7 @@ const corsOptions = process.env.NODE_ENV === 'production'
 const dbReady = initDb();
 
 app.use('/api', cors(corsOptions));
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 
 app.use((req, res, next) => {
   const start = Date.now();
