@@ -90,13 +90,31 @@ router.post('/import', async (req, res, next) => {
       clients.forEach((c, i) => clientIdMap.set(c.id, Number(results[i].rows[0].id)));
     }
 
+    // Deduplicate daily_reports by date — old backups can have two entries for the same date
+    // which would violate the UNIQUE(account_id, date) constraint. First occurrence wins;
+    // duplicate IDs are remapped to the winner so their report_tasks still get imported.
+    const seenDates = new Map(); // date -> original id of first occurrence
+    const uniqueReports = [];
+    for (const r of daily_reports) {
+      if (!seenDates.has(r.date)) {
+        seenDates.set(r.date, r.id);
+        uniqueReports.push(r);
+      }
+    }
+
     const reportIdMap = new Map();
-    if (daily_reports.length > 0) {
-      const results = await db.batch(daily_reports.map(r => ({
+    if (uniqueReports.length > 0) {
+      const results = await db.batch(uniqueReports.map(r => ({
         sql: 'INSERT INTO daily_reports (account_id, date, client_id, summary, blockers, total_hours, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id',
         args: [accountId, r.date, clientIdMap.get(r.client_id) ?? null, r.summary, r.blockers, r.total_hours, r.created_at],
       })), 'write');
-      daily_reports.forEach((r, i) => reportIdMap.set(r.id, Number(results[i].rows[0].id)));
+      uniqueReports.forEach((r, i) => reportIdMap.set(r.id, Number(results[i].rows[0].id)));
+    }
+    // Remap duplicate report IDs to the same new ID as their date's winner
+    for (const r of daily_reports) {
+      if (!reportIdMap.has(r.id)) {
+        reportIdMap.set(r.id, reportIdMap.get(seenDates.get(r.date)));
+      }
     }
 
     const taskInserts = report_tasks.filter(t => reportIdMap.has(t.report_id));
