@@ -123,6 +123,7 @@ export const settings = {
 export const viewerLinks = {
   list: () => api.get('/viewer-links'),
   create: (data) => api.post('/viewer-links', data),
+  setPassword: (id, password) => api.patch(`/viewer-links/${id}/password`, { password: password || null }),
   delete: (id) => api.delete(`/viewer-links/${id}`),
 };
 

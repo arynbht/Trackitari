@@ -419,7 +419,7 @@ export default function TimeLog() {
     toast(`Marked ${selected.size} entries as ${status}`);
   }
 
-  const sorted = [...entries].sort((a, b) => {
+  const sorted = [...periodEntries].sort((a, b) => {
     const mult = sort.dir === 'asc' ? 1 : -1;
     const av = a[sort.key] ?? ''; const bv = b[sort.key] ?? '';
     return av < bv ? -mult : av > bv ? mult : 0;
@@ -628,8 +628,8 @@ export default function TimeLog() {
               {!isViewer && (
                 <th className="py-2 px-3 border-b border-notion-border bg-notion-sidebar w-8">
                   <input type="checkbox"
-                    checked={selected.size === entries.length && entries.length > 0}
-                    onChange={e => setSelected(e.target.checked ? new Set(entries.map(x => x.id)) : new Set())}
+                    checked={selected.size === periodEntries.length && periodEntries.length > 0}
+                    onChange={e => setSelected(e.target.checked ? new Set(periodEntries.map(x => x.id)) : new Set())}
                     className="rounded" />
                 </th>
               )}
@@ -711,12 +711,12 @@ export default function TimeLog() {
               </tr>
             ))}
           </tbody>
-          {!loading && entries.length > 0 && (
+          {!loading && periodEntries.length > 0 && (
             <tfoot>
               <tr className="bg-notion-sidebar">
-                <td colSpan={isViewer ? 5 : 6} className="py-2 px-3 text-xs font-medium text-notion-secondary text-right border-t border-notion-border">Totals</td>
-                <td className="py-2 px-3 text-sm font-semibold border-t border-notion-border">{formatHours(totals.total_hours)}</td>
-                <td className="py-2 px-3 text-sm font-semibold border-t border-notion-border">{formatCurrency(totals.total_amount)}</td>
+                <td colSpan={isViewer ? 5 : 6} className="py-2 px-3 text-xs font-medium text-notion-secondary text-right border-t border-notion-border">Totals · {periodLabel}</td>
+                <td className="py-2 px-3 text-sm font-semibold border-t border-notion-border">{formatHours(periodHours)}</td>
+                <td className="py-2 px-3 text-sm font-semibold border-t border-notion-border">{formatCurrency(periodAmount)}</td>
                 <td colSpan={isViewer ? 1 : 2} className="border-t border-notion-border"></td>
               </tr>
             </tfoot>

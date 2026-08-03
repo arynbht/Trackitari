@@ -241,6 +241,8 @@ async function migrateMultiTenancy() {
     ]);
   }
 
+  await ensureColumn('viewer_links', 'password_hash', 'TEXT');
+
   // Create table for customizable scoped viewer links
   await db.executeMultiple(`
     CREATE TABLE IF NOT EXISTS viewer_links (

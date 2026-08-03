@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
-  Link2, Trash2, Activity, Check, Copy, SlidersHorizontal, Users, Clock, Search,
+  Link2, Trash2, Activity, Copy, SlidersHorizontal, Users, Clock, Search, Lock, LockOpen, Eye, EyeOff,
 } from 'lucide-react';
 import { viewerLinks as viewerLinksApi, clients as clientsApi, timeEntries as timeEntriesApi } from '../utils/api.js';
 import Breadcrumb from '../components/layout/Breadcrumb.jsx';
@@ -14,6 +14,7 @@ export default function ViewerLinks() {
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [passwordState, setPasswordState] = useState({}); // { [id]: { open, value, show, saving } }
 
   // Form State
   const [name, setName] = useState('');
@@ -82,6 +83,28 @@ export default function ViewerLinks() {
     const link = `${window.location.origin}/viewer/${token}`;
     navigator.clipboard.writeText(link);
     toast('Link copied to clipboard');
+  }
+
+  function openPasswordForm(id) {
+    setPasswordState(prev => ({ ...prev, [id]: { open: true, value: '', show: false, saving: false } }));
+  }
+
+  function updatePwField(id, key, val) {
+    setPasswordState(prev => ({ ...prev, [id]: { ...prev[id], [key]: val } }));
+  }
+
+  async function handleSetPassword(id) {
+    const pw = passwordState[id]?.value || '';
+    updatePwField(id, 'saving', true);
+    try {
+      await viewerLinksApi.setPassword(id, pw || null);
+      setLinks(prev => prev.map(l => l.id === id ? { ...l, has_password: !!pw } : l));
+      setPasswordState(prev => ({ ...prev, [id]: { open: false, value: '', show: false, saving: false } }));
+      toast(pw ? 'Password set on link' : 'Password removed');
+    } catch {
+      toast('Failed to update password', 'error');
+      updatePwField(id, 'saving', false);
+    }
   }
 
   function toggleClient(id) {
@@ -260,6 +283,7 @@ export default function ViewerLinks() {
                         <th className="p-3">Name</th>
                         <th className="p-3">Restrictions</th>
                         <th className="p-3">Public Link</th>
+                        <th className="p-3">Password</th>
                         <th className="p-3 text-right">Actions</th>
                       </tr>
                     </thead>
@@ -312,6 +336,49 @@ export default function ViewerLinks() {
                                   <Copy size={13} />
                                 </button>
                               </div>
+                            </td>
+                            <td className="p-3">
+                              {(() => {
+                                const pw = passwordState[l.id];
+                                if (pw?.open) {
+                                  return (
+                                    <div className="flex items-center gap-1">
+                                      <div className="relative">
+                                        <input
+                                          type={pw.show ? 'text' : 'password'}
+                                          value={pw.value}
+                                          onChange={e => updatePwField(l.id, 'value', e.target.value)}
+                                          placeholder={l.has_password ? 'New password…' : 'Set password…'}
+                                          className="w-28 px-2 py-1 text-[11px] border border-notion-border rounded-lg bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent"
+                                          autoFocus
+                                        />
+                                        <button type="button" onClick={() => updatePwField(l.id, 'show', !pw.show)} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-notion-secondary">
+                                          {pw.show ? <EyeOff size={11} /> : <Eye size={11} />}
+                                        </button>
+                                      </div>
+                                      <button type="button" disabled={pw.saving} onClick={() => handleSetPassword(l.id)}
+                                        className="px-2 py-1 text-[11px] rounded-lg bg-notion-accent text-white hover:bg-notion-accent-hover disabled:opacity-50">
+                                        {pw.saving ? '…' : 'Save'}
+                                      </button>
+                                      {l.has_password && (
+                                        <button type="button" onClick={() => { updatePwField(l.id, 'value', ''); handleSetPassword(l.id); }}
+                                          className="px-2 py-1 text-[11px] rounded-lg text-red-500 hover:bg-red-500/10">
+                                          Remove
+                                        </button>
+                                      )}
+                                      <button type="button" onClick={() => setPasswordState(prev => ({ ...prev, [l.id]: { open: false } }))}
+                                        className="px-1.5 py-1 text-[11px] rounded-lg text-notion-secondary hover:bg-notion-hover">✕</button>
+                                    </div>
+                                  );
+                                }
+                                return (
+                                  <button type="button" onClick={() => openPasswordForm(l.id)}
+                                    className={`flex items-center gap-1 px-2 py-1 text-[11px] rounded-lg border transition-colors ${l.has_password ? 'border-amber-400/40 bg-amber-400/10 text-amber-600 dark:text-amber-400 hover:bg-amber-400/20' : 'border-notion-border text-notion-secondary hover:bg-notion-hover hover:text-notion-text'}`}>
+                                    {l.has_password ? <Lock size={11} /> : <LockOpen size={11} />}
+                                    {l.has_password ? 'Protected' : 'Add password'}
+                                  </button>
+                                );
+                              })()}
                             </td>
                             <td className="p-3 text-right">
                               <button

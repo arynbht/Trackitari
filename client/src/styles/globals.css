@@ -170,6 +170,14 @@
 /* Inline edit cursor */
 [data-inline-edit]:hover { cursor: text; }
 
+/* Date/time inputs: make the browser render the calendar icon in dark colours */
+.dark input[type="date"],
+.dark input[type="time"],
+.dark input[type="datetime-local"],
+.dark input[type="month"] {
+  color-scheme: dark;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

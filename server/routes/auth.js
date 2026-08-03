@@ -72,65 +72,97 @@ router.post('/register', authLimiter, async (req, res) => {
   }
 });
 
-router.get('/viewer-login/:token', authLimiter, async (req, res) => {
-  try {
-    // 1. Check if token matches a custom viewer link
-    const { rows: [link] } = await db.execute({
-      sql: 'SELECT * FROM viewer_links WHERE token = ?',
-      args: [req.params.token]
-    });
+async function resolveViewerLink(token) {
+  const { rows: [link] } = await db.execute({
+    sql: 'SELECT * FROM viewer_links WHERE token = ?',
+    args: [token]
+  });
+  if (!link) return null;
 
-    if (link) {
-      const { rows: [account] } = await db.execute({
-        sql: `
-          SELECT a.id,
-                 (SELECT value FROM settings WHERE account_id = a.id AND key = 'business_name') as business_name,
-                 (SELECT value FROM settings WHERE account_id = a.id AND key = 'your_name') as your_name
-          FROM accounts a
-          WHERE a.id = ?
-        `,
-        args: [link.account_id]
-      });
-
-      if (!account) return res.status(404).json({ error: 'Account not found' });
-
-      // Sign the token with client_id and project restrictions
-      const token = jwt.sign({
-        account_id: account.id,
-        role: 'viewer',
-        viewer_link_id: link.id,
-        viewer_link_client_id: link.client_id,
-        viewer_link_project: link.project || null
-      }, JWT_SECRET, { expiresIn: '7d' });
-
-      return res.json({
-        token,
-        role: 'viewer',
-        businessName: account.business_name || '',
-        ownerName: account.your_name || ''
-      });
-    }
-
-    // 2. Legacy fallback
-    const { rows: [account] } = await db.execute({
-      sql: `
-        SELECT a.id,
+  const { rows: [account] } = await db.execute({
+    sql: `SELECT a.id,
                (SELECT value FROM settings WHERE account_id = a.id AND key = 'business_name') as business_name,
                (SELECT value FROM settings WHERE account_id = a.id AND key = 'your_name') as your_name
-        FROM accounts a
-        WHERE a.viewer_token = ?
-      `,
+          FROM accounts a WHERE a.id = ?`,
+    args: [link.account_id]
+  });
+  return account ? { link, account } : null;
+}
+
+function buildViewerJWT(link, account) {
+  return jwt.sign({
+    account_id: account.id,
+    role: 'viewer',
+    viewer_link_id: link.id,
+    viewer_link_client_id: link.client_id,
+    viewer_link_project: link.project || null
+  }, JWT_SECRET, { expiresIn: '7d' });
+}
+
+function workspaceNames(account, link) {
+  const raw = (v) => (v && v.toLowerCase() !== 'n/a' && v.trim() !== '') ? v : null;
+  return {
+    businessName: raw(account.business_name) || '',
+    ownerName: raw(account.your_name) || '',
+    linkName: link.name || '',
+  };
+}
+
+// GET — returns JWT immediately for open links; returns { requiresPassword: true } for protected ones.
+router.get('/viewer-login/:token', authLimiter, async (req, res) => {
+  try {
+    const resolved = await resolveViewerLink(req.params.token);
+    if (resolved) {
+      const { link, account } = resolved;
+      const names = workspaceNames(account, link);
+
+      if (link.password_hash) {
+        return res.json({ requiresPassword: true, ...names });
+      }
+
+      return res.json({ token: buildViewerJWT(link, account), role: 'viewer', ...names });
+    }
+
+    // Legacy per-account viewer_token fallback
+    const { rows: [account] } = await db.execute({
+      sql: `SELECT a.id,
+                   (SELECT value FROM settings WHERE account_id = a.id AND key = 'business_name') as business_name,
+                   (SELECT value FROM settings WHERE account_id = a.id AND key = 'your_name') as your_name
+            FROM accounts a WHERE a.viewer_token = ?`,
       args: [req.params.token]
     });
     if (!account) return res.status(404).json({ error: 'This link is invalid or has been revoked' });
 
     const token = jwt.sign({ account_id: account.id, role: 'viewer' }, JWT_SECRET, { expiresIn: '7d' });
-    res.json({
-      token,
-      role: 'viewer',
-      businessName: account.business_name || '',
-      ownerName: account.your_name || ''
-    });
+    const raw = (v) => (v && v.toLowerCase() !== 'n/a' && v.trim() !== '') ? v : null;
+    res.json({ token, role: 'viewer', businessName: raw(account.business_name) || '', ownerName: raw(account.your_name) || '', linkName: '' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to redeem link' });
+  }
+});
+
+// POST — password-protected links: client submits { password } to receive the JWT.
+router.post('/viewer-login/:token', authLimiter, async (req, res) => {
+  try {
+    const resolved = await resolveViewerLink(req.params.token);
+    if (!resolved) return res.status(404).json({ error: 'This link is invalid or has been revoked' });
+
+    const { link, account } = resolved;
+    const names = workspaceNames(account, link);
+
+    if (!link.password_hash) {
+      return res.json({ token: buildViewerJWT(link, account), role: 'viewer', ...names });
+    }
+
+    const { password } = req.body;
+    if (!password) return res.status(400).json({ error: 'Password required' });
+
+    if (!verifyPassword(password, link.password_hash)) {
+      return res.status(401).json({ error: 'Incorrect password' });
+    }
+
+    res.json({ token: buildViewerJWT(link, account), role: 'viewer', ...names });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to redeem link' });

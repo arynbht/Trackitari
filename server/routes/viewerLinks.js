@@ -1,7 +1,13 @@
 const express = require('express');
 const crypto = require('crypto');
 const router = express.Router();
-const { db } = require('../db/database');
+const { db, hashPassword } = require('../db/database');
+
+function verifyPassword(input, stored) {
+  const [salt, hash] = stored.split(':');
+  const derived = crypto.scryptSync(input, salt, 64);
+  return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), derived);
+}
 
 router.get('/', async (req, res, next) => {
   try {
@@ -24,8 +30,10 @@ router.get('/', async (req, res, next) => {
         sql: 'SELECT time_entry_id FROM viewer_link_time_entries WHERE viewer_link_id = ?',
         args: [l.id]
       });
+      const { password_hash, ...safeLink } = l;
       return {
-        ...l,
+        ...safeLink,
+        has_password: !!password_hash,
         allowed_clients: allowedClients.map(c => ({ id: c.client_id, name: c.client_name })),
         allowed_time_entry_ids: allowedEntries.map(e => e.time_entry_id)
       };
@@ -88,6 +96,21 @@ router.post('/', async (req, res, next) => {
       allowed_time_entry_ids: time_entry_ids,
       created_at: new Date().toISOString()
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/:id/password', async (req, res, next) => {
+  try {
+    const { password } = req.body;
+    const hash = password ? hashPassword(password) : null;
+    const { rowsAffected } = await db.execute({
+      sql: 'UPDATE viewer_links SET password_hash = ? WHERE id = ? AND account_id = ?',
+      args: [hash, req.params.id, req.user.account_id]
+    });
+    if (!rowsAffected) return res.status(404).json({ error: 'Link not found' });
+    res.json({ success: true, has_password: !!password });
   } catch (err) {
     next(err);
   }

@@ -104,7 +104,7 @@ export default function Dashboard() {
               Welcome to the Workspace Portal
             </h1>
             <p className="text-sm text-notion-secondary mt-1">
-              You are viewing the guest workspace for {businessName || name || 'us'}.
+              You are viewing {businessName || name ? `${businessName || name}'s workspace` : 'this workspace'} in guest mode.
             </p>
           </div>
         </motion.div>
