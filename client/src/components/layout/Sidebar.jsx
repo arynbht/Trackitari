@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard, Clock, ClipboardList, Users, Receipt, FolderOpen,
-  Settings, Sun, Moon, LogOut, ChevronLeft, ChevronRight, X, Link2
+  Settings, Sun, Moon, LogOut, ChevronLeft, ChevronRight, X, Link2, UserCheck, CreditCard, CalendarDays, BarChart2, FileText,
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -10,10 +10,22 @@ const ADMIN_NAV = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/time-log', icon: Clock, label: 'Time Log' },
   { to: '/daily-reports', icon: ClipboardList, label: 'Daily Reports' },
+  { to: '/calendar', icon: CalendarDays, label: 'Calendar' },
   { to: '/clients', icon: Users, label: 'Clients' },
+  { to: '/expenses', icon: CreditCard, label: 'Expenses' },
   { to: '/invoices', icon: Receipt, label: 'Invoices' },
+  { to: '/estimates', icon: FileText, label: 'Estimates' },
+  { to: '/reports', icon: BarChart2, label: 'Reports' },
   { to: '/files', icon: FolderOpen, label: 'Files' },
   { to: '/viewer-links', icon: Link2, label: 'Viewer Links' },
+  { to: '/team', icon: UserCheck, label: 'Team' },
+];
+
+const MEMBER_NAV = [
+  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+  { to: '/time-log', icon: Clock, label: 'Time Log' },
+  { to: '/daily-reports', icon: ClipboardList, label: 'Daily Reports' },
+  { to: '/calendar', icon: CalendarDays, label: 'Calendar' },
 ];
 
 const VIEWER_NAV = [
@@ -27,7 +39,8 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
   const { auth, logout } = useAuth();
 
   const isViewer = auth?.role === 'viewer';
-  const NAV = isViewer ? VIEWER_NAV : ADMIN_NAV;
+  const isMember = auth?.role === 'member';
+  const NAV = isViewer ? VIEWER_NAV : isMember ? MEMBER_NAV : ADMIN_NAV;
 
   const handleNavClick = () => {
     if (setMobileOpen) {
@@ -67,10 +80,10 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
         </div>
       </div>
 
-      {/* Viewer badge */}
-      {isViewer && (
+      {/* Role badge */}
+      {(isViewer || isMember) && (
         <div className={`mx-2 mt-2 px-2 py-1 rounded bg-notion-accent/10 border border-notion-accent/30 md:block ${collapsed ? 'md:hidden' : 'block'}`}>
-          <p className="text-xs text-notion-accent font-medium">View only</p>
+          <p className="text-xs text-notion-accent font-medium">{isViewer ? 'View only' : 'Member'}</p>
         </div>
       )}
 

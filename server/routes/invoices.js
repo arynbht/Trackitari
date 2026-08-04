@@ -73,8 +73,8 @@ router.post('/', async (req, res, next) => {
 
     if (items.length > 0) {
       await db.batch(items.map(item => ({
-        sql: 'INSERT INTO invoice_items (account_id, invoice_id, time_entry_id, description, hours, rate, amount) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        args: [req.user.account_id, invoiceId, item.time_entry_id || null, item.description, item.hours || 0, Math.round((item.rate || 0) * 100), Math.round((item.amount || 0) * 100)],
+        sql: 'INSERT INTO invoice_items (account_id, invoice_id, time_entry_id, expense_id, description, hours, rate, amount) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        args: [req.user.account_id, invoiceId, item.time_entry_id || null, item.expense_id || null, item.description, item.hours || 0, Math.round((item.rate || 0) * 100), Math.round((item.amount || 0) * 100)],
       })), 'write');
     }
 
@@ -118,8 +118,8 @@ router.put('/:id', async (req, res, next) => {
       await db.execute({ sql: 'DELETE FROM invoice_items WHERE invoice_id = ?', args: [req.params.id] });
       if (items.length > 0) {
         await db.batch(items.map(item => ({
-          sql: 'INSERT INTO invoice_items (account_id, invoice_id, time_entry_id, description, hours, rate, amount) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          args: [req.user.account_id, req.params.id, item.time_entry_id || null, item.description, item.hours || 0, Math.round((item.rate || 0) * 100), Math.round((item.amount || 0) * 100)],
+          sql: 'INSERT INTO invoice_items (account_id, invoice_id, time_entry_id, expense_id, description, hours, rate, amount) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          args: [req.user.account_id, req.params.id, item.time_entry_id || null, item.expense_id || null, item.description, item.hours || 0, Math.round((item.rate || 0) * 100), Math.round((item.amount || 0) * 100)],
         })), 'write');
       }
     }

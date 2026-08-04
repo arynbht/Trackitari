@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Download, Upload, Building2, SlidersHorizontal, Palette,
-  DatabaseBackup, ShieldCheck, Link2, Activity, Check,
+  DatabaseBackup, ShieldCheck, Link2, Activity, Check, Plug, FileInput,
 } from 'lucide-react';
-import { settings as settingsApi, account as accountApi } from '../utils/api.js';
+import { settings as settingsApi, account as accountApi, integrations as integrationsApi } from '../utils/api.js';
 import Breadcrumb from '../components/layout/Breadcrumb.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { fadeUp, staggerContainer } from '../utils/motion.js';
 
 function SectionHeader({ icon: Icon, title, desc }) {
@@ -74,15 +76,23 @@ export default function Settings() {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [integrations, setIntegrations] = useState({ slack_webhook_url: '', outbound_webhook_url: '' });
+  const [intSaving, setIntSaving] = useState(false);
+  const [testingSlack, setTestingSlack] = useState(false);
   const toast = useToast();
   const { dark, toggle } = useTheme();
+  const { auth } = useAuth();
+  const isAdmin = auth?.role === 'admin';
 
   useEffect(() => {
     settingsApi.get().then(data => {
       setForm(f => ({ ...f, ...data }));
       setLoading(false);
     });
-  }, []);
+    if (isAdmin) {
+      integrationsApi.get().then(data => setIntegrations(i => ({ ...i, ...data }))).catch(() => {});
+    }
+  }, [isAdmin]);
 
   async function handleSave(e) {
     e.preventDefault();
@@ -94,6 +104,31 @@ export default function Settings() {
       toast('Error saving settings', 'error');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleIntegrationsSave(e) {
+    e.preventDefault();
+    setIntSaving(true);
+    try {
+      await integrationsApi.update(integrations);
+      toast('Integration settings saved');
+    } catch {
+      toast('Error saving integrations', 'error');
+    } finally {
+      setIntSaving(false);
+    }
+  }
+
+  async function handleTestSlack() {
+    setTestingSlack(true);
+    try {
+      await integrationsApi.testSlack();
+      toast('Slack test message sent');
+    } catch (err) {
+      toast(err.error || 'Slack test failed — check your webhook URL', 'error');
+    } finally {
+      setTestingSlack(false);
     }
   }
 
@@ -130,15 +165,17 @@ export default function Settings() {
           <h1 className="page-title">Settings</h1>
           <p className="text-sm text-notion-secondary mt-1">Your business profile, invoicing defaults, and account security.</p>
         </div>
-        <button type="submit" form="settings-form" disabled={saving} className="btn-primary px-6 py-2 inline-flex items-center gap-1.5">
-          {saving ? 'Saving…' : <><Check size={16} /> Save changes</>}
-        </button>
+        {isAdmin && (
+          <button type="submit" form="settings-form" disabled={saving} className="btn-primary px-6 py-2 inline-flex items-center gap-1.5">
+            {saving ? 'Saving…' : <><Check size={16} /> Save changes</>}
+          </button>
+        )}
       </div>
 
       <motion.div initial="hidden" animate="visible" variants={staggerContainer}>
         <form id="settings-form" onSubmit={handleSave} className="space-y-6 max-w-2xl">
-          {/* Business info */}
-          <motion.div custom={0} variants={fadeUp} className="notion-card space-y-4">
+          {/* Business info — admin only */}
+          {isAdmin && <motion.div custom={0} variants={fadeUp} className="notion-card space-y-4">
             <SectionHeader icon={Building2} title="Business information" desc="Shown on every invoice you send to a client." />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -162,10 +199,10 @@ export default function Settings() {
               <label htmlFor="setting-address" className="block text-xs text-notion-secondary mb-1">Business address</label>
               <textarea id="setting-address" value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} rows={2} className={inputCls + ' resize-none'} placeholder="123 Main St, City, State 00000" />
             </div>
-          </motion.div>
+          </motion.div>}
 
-          {/* Defaults */}
-          <motion.div custom={1} variants={fadeUp} className="notion-card space-y-4">
+          {/* Defaults — admin only */}
+          {isAdmin && <motion.div custom={1} variants={fadeUp} className="notion-card space-y-4">
             <SectionHeader icon={SlidersHorizontal} title="Defaults" desc="Starting values for new entries and invoices — you can always override them individually." />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -193,7 +230,7 @@ export default function Settings() {
                 </select>
               </div>
             </div>
-          </motion.div>
+          </motion.div>}
 
           {/* Appearance */}
           <motion.div custom={2} variants={fadeUp} className="notion-card space-y-4">
@@ -213,8 +250,8 @@ export default function Settings() {
             </div>
           </motion.div>
 
-          {/* Data */}
-          <motion.div custom={3} variants={fadeUp} className="notion-card space-y-3">
+          {/* Data — admin only */}
+          {isAdmin && <motion.div custom={3} variants={fadeUp} className="notion-card space-y-3">
             <SectionHeader icon={DatabaseBackup} title="Backup & restore" desc="Your data, exportable anytime — nothing is locked into InvoiceOS." />
             <div className="flex gap-3">
               <button type="button" onClick={() => settingsApi.export()} className="btn-ghost text-sm inline-flex items-center gap-1.5">
@@ -228,7 +265,7 @@ export default function Settings() {
             <p className="text-xs text-notion-secondary">
               Importing replaces your current clients, time entries, reports, and invoices with the contents of the backup file.
             </p>
-          </motion.div>
+          </motion.div>}
         </form>
 
         {/* Security — separate from main form, not submitted with it */}
@@ -237,6 +274,60 @@ export default function Settings() {
           <PasswordField label="Password" />
         </motion.div>
 
+        {/* Integrations — admin only */}
+        {isAdmin && (
+          <motion.div custom={5} variants={fadeUp} className="notion-card space-y-4 max-w-2xl mt-6">
+            <SectionHeader icon={Plug} title="Integrations" desc="Connect external services for notifications and accounting exports." />
+            <form onSubmit={handleIntegrationsSave} className="space-y-4">
+              <div>
+                <label className="block text-xs text-notion-secondary mb-1">Slack incoming webhook URL</label>
+                <div className="flex gap-2">
+                  <input
+                    type="url"
+                    value={integrations.slack_webhook_url}
+                    onChange={e => setIntegrations(i => ({ ...i, slack_webhook_url: e.target.value }))}
+                    className={inputCls + ' flex-1'}
+                    placeholder="https://hooks.slack.com/services/..."
+                  />
+                  <button type="button" onClick={handleTestSlack} disabled={testingSlack || !integrations.slack_webhook_url} className="btn-ghost text-sm flex-shrink-0">
+                    {testingSlack ? 'Sending…' : 'Test'}
+                  </button>
+                </div>
+                <p className="text-xs text-notion-secondary mt-1">Fires on invoice paid, budget threshold hit, and timer events.</p>
+              </div>
+              <div>
+                <label className="block text-xs text-notion-secondary mb-1">Outbound webhook URL</label>
+                <input
+                  type="url"
+                  value={integrations.outbound_webhook_url}
+                  onChange={e => setIntegrations(i => ({ ...i, outbound_webhook_url: e.target.value }))}
+                  className={inputCls}
+                  placeholder="https://your-service.com/webhook"
+                />
+                <p className="text-xs text-notion-secondary mt-1">POSTs JSON payloads on key events.</p>
+              </div>
+              <div className="flex items-center justify-between pt-1">
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => integrationsApi.exportCSV('quickbooks')} className="btn-ghost text-xs">Export QuickBooks CSV</button>
+                  <button type="button" onClick={() => integrationsApi.exportCSV('xero')} className="btn-ghost text-xs">Export Xero CSV</button>
+                </div>
+                <button type="submit" disabled={intSaving} className="btn-primary text-sm">
+                  {intSaving ? 'Saving…' : <><Check size={14} /> Save integrations</>}
+                </button>
+              </div>
+            </form>
+          </motion.div>
+        )}
+
+        {/* Data import — admin only */}
+        {isAdmin && (
+          <motion.div custom={6} variants={fadeUp} className="notion-card space-y-3 max-w-2xl mt-6">
+            <SectionHeader icon={FileInput} title="Import data" desc="Import time entries from other tools." />
+            <Link to="/import-data" className="btn-ghost text-sm inline-flex items-center gap-1.5">
+              <FileInput size={14} /> Open import tool
+            </Link>
+          </motion.div>
+        )}
 
       </motion.div>
     </div>

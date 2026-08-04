@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { timeEntries, clients as clientsApi } from '../utils/api.js';
+import { timeEntries, clients as clientsApi, projects as projectsApi, tasks as tasksApi } from '../utils/api.js';
 import { formatCurrency, formatHours, formatDate, statusColor, todayISO, calcHours } from '../utils/formatters.js';
 import InlineEdit from '../components/ui/InlineEdit.jsx';
 import Modal from '../components/ui/Modal.jsx';
@@ -17,13 +17,47 @@ const CHART_PERIODS = ['week', 'month', 'year', 'all'];
 
 function EntryForm({ initial = {}, clients, onSave, onClose }) {
   const [form, setForm] = useState({
-    date: todayISO(), client_id: '', project: '', task: '',
+    date: todayISO(), client_id: '', project_id: '', project: '', task: '', task_id: '',
     start_time: '', end_time: '', hours: '', status: 'Uninvoiced', notes: '',
     ...initial,
     rate: initial.rate !== undefined ? (initial.rate / 100) : '',
+    task_id: initial.task_id || '',
   });
+  const [clientProjects, setClientProjects] = useState([]);
+  const [projectTasks, setProjectTasks] = useState([]);
+
+  useEffect(() => {
+    if (form.client_id) {
+      projectsApi.list({ client_id: form.client_id }).then(setClientProjects).catch(() => setClientProjects([]));
+    } else {
+      setClientProjects([]);
+    }
+  }, [form.client_id]);
+
+  useEffect(() => {
+    if (form.project_id) {
+      tasksApi.list(form.project_id).then(setProjectTasks).catch(() => setProjectTasks([]));
+    } else {
+      setProjectTasks([]);
+      setForm(f => ({ ...f, task_id: '' }));
+    }
+  }, [form.project_id]);
 
   function set(k, v) { setForm(f => ({ ...f, [k]: v })); }
+
+  function handleClientChange(v) {
+    setForm(f => ({ ...f, client_id: v, project_id: '', project: '', task_id: '' }));
+  }
+
+  function handleProjectChange(pid) {
+    const p = clientProjects.find(x => String(x.id) === String(pid));
+    setForm(f => ({ ...f, project_id: pid, project: p?.name || '', task_id: '' }));
+  }
+
+  function handleTaskChange(tid) {
+    const t = projectTasks.find(x => String(x.id) === String(tid));
+    setForm(f => ({ ...f, task_id: tid, task: t?.name || f.task }));
+  }
 
   function handleTimeChange(key, val) {
     const updated = { ...form, [key]: val };
@@ -37,7 +71,7 @@ function EntryForm({ initial = {}, clients, onSave, onClose }) {
     e.preventDefault();
     const hours = parseFloat(form.hours) || 0;
     const rate = parseFloat(form.rate) || 0;
-    onSave({ ...form, hours, rate, client_id: form.client_id || null });
+    onSave({ ...form, hours, rate, client_id: form.client_id || null, project_id: form.project_id || null, task_id: form.task_id || null });
   }
 
   const inputCls = 'w-full px-2 py-1.5 text-sm border border-notion-border rounded-md bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent';
@@ -51,7 +85,7 @@ function EntryForm({ initial = {}, clients, onSave, onClose }) {
         </div>
         <div>
           <label className="block text-xs text-notion-secondary mb-1">Client</label>
-          <select value={form.client_id} onChange={e => set('client_id', e.target.value)} className={inputCls}>
+          <select value={form.client_id} onChange={e => handleClientChange(e.target.value)} className={inputCls}>
             <option value="">No client</option>
             {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
@@ -60,11 +94,25 @@ function EntryForm({ initial = {}, clients, onSave, onClose }) {
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="block text-xs text-notion-secondary mb-1">Project</label>
-          <input value={form.project} onChange={e => set('project', e.target.value)} className={inputCls} placeholder="Project name" />
+          {clientProjects.length > 0 ? (
+            <select value={form.project_id} onChange={e => handleProjectChange(e.target.value)} className={inputCls}>
+              <option value="">No project</option>
+              {clientProjects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          ) : (
+            <input value={form.project} onChange={e => set('project', e.target.value)} className={inputCls} placeholder={form.client_id ? 'No projects yet' : 'Project name'} />
+          )}
         </div>
         <div>
           <label className="block text-xs text-notion-secondary mb-1">Task</label>
-          <input value={form.task} onChange={e => set('task', e.target.value)} className={inputCls} placeholder="Task description" />
+          {projectTasks.length > 0 ? (
+            <select value={form.task_id} onChange={e => handleTaskChange(e.target.value)} className={inputCls}>
+              <option value="">No task</option>
+              {projectTasks.map(t => <option key={t.id} value={t.id}>{t.name}{t.rate != null ? ` ($${(t.rate/100).toFixed(0)}/hr)` : ''}</option>)}
+            </select>
+          ) : (
+            <input value={form.task} onChange={e => set('task', e.target.value)} className={inputCls} placeholder="Task description" />
+          )}
         </div>
       </div>
       <div className="grid grid-cols-3 gap-3">
@@ -327,6 +375,7 @@ export default function TimeLog() {
   const toast = useToast();
   const { auth } = useAuth();
   const isViewer = auth?.role === 'viewer';
+  const isAdmin = auth?.role === 'admin';
 
   useEffect(() => {
     let interval;
@@ -413,10 +462,20 @@ export default function TimeLog() {
 
   async function handleBulkStatus(status) {
     if (selected.size === 0) return;
+    if (timerActive && !confirm('A timer is currently running. Submit entries anyway?')) return;
     await timeEntries.bulkStatus([...selected], status);
     setSelected(new Set());
     load();
     toast(`Marked ${selected.size} entries as ${status}`);
+  }
+
+  async function handleBulkApprove() {
+    if (selected.size === 0) return;
+    if (timerActive && !confirm('A timer is currently running. Approve entries anyway?')) return;
+    await timeEntries.bulkApprove([...selected], 'approved');
+    setSelected(new Set());
+    load();
+    toast(`Approved ${selected.size} entries`);
   }
 
   function toggleSort(key) {
@@ -476,6 +535,11 @@ export default function TimeLog() {
           {!isViewer && selected.size > 0 && (
             <button onClick={() => handleBulkStatus('Invoiced')} className="btn-ghost text-xs">
               Mark {selected.size} as Invoiced
+            </button>
+          )}
+          {isAdmin && selected.size > 0 && (
+            <button onClick={handleBulkApprove} className="btn-ghost text-xs text-emerald-600 dark:text-emerald-400">
+              Approve {selected.size}
             </button>
           )}
           {!isViewer && (timerActive ? (
@@ -689,14 +753,26 @@ export default function TimeLog() {
                   {formatCurrency(entry.amount)}
                 </td>
                 <td className="py-2 px-3 border-b border-notion-border">
-                  {isViewer
-                    ? <span className="text-xs">{entry.status}</span>
-                    : <InlineEdit
-                        value={entry.status}
-                        onChange={v => handleInlineUpdate(entry.id, 'status', v)}
-                        options={STATUS_OPTIONS.map(s => ({ value: s, label: s }))}
-                        className="text-xs"
-                      />}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {isViewer
+                      ? <span className="text-xs">{entry.status}</span>
+                      : <InlineEdit
+                          value={entry.status}
+                          onChange={v => handleInlineUpdate(entry.id, 'status', v)}
+                          options={STATUS_OPTIONS.map(s => ({ value: s, label: s }))}
+                          className="text-xs"
+                        />}
+                    {entry.approval_status === 'pending' && (
+                      <span className="text-xs font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                        Pending
+                      </span>
+                    )}
+                    {entry.approval_status === 'rejected' && (
+                      <span className="text-xs font-semibold px-1.5 py-0.5 rounded-full bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 whitespace-nowrap" title={entry.rejection_reason || 'Rejected'}>
+                        Rejected{entry.rejection_reason ? ` – ${entry.rejection_reason}` : ''}
+                      </span>
+                    )}
+                  </div>
                 </td>
                 {!isViewer && (
                   <td className="py-2 px-3 border-b border-notion-border">

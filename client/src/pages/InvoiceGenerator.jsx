@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { X } from 'lucide-react';
-import { invoices as invoicesApi, clients as clientsApi, timeEntries as timeEntriesApi } from '../utils/api.js';
+import { invoices as invoicesApi, clients as clientsApi, timeEntries as timeEntriesApi, expenses as expensesApi } from '../utils/api.js';
 import { formatCurrency, formatDate, todayISO } from '../utils/formatters.js';
 import Breadcrumb from '../components/layout/Breadcrumb.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
@@ -17,6 +17,7 @@ export default function InvoiceGenerator() {
 
   const [clients, setClients] = useState([]);
   const [uninvoicedEntries, setUninvoicedEntries] = useState([]);
+  const [uninvoicedExpenses, setUninvoicedExpenses] = useState([]);
   const [entryRange, setEntryRange] = useState({ from: '', to: '' });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -64,13 +65,20 @@ export default function InvoiceGenerator() {
   }, [id]);
 
   useEffect(() => {
-    if (!form.client_id) { setUninvoicedEntries([]); return; }
+    if (!form.client_id) { setUninvoicedEntries([]); setUninvoicedExpenses([]); return; }
     timeEntriesApi.list({
       client_id: form.client_id,
       status: 'Uninvoiced',
+      approval_status: 'approved',
       ...(entryRange.from ? { date_from: entryRange.from } : {}),
       ...(entryRange.to ? { date_to: entryRange.to } : {}),
     }).then(res => setUninvoicedEntries(res.entries));
+    expensesApi.list({
+      client_id: form.client_id,
+      billable: 1,
+      ...(entryRange.from ? { date_from: entryRange.from } : {}),
+      ...(entryRange.to ? { date_to: entryRange.to } : {}),
+    }).then(res => setUninvoicedExpenses((res.expenses || []).filter(e => !e.invoice_id)));
   }, [form.client_id, entryRange.from, entryRange.to]);
 
   function set(k, v) { setForm(f => ({ ...f, [k]: v })); }
@@ -100,6 +108,17 @@ export default function InvoiceGenerator() {
     // Functional update is required here: "Add all" calls this in a tight synchronous loop,
     // and reading `form.items` from the render closure would make every call overwrite the
     // previous one with the same stale array, leaving only the last entry added.
+    setForm(f => ({ ...f, items: [...f.items.filter(i => i.description || i.hours), newItem] }));
+  }
+
+  function pullExpense(expense) {
+    const newItem = {
+      expense_id: expense.id,
+      description: `${expense.category}: ${expense.notes || formatDate(expense.date)}`,
+      hours: 0,
+      rate: '0',
+      amount: expense.amount,
+    };
     setForm(f => ({ ...f, items: [...f.items.filter(i => i.description || i.hours), newItem] }));
   }
 
@@ -255,6 +274,25 @@ export default function InvoiceGenerator() {
                   <p className="text-xs text-notion-accent/70">
                     No uninvoiced entries {(entryRange.from || entryRange.to) ? 'in this range.' : 'for this client.'}
                   </p>
+                )}
+
+                {uninvoicedExpenses.length > 0 && (
+                  <div className="mt-3 pt-3 border-t border-notion-accent/20">
+                    <p className="text-xs font-medium text-notion-accent mb-1">Billable expenses</p>
+                    <div className="space-y-1 max-h-24 overflow-y-auto">
+                      {uninvoicedExpenses.map(e => (
+                        <button key={e.id} onClick={() => pullExpense(e)}
+                          className="w-full text-left text-xs px-2 py-1 rounded hover:bg-notion-accent/15 flex items-center justify-between text-notion-accent">
+                          <span>{formatDate(e.date)} — {e.category}{e.notes ? `: ${e.notes}` : ''}</span>
+                          <span>{formatCurrency(e.amount)}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <button onClick={() => uninvoicedExpenses.forEach(pullExpense)}
+                      className="mt-1 text-xs text-notion-accent hover:underline">
+                      + Add all {uninvoicedExpenses.length} expenses
+                    </button>
+                  </div>
                 )}
               </div>
             )}

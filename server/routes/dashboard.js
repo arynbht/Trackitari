@@ -15,6 +15,41 @@ router.get('/', async (req, res, next) => {
     sevenDaysLater.setDate(now.getDate() + 7);
     const sevenDaysStr = sevenDaysLater.toISOString().split('T')[0];
 
+    if (req.user.role === 'member') {
+      // Members see only their own stats, no invoice data.
+      const userId = req.user.user_id;
+      const { rows: [memberUser] } = await db.execute({
+        sql: 'SELECT name FROM users WHERE id = ?',
+        args: [userId],
+      });
+      const { rows: [memberWeekHours] } = await db.execute({
+        sql: `SELECT COALESCE(SUM(hours), 0) as total FROM time_entries WHERE account_id = ? AND user_id = ? AND date >= ?`,
+        args: [accountId, userId, weekStartStr],
+      });
+      const { rows: [memberMonthEarned] } = await db.execute({
+        sql: `SELECT COALESCE(SUM(amount), 0) as total FROM time_entries WHERE account_id = ? AND user_id = ? AND date >= ?`,
+        args: [accountId, userId, monthStartStr],
+      });
+      const { rows: memberTodayEntries } = await db.execute({
+        sql: `SELECT te.*, c.name as client_name FROM time_entries te LEFT JOIN clients c ON te.client_id = c.id WHERE te.account_id = ? AND te.user_id = ? AND te.date = ? ORDER BY te.created_at DESC`,
+        args: [accountId, userId, todayStr],
+      });
+      const { rows: [pendingApproval] } = await db.execute({
+        sql: `SELECT COUNT(*) as count FROM time_entries WHERE account_id = ? AND user_id = ? AND approval_status = 'pending'`,
+        args: [accountId, userId],
+      });
+      return res.json({
+        weekHours: memberWeekHours.total,
+        monthEarned: memberMonthEarned.total,
+        unpaidInvoices: 0,
+        activeClients: 0,
+        todayEntries: memberTodayEntries,
+        upcomingInvoices: [],
+        pendingApproval: pendingApproval.count,
+        userName: memberUser?.name || '',
+      });
+    }
+
     if (req.user.role === 'viewer') {
       let sql = `SELECT COALESCE(SUM(hours), 0) as total FROM time_entries te WHERE te.account_id = ? AND te.date >= ?`;
       const args = [accountId, weekStartStr];

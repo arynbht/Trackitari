@@ -69,19 +69,25 @@ router.get('/:id', async (req, res, next) => {
     const { rows: timeEntries } = await db.execute({ sql: 'SELECT * FROM time_entries WHERE client_id = ? AND account_id = ? ORDER BY date DESC', args: [req.params.id, req.user.account_id] });
     const { rows: invoices } = await db.execute({ sql: 'SELECT * FROM invoices WHERE client_id = ? AND account_id = ? ORDER BY created_at DESC', args: [req.params.id, req.user.account_id] });
     const { rows: reports } = await db.execute({ sql: 'SELECT * FROM daily_reports WHERE client_id = ? AND account_id = ? ORDER BY date DESC', args: [req.params.id, req.user.account_id] });
+    const { rows: projectRows } = await db.execute({
+      sql: `SELECT p.*, COALESCE(SUM(te.hours), 0) as used_hours, COALESCE(SUM(te.amount), 0) as used_amount
+            FROM projects p LEFT JOIN time_entries te ON te.project_id = p.id AND te.account_id = p.account_id
+            WHERE p.client_id = ? AND p.account_id = ? GROUP BY p.id ORDER BY p.created_at DESC`,
+      args: [req.params.id, req.user.account_id],
+    });
 
-    res.json({ ...client, timeEntries, invoices, reports });
+    res.json({ ...client, timeEntries, invoices, reports, projects: projectRows });
   } catch (err) { next(err); }
 });
 
 router.post('/', async (req, res, next) => {
   try {
-    const { name, contract_type = 'Hourly', rate = 0, status = 'Active', address = '', notes = '' } = req.body;
+    const { name, contract_type = 'Hourly', rate = 0, status = 'Active', address = '', notes = '', require_time_notes = 0 } = req.body;
     if (!name) return res.status(400).json({ error: 'Name is required' });
 
     const result = await db.execute({
-      sql: 'INSERT INTO clients (account_id, name, contract_type, rate, status, address, notes) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      args: [req.user.account_id, name, contract_type, Math.round(rate * 100), status, address, notes],
+      sql: 'INSERT INTO clients (account_id, name, contract_type, rate, status, address, notes, require_time_notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      args: [req.user.account_id, name, contract_type, Math.round(rate * 100), status, address, notes, require_time_notes ? 1 : 0],
     });
     const id = Number(result.lastInsertRowid);
     const { rows: [client] } = await db.execute({ sql: 'SELECT * FROM clients WHERE id = ?', args: [id] });
@@ -94,9 +100,9 @@ router.put('/:id', async (req, res, next) => {
     const { rows: [existing] } = await db.execute({ sql: 'SELECT * FROM clients WHERE id = ? AND account_id = ?', args: [req.params.id, req.user.account_id] });
     if (!existing) return res.status(404).json({ error: 'Client not found' });
 
-    const { name, contract_type, rate, status, address, notes } = req.body;
+    const { name, contract_type, rate, status, address, notes, require_time_notes, color } = req.body;
     await db.execute({
-      sql: 'UPDATE clients SET name = ?, contract_type = ?, rate = ?, status = ?, address = ?, notes = ? WHERE id = ?',
+      sql: 'UPDATE clients SET name = ?, contract_type = ?, rate = ?, status = ?, address = ?, notes = ?, require_time_notes = ?, color = ? WHERE id = ?',
       args: [
         name ?? existing.name,
         contract_type ?? existing.contract_type,
@@ -104,6 +110,8 @@ router.put('/:id', async (req, res, next) => {
         status ?? existing.status,
         address ?? existing.address,
         notes ?? existing.notes,
+        require_time_notes !== undefined ? (require_time_notes ? 1 : 0) : existing.require_time_notes,
+        color !== undefined ? color : (existing.color || ''),
         req.params.id,
       ],
     });

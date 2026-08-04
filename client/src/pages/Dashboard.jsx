@@ -67,6 +67,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
 
   const isViewer = auth?.role === 'viewer';
+  const isMember = auth?.role === 'member';
 
   useEffect(() => {
     Promise.all([
@@ -88,6 +89,91 @@ export default function Dashboard() {
       <Activity size={20} className="animate-spin" /> Loading dashboard...
     </div>
   );
+
+  if (isMember) {
+    return (
+      <motion.div className="max-w-6xl mx-auto pb-10" initial="hidden" animate="visible" variants={staggerContainer}>
+        <Breadcrumb items={[{ label: 'Overview' }]} />
+
+        <motion.div custom={0} variants={fadeUp} className="flex flex-col md:flex-row md:items-end justify-between mb-8 mt-2 gap-4">
+          <div>
+            <p className="text-sm text-notion-secondary mb-1 font-medium flex items-center gap-1.5">
+              <Calendar size={14} /> {today}
+            </p>
+            <h1 className="text-4xl font-serif font-semibold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-notion-text to-notion-secondary">
+              {timeOfDayGreeting()}{data?.userName ? `, ${data.userName.split(' ')[0]}` : ''}
+            </h1>
+            <p className="text-sm text-notion-secondary mt-1">Your personal work summary.</p>
+          </div>
+          <button onClick={() => navigate('/time-log')} className="btn-primary hover:scale-105 transition-transform duration-200 shadow-sm">
+            <PlayCircle size={16} /> Log Time
+          </button>
+        </motion.div>
+
+        <motion.div variants={staggerContainer} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-10">
+          <StatCard label="Hours this week" value={formatHours(data?.weekHours)} color="blue" icon={Clock} custom={0} />
+          <StatCard label="Earned this month" value={formatCurrency(data?.monthEarned)} color="green" icon={DollarSign} custom={1} />
+          {data?.pendingApproval > 0 && (
+            <StatCard label="Pending approval" value={data.pendingApproval} sub="entries awaiting admin review" color="amber" icon={AlertCircle} custom={2} />
+          )}
+        </motion.div>
+
+        <motion.div
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true }}
+          variants={fadeUp}
+          custom={0}
+          className="card-lift bg-notion-bg rounded-2xl border border-notion-border shadow-sm overflow-hidden"
+        >
+          <div className="px-6 py-5 border-b border-notion-border bg-notion-sidebar flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 rounded-lg">
+                <Flame size={18} />
+              </div>
+              <h2 className="font-serif font-bold text-notion-text text-lg">Today's Focus</h2>
+            </div>
+            <Link to="/time-log" className="text-sm font-medium text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 flex items-center gap-1 group">
+              View all <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
+            </Link>
+          </div>
+          <div className="p-2">
+            {(data?.todayEntries || []).length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-10 text-notion-secondary">
+                <Clock size={40} className="mb-3 opacity-20" />
+                <p className="text-sm font-medium">No entries yet today.</p>
+                <button onClick={() => navigate('/time-log')} className="mt-4 text-xs font-semibold text-orange-600 bg-orange-50 dark:bg-orange-900/20 px-3 py-1.5 rounded-full hover:bg-orange-100 dark:hover:bg-orange-900/40 transition-colors">
+                  Start Timer
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                {data.todayEntries.map((entry) => (
+                  <div key={entry.id} className="group flex items-center justify-between p-3 rounded-xl hover:bg-notion-hover transition-colors">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-notion-hover flex items-center justify-center font-bold text-notion-text text-xs border border-notion-bg">
+                        {(entry.client_name || 'N/A').substring(0, 2).toUpperCase()}
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-notion-text">{entry.task || entry.project || 'Uncategorized Task'}</p>
+                        <p className="text-xs font-medium text-notion-secondary">{entry.client_name || 'No client'}</p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-bold text-notion-text">{formatHours(entry.hours)} <span className="text-xs font-medium text-notion-secondary">hr</span></p>
+                      {entry.approval_status === 'pending' && (
+                        <span className="text-xs font-medium text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 inline-block px-1.5 py-0.5 rounded mt-0.5">Pending</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </motion.div>
+      </motion.div>
+    );
+  }
 
   if (isViewer) {
     return (

@@ -26,7 +26,10 @@ router.put('/', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.get('/export', async (req, res, next) => {
+router.get('/export', (req, res, next) => {
+  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
+  next();
+}, async (req, res, next) => {
   try {
     const accountId = req.user.account_id;
     const [clients, time_entries, daily_reports, report_tasks, invoices, invoice_items, attachments, settings] = await Promise.all([
@@ -57,7 +60,10 @@ router.get('/export', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.post('/import', async (req, res, next) => {
+router.post('/import', (req, res, next) => {
+  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
+  next();
+}, async (req, res, next) => {
   try {
     const accountId = req.user.account_id;
     const {

@@ -17,6 +17,13 @@ import InvoiceDetail from './pages/InvoiceDetail.jsx';
 import FileManager from './pages/FileManager.jsx';
 import Settings from './pages/Settings.jsx';
 import ViewerLinks from './pages/ViewerLinks.jsx';
+import Team from './pages/Team.jsx';
+import Expenses from './pages/Expenses.jsx';
+import Calendar from './pages/Calendar.jsx';
+import Reports from './pages/Reports.jsx';
+import ImportData from './pages/ImportData.jsx';
+import Estimates from './pages/Estimates.jsx';
+import PublicEstimate from './pages/PublicEstimate.jsx';
 
 export default function App() {
   const { auth } = useAuth();
@@ -38,6 +45,13 @@ export default function App() {
       </Routes>
     );
   }
+  if (location.pathname.startsWith('/estimate/')) {
+    return (
+      <Routes>
+        <Route path="/estimate/:token" element={<PublicEstimate />} />
+      </Routes>
+    );
+  }
 
   if (!auth) {
     return (
@@ -56,6 +70,11 @@ export default function App() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/time-log" element={<TimeLog />} />
         <Route path="/daily-reports" element={<DailyReports />} />
+        <Route path="/calendar" element={<Calendar />} />
+        {/* Member + admin routes */}
+        {(auth.role === 'admin' || auth.role === 'member') && (
+          <Route path="/settings" element={<Settings />} />
+        )}
         {auth.role === 'admin' && (
           <>
             <Route path="/clients" element={<ClientManager />} />
@@ -65,8 +84,12 @@ export default function App() {
             <Route path="/invoices/:id/edit" element={<InvoiceGenerator />} />
             <Route path="/invoices/:id/view" element={<InvoiceDetail />} />
             <Route path="/files" element={<FileManager />} />
-            <Route path="/settings" element={<Settings />} />
             <Route path="/viewer-links" element={<ViewerLinks />} />
+            <Route path="/team" element={<Team />} />
+            <Route path="/expenses" element={<Expenses />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/import-data" element={<ImportData />} />
+            <Route path="/estimates" element={<Estimates />} />
           </>
         )}
         <Route path="*" element={<Navigate to="/dashboard" replace />} />

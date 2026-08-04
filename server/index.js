@@ -12,7 +12,6 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s
 const corsOptions = process.env.NODE_ENV === 'production'
   ? {
       origin(origin, callback) {
-        // Same-origin requests (no Origin header) and requests from the configured allow-list are permitted.
         if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
         callback(null, false);
       },
@@ -23,6 +22,10 @@ const corsOptions = process.env.NODE_ENV === 'production'
 const dbReady = initDb();
 
 app.use('/api', cors(corsOptions));
+
+// Stripe webhook requires raw body for signature verification — must come BEFORE express.json()
+app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), require('./routes/stripe').webhookHandler);
+
 app.use(express.json({ limit: '10mb' }));
 
 app.use((req, res, next) => {
@@ -46,8 +49,13 @@ app.use(async (req, res, next) => {
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
+// Cron endpoints — secured by CRON_SECRET header, no JWT
+app.use('/api/cron', require('./routes/cron'));
+
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/public', require('./routes/public'));
+// Google OAuth callback is a redirect target — no JWT available at this point
+app.get('/api/google/callback', require('./routes/google').callback);
 app.use('/api', require('./middleware/auth'));
 
 app.use('/api/account', require('./routes/account'));
@@ -59,6 +67,20 @@ app.use('/api/invoices', require('./routes/invoices'));
 app.use('/api/files', require('./routes/files'));
 app.use('/api/settings', require('./routes/settings'));
 app.use('/api/viewer-links', require('./routes/viewerLinks'));
+app.use('/api/team', require('./routes/team'));
+app.use('/api/projects', require('./routes/projects'));
+app.use('/api/expenses', require('./routes/expenses'));
+app.use('/api/meetings', require('./routes/meetings'));
+app.use('/api/google', require('./routes/google'));
+app.use('/api/payments', require('./routes/payments'));
+app.use('/api/recurring', require('./routes/recurring'));
+app.use('/api/stripe', require('./routes/stripe'));
+app.use('/api/reports', require('./routes/reports'));
+app.use('/api/integrations', require('./routes/integrations'));
+app.use('/api/imports', require('./routes/imports'));
+app.use('/api/tasks', require('./routes/tasks'));
+app.use('/api/assignments', require('./routes/assignments'));
+app.use('/api/estimates', require('./routes/estimates'));
 
 app.use((err, req, res, next) => {
   console.error(err.stack);

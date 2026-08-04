@@ -13,7 +13,7 @@ const STATUSES = ['Active', 'Archived'];
 
 function ClientForm({ initial = {}, onSave, onClose }) {
   const [form, setForm] = useState({
-    name: '', contract_type: 'Hourly', status: 'Active', address: '', notes: '',
+    name: '', contract_type: 'Hourly', status: 'Active', address: '', notes: '', require_time_notes: 0,
     ...initial,
     rate: initial.rate !== undefined ? (initial.rate / 100) : '',
   });
@@ -51,6 +51,19 @@ function ClientForm({ initial = {}, onSave, onClose }) {
       <div>
         <label htmlFor="client-notes" className="block text-xs text-notion-secondary mb-1">Notes</label>
         <textarea id="client-notes" value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2} className={inputCls + ' resize-none'} placeholder="Any notes…" />
+      </div>
+      <div className="flex items-center justify-between py-1">
+        <div>
+          <p className="text-sm font-medium text-notion-text">Require notes on time entries</p>
+          <p className="text-xs text-notion-secondary">Time entries for this client must include a notes field</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setForm(f => ({ ...f, require_time_notes: f.require_time_notes ? 0 : 1 }))}
+          className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors flex-shrink-0 ${form.require_time_notes ? 'bg-notion-accent' : 'bg-notion-border'}`}
+        >
+          <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${form.require_time_notes ? 'translate-x-4' : 'translate-x-0.5'}`} />
+        </button>
       </div>
       <div className="flex justify-end gap-2 pt-2">
         <button type="button" onClick={onClose} className="btn-ghost">Cancel</button>

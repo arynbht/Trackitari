@@ -25,4 +25,46 @@ router.get('/invoices/:token', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// GET /api/public/estimates/:token — unauthenticated estimate viewer
+router.get('/estimates/:token', async (req, res, next) => {
+  try {
+    const { rows: [est] } = await db.execute({
+      sql: `SELECT e.*, c.name as client_name, c.address as client_address
+            FROM estimates e LEFT JOIN clients c ON e.client_id = c.id
+            WHERE e.share_token = ?`,
+      args: [req.params.token],
+    });
+    if (!est) return res.status(404).json({ error: 'This estimate link is invalid or has been revoked' });
+    const { rows: items } = await db.execute({ sql: 'SELECT * FROM estimate_items WHERE estimate_id = ? ORDER BY id ASC', args: [est.id] });
+    const { rows: settingsRows } = await db.execute({ sql: 'SELECT key, value FROM settings WHERE account_id = ?', args: [est.account_id] });
+    const settings = Object.fromEntries(
+      settingsRows.filter(r => !r.key.endsWith('_password')).map(r => [r.key, r.value])
+    );
+    const { account_id, share_token, ...publicEst } = est;
+    res.json({ estimate: publicEst, items, settings });
+  } catch (err) { next(err); }
+});
+
+// POST /api/public/estimates/:token/approve
+router.post('/estimates/:token/approve', async (req, res, next) => {
+  try {
+    const { rows: [est] } = await db.execute({ sql: 'SELECT id, status FROM estimates WHERE share_token = ?', args: [req.params.token] });
+    if (!est) return res.status(404).json({ error: 'Not found' });
+    if (est.status === 'Approved' || est.status === 'Declined') return res.status(400).json({ error: `Estimate already ${est.status.toLowerCase()}` });
+    await db.execute({ sql: "UPDATE estimates SET status = 'Approved' WHERE id = ?", args: [est.id] });
+    res.json({ success: true, status: 'Approved' });
+  } catch (err) { next(err); }
+});
+
+// POST /api/public/estimates/:token/decline
+router.post('/estimates/:token/decline', async (req, res, next) => {
+  try {
+    const { rows: [est] } = await db.execute({ sql: 'SELECT id, status FROM estimates WHERE share_token = ?', args: [req.params.token] });
+    if (!est) return res.status(404).json({ error: 'Not found' });
+    if (est.status === 'Approved' || est.status === 'Declined') return res.status(400).json({ error: `Estimate already ${est.status.toLowerCase()}` });
+    await db.execute({ sql: "UPDATE estimates SET status = 'Declined' WHERE id = ?", args: [est.id] });
+    res.json({ success: true, status: 'Declined' });
+  } catch (err) { next(err); }
+});
+
 module.exports = router;

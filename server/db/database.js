@@ -217,7 +217,31 @@ async function migrateMultiTenancy() {
       'ALTER TABLE daily_reports_new RENAME TO daily_reports',
     ]);
   }
-  await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_reports_account_date ON daily_reports(account_id, date)');
+  // Phase 1 — team accounts: add per-user columns and replace the old per-account
+  // daily-report date constraint with a per-user one so two team members can each
+  // have their own report on the same day.
+  await ensureColumn('users', 'name', "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn('users', 'is_active', 'INTEGER NOT NULL DEFAULT 1');
+  await ensureColumn('users', 'invited_by', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
+  await ensureColumn('time_entries', 'user_id', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
+  await ensureColumn('time_entries', 'approval_status', "TEXT NOT NULL DEFAULT 'approved'");
+  await ensureColumn('daily_reports', 'user_id', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
+
+  // Backfill: attribute all pre-team rows to the account's admin user.
+  await db.execute(`
+    UPDATE time_entries SET user_id = (
+      SELECT id FROM users WHERE account_id = time_entries.account_id AND role = 'admin' LIMIT 1
+    ) WHERE user_id IS NULL
+  `);
+  await db.execute(`
+    UPDATE daily_reports SET user_id = (
+      SELECT id FROM users WHERE account_id = daily_reports.account_id AND role = 'admin' LIMIT 1
+    ) WHERE user_id IS NULL
+  `);
+
+  // Swap in the per-user uniqueness index (drop-old + create-new is idempotent via IF EXISTS).
+  await db.execute('DROP INDEX IF EXISTS idx_daily_reports_account_date');
+  await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_reports_account_user_date ON daily_reports(account_id, user_id, date)');
 
   // invoice_number was only "effectively unique" by convention (via the next-number lookup),
   // never DB-enforced. Add the real constraint now that it's scoped per account.
@@ -240,6 +264,247 @@ async function migrateMultiTenancy() {
       'ALTER TABLE settings_new RENAME TO settings',
     ]);
   }
+
+  // Phase 2 — Projects & budgets
+  await db.executeMultiple(`
+    CREATE TABLE IF NOT EXISTS projects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_id INTEGER NOT NULL,
+      client_id INTEGER REFERENCES clients(id) ON DELETE SET NULL,
+      name TEXT NOT NULL,
+      billing_method TEXT NOT NULL DEFAULT 'Hourly',
+      rate INTEGER DEFAULT NULL,
+      budget_type TEXT DEFAULT NULL,
+      budget_amount REAL DEFAULT NULL,
+      budget_threshold REAL NOT NULL DEFAULT 80,
+      archived INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+  await ensureColumn('time_entries', 'project_id', 'INTEGER REFERENCES projects(id) ON DELETE SET NULL');
+
+  // Migrate existing free-text project names into project rows (idempotent: WHERE project_id IS NULL).
+  await db.execute(`
+    INSERT INTO projects (account_id, client_id, name)
+    SELECT DISTINCT te.account_id, te.client_id, te.project
+    FROM time_entries te
+    WHERE te.project != '' AND te.project_id IS NULL
+    AND NOT EXISTS (
+      SELECT 1 FROM projects p
+      WHERE p.account_id = te.account_id
+        AND p.client_id IS te.client_id
+        AND p.name = te.project
+    )
+  `);
+  await db.execute(`
+    UPDATE time_entries SET project_id = (
+      SELECT p.id FROM projects p
+      WHERE p.account_id = time_entries.account_id
+        AND p.client_id IS time_entries.client_id
+        AND p.name = time_entries.project
+      LIMIT 1
+    ) WHERE project != '' AND project_id IS NULL
+  `);
+
+  // Phase 3 — Expenses
+  await db.executeMultiple(`
+    CREATE TABLE IF NOT EXISTS expenses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_id INTEGER NOT NULL,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      client_id INTEGER REFERENCES clients(id) ON DELETE SET NULL,
+      project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+      category TEXT NOT NULL DEFAULT 'Other',
+      amount INTEGER NOT NULL DEFAULT 0,
+      date TEXT NOT NULL,
+      billable INTEGER NOT NULL DEFAULT 0,
+      notes TEXT NOT NULL DEFAULT '',
+      receipt_url TEXT NOT NULL DEFAULT '',
+      receipt_filename TEXT NOT NULL DEFAULT '',
+      invoice_id INTEGER REFERENCES invoices(id) ON DELETE SET NULL,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+  await ensureColumn('invoice_items', 'expense_id', 'INTEGER REFERENCES expenses(id) ON DELETE SET NULL');
+
+  // Phase 4 — Per-client time-entry rules
+  await ensureColumn('clients', 'require_time_notes', 'INTEGER NOT NULL DEFAULT 0');
+
+  // Phase 5 — Calendar & Google integration
+  await db.executeMultiple(`
+    CREATE TABLE IF NOT EXISTS meetings (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_id INTEGER NOT NULL,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      client_id INTEGER REFERENCES clients(id) ON DELETE SET NULL,
+      project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+      title TEXT NOT NULL DEFAULT '',
+      start_datetime TEXT NOT NULL,
+      end_datetime TEXT NOT NULL,
+      attendees TEXT NOT NULL DEFAULT '',
+      location TEXT NOT NULL DEFAULT '',
+      video_link TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      google_event_id TEXT NOT NULL DEFAULT '',
+      google_calendar_id TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL DEFAULT 'manual',
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS google_tokens (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      access_token TEXT NOT NULL DEFAULT '',
+      refresh_token TEXT NOT NULL DEFAULT '',
+      expiry_date INTEGER DEFAULT 0,
+      google_email TEXT NOT NULL DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(account_id, user_id)
+    );
+  `);
+
+  // Phase 1 amendments — extra user profile fields
+  await ensureColumn('users', 'employee_type', "TEXT NOT NULL DEFAULT 'employee'");
+  await ensureColumn('users', 'weekly_capacity_hours', 'REAL NOT NULL DEFAULT 40');
+  await ensureColumn('users', 'timezone', "TEXT NOT NULL DEFAULT 'UTC'");
+
+  // Phase 1 amendments — activity log
+  await db.executeMultiple(`
+    CREATE TABLE IF NOT EXISTS activity_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_id INTEGER NOT NULL,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      action TEXT NOT NULL,
+      entity_type TEXT NOT NULL DEFAULT '',
+      entity_id INTEGER DEFAULT NULL,
+      meta TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+
+  // Phase 2 amendments — tasks + project assignments
+  await db.executeMultiple(`
+    CREATE TABLE IF NOT EXISTS tasks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_id INTEGER NOT NULL,
+      project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      rate INTEGER DEFAULT NULL,
+      billable INTEGER NOT NULL DEFAULT 1,
+      archived INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS project_assignments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_id INTEGER NOT NULL,
+      project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      UNIQUE(project_id, user_id)
+    );
+  `);
+  await ensureColumn('time_entries', 'task_id', 'INTEGER REFERENCES tasks(id) ON DELETE SET NULL');
+  await ensureColumn('time_entries', 'rejection_reason', "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn('projects', 'retainer_amount', 'INTEGER DEFAULT NULL');
+  await ensureColumn('clients', 'color', "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn('projects', 'color', "TEXT NOT NULL DEFAULT ''");
+
+  // Phase 3 amendments — mileage on expenses
+  await ensureColumn('expenses', 'mileage_distance', 'REAL DEFAULT NULL');
+  await ensureColumn('expenses', 'mileage_rate', 'INTEGER DEFAULT NULL');
+
+  // Phase 6 amendments — estimates
+  await db.executeMultiple(`
+    CREATE TABLE IF NOT EXISTS estimates (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_id INTEGER NOT NULL,
+      client_id INTEGER REFERENCES clients(id) ON DELETE SET NULL,
+      estimate_number TEXT NOT NULL,
+      date TEXT NOT NULL DEFAULT '',
+      valid_until TEXT NOT NULL DEFAULT '',
+      subtotal INTEGER NOT NULL DEFAULT 0,
+      tax_rate REAL NOT NULL DEFAULT 0,
+      tax_amount INTEGER NOT NULL DEFAULT 0,
+      total INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'Draft',
+      notes TEXT NOT NULL DEFAULT '',
+      share_token TEXT,
+      converted_invoice_id INTEGER REFERENCES invoices(id) ON DELETE SET NULL,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS estimate_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_id INTEGER NOT NULL,
+      estimate_id INTEGER NOT NULL REFERENCES estimates(id) ON DELETE CASCADE,
+      description TEXT NOT NULL DEFAULT '',
+      hours REAL NOT NULL DEFAULT 0,
+      rate INTEGER NOT NULL DEFAULT 0,
+      amount INTEGER NOT NULL DEFAULT 0
+    );
+  `);
+
+  // Phase 6 — Invoicing upgrades: partial payments + recurring invoices
+  await db.executeMultiple(`
+    CREATE TABLE IF NOT EXISTS invoice_payments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_id INTEGER NOT NULL,
+      invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+      amount INTEGER NOT NULL,
+      payment_date TEXT NOT NULL,
+      method TEXT NOT NULL DEFAULT 'Manual',
+      notes TEXT NOT NULL DEFAULT '',
+      stripe_payment_intent_id TEXT NOT NULL DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS recurring_invoices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_id INTEGER NOT NULL,
+      client_id INTEGER REFERENCES clients(id) ON DELETE SET NULL,
+      frequency TEXT NOT NULL DEFAULT 'monthly',
+      next_run_date TEXT NOT NULL,
+      last_run_date TEXT DEFAULT NULL,
+      template_items TEXT NOT NULL DEFAULT '[]',
+      notes TEXT NOT NULL DEFAULT '',
+      tax_rate REAL NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+  await ensureColumn('invoices', 'stripe_checkout_id', "TEXT NOT NULL DEFAULT ''");
+  await ensureColumn('invoices', 'stripe_payment_url', "TEXT NOT NULL DEFAULT ''");
+
+  // Phase 8 — Integrations
+  await db.executeMultiple(`
+    CREATE TABLE IF NOT EXISTS integrations (
+      account_id INTEGER NOT NULL,
+      key TEXT NOT NULL,
+      value TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY (account_id, key)
+    );
+  `);
+
+  // Phase 9 — Harvest import
+  await db.executeMultiple(`
+    CREATE TABLE IF NOT EXISTS import_batches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      account_id INTEGER NOT NULL,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      type TEXT NOT NULL DEFAULT 'harvest',
+      filename TEXT NOT NULL DEFAULT '',
+      row_count INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS import_batch_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      batch_id INTEGER NOT NULL REFERENCES import_batches(id) ON DELETE CASCADE,
+      entity_type TEXT NOT NULL,
+      entity_id INTEGER NOT NULL
+    );
+  `);
 
   await ensureColumn('viewer_links', 'password_hash', 'TEXT');
 

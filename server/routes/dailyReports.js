@@ -13,6 +13,12 @@ router.get('/', async (req, res, next) => {
       args.push(`%${q}%`, `%${q}%`);
     }
 
+    // Members only see their own reports.
+    if (req.user.role === 'member') {
+      where += ' AND dr.user_id = ?';
+      args.push(req.user.user_id);
+    }
+
     if (req.user.role === 'viewer') {
       if (req.user.viewer_link_id) {
         // 1. Client filter
@@ -54,7 +60,11 @@ router.get('/', async (req, res, next) => {
       }
     }
 
-    const query = `SELECT dr.*, c.name as client_name FROM daily_reports dr LEFT JOIN clients c ON dr.client_id = c.id${where} ORDER BY dr.date DESC`;
+    const query = `SELECT dr.*, c.name as client_name, u.name as user_name
+                   FROM daily_reports dr
+                   LEFT JOIN clients c ON dr.client_id = c.id
+                   LEFT JOIN users u ON dr.user_id = u.id
+                   ${where} ORDER BY dr.date DESC`;
     const { rows: reports } = await db.execute({ sql: query, args });
     res.json(reports);
   } catch (err) { next(err); }
@@ -63,10 +73,18 @@ router.get('/', async (req, res, next) => {
 router.get('/:id', async (req, res, next) => {
   try {
     const { rows: [report] } = await db.execute({
-      sql: `SELECT dr.*, c.name as client_name FROM daily_reports dr LEFT JOIN clients c ON dr.client_id = c.id WHERE dr.id = ? AND dr.account_id = ?`,
+      sql: `SELECT dr.*, c.name as client_name, u.name as user_name
+            FROM daily_reports dr
+            LEFT JOIN clients c ON dr.client_id = c.id
+            LEFT JOIN users u ON dr.user_id = u.id
+            WHERE dr.id = ? AND dr.account_id = ?`,
       args: [req.params.id, req.user.account_id],
     });
     if (!report) return res.status(404).json({ error: 'Not found' });
+    // Members can only view their own reports.
+    if (req.user.role === 'member' && Number(report.user_id) !== req.user.user_id) {
+      return res.status(404).json({ error: 'Not found' });
+    }
 
     const { rows: tasks } = await db.execute({ sql: 'SELECT * FROM report_tasks WHERE report_id = ?', args: [req.params.id] });
     const { rows: attachments } = await db.execute({ sql: 'SELECT * FROM attachments WHERE report_id = ?', args: [req.params.id] });
@@ -128,12 +146,15 @@ router.post('/', async (req, res, next) => {
     const { date, client_id, summary = '', blockers = '', total_hours = 0, tasks = [] } = req.body;
     if (!date) return res.status(400).json({ error: 'Date is required' });
 
-    const { rows: [existing] } = await db.execute({ sql: 'SELECT id FROM daily_reports WHERE date = ? AND account_id = ?', args: [date, req.user.account_id] });
+    const { rows: [existing] } = await db.execute({
+      sql: 'SELECT id FROM daily_reports WHERE date = ? AND account_id = ? AND user_id = ?',
+      args: [date, req.user.account_id, req.user.user_id],
+    });
     if (existing) return res.status(409).json({ error: 'A report for this date already exists', id: existing.id });
 
     const result = await db.execute({
-      sql: 'INSERT INTO daily_reports (account_id, date, client_id, summary, blockers, total_hours) VALUES (?, ?, ?, ?, ?, ?)',
-      args: [req.user.account_id, date, client_id || null, summary, blockers, total_hours],
+      sql: 'INSERT INTO daily_reports (account_id, user_id, date, client_id, summary, blockers, total_hours) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      args: [req.user.account_id, req.user.user_id, date, client_id || null, summary, blockers, total_hours],
     });
     const reportId = Number(result.lastInsertRowid);
 
@@ -154,6 +175,9 @@ router.put('/:id', async (req, res, next) => {
   try {
     const { rows: [existing] } = await db.execute({ sql: 'SELECT * FROM daily_reports WHERE id = ? AND account_id = ?', args: [req.params.id, req.user.account_id] });
     if (!existing) return res.status(404).json({ error: 'Not found' });
+    if (req.user.role === 'member' && Number(existing.user_id) !== req.user.user_id) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
 
     const { client_id, summary, blockers, total_hours, tasks } = req.body;
     await db.execute({
@@ -189,6 +213,15 @@ router.put('/:id', async (req, res, next) => {
 
 router.delete('/:id', async (req, res, next) => {
   try {
+    const { rows: [existing] } = await db.execute({
+      sql: 'SELECT user_id FROM daily_reports WHERE id = ? AND account_id = ?',
+      args: [req.params.id, req.user.account_id],
+    });
+    if (!existing) return res.status(404).json({ error: 'Not found' });
+    if (req.user.role === 'member' && Number(existing.user_id) !== req.user.user_id) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
     await db.execute({ sql: 'DELETE FROM daily_reports WHERE id = ? AND account_id = ?', args: [req.params.id, req.user.account_id] });
     res.json({ success: true });
   } catch (err) { next(err); }
