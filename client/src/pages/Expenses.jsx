@@ -27,7 +27,7 @@ function ExpenseForm({ initial = {}, clients, onSave, onClose }) {
   const [clientProjects, setClientProjects] = useState([]);
   const [receipt, setReceipt] = useState(null);
   const fileRef = useRef(null);
-  const inputCls = 'w-full px-2 py-1.5 text-sm border border-notion-border rounded-md bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent';
+  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded-xl bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent transition-colors shadow-sm';
 
   const isMileage = form.category === 'Mileage';
   const computedMileageAmount = isMileage && form.mileage_distance && form.mileage_rate

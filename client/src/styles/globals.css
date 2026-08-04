@@ -2,32 +2,38 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================================
+   InvoiceOS — "Warm Café" Coffeeshop Design System
+   Typography: Fraunces (serif), Jost (sans-serif), JetBrains Mono (numeric)
+   Palette: Warm café au lait, dark roast espresso, warm oat milk, caramel orange
+   ========================================================================== */
+
 :root {
   --color-bg: #f5ede0;
-  --color-surface: #ede0cc;
-  --color-surface-2: #e5d3ba;
-  --color-border: #d4b896;
+  --color-surface: #ffffff;
+  --color-surface-2: #eadecc;
+  --color-border: #d8c5b0;
   --color-text: #1e1208;
-  --color-muted: #7a5830;
+  --color-muted: #785633;
   --color-accent: #a34305;
   --color-accent-hover: #bc510c;
-  --shadow-card: 0 4px 24px rgba(42, 26, 8, 0.12);
-  --shadow-lift: 0 20px 48px rgba(42, 26, 8, 0.2), 0 4px 12px rgba(184, 84, 21, 0.1);
-  --gradient-body: radial-gradient(ellipse at 20% 0%, #ede0c8 0%, #f5ede0 60%);
+  --shadow-card: 0 2px 14px rgba(42, 26, 8, 0.08), 0 1px 3px rgba(42, 26, 8, 0.04);
+  --shadow-lift: 0 16px 40px rgba(42, 26, 8, 0.16), 0 4px 12px rgba(163, 67, 5, 0.12);
+  --gradient-body: radial-gradient(ellipse at 20% 0%, #eee3d1 0%, #f5ede0 65%);
 }
 
 .dark {
   --color-bg: #1a1208;
   --color-surface: #241a10;
   --color-surface-2: #2f2214;
-  --color-border: #3a2a1a;
+  --color-border: #3f2d1c;
   --color-text: #f0e6cc;
-  --color-muted: #c0a68d;
+  --color-muted: #c4ab93;
   --color-accent: #ea8d3b;
   --color-accent-hover: #fa9f4d;
   --shadow-card: 0 4px 24px rgba(10, 5, 0, 0.45);
-  --shadow-lift: 0 20px 48px rgba(10, 5, 0, 0.65), 0 4px 12px rgba(212, 120, 42, 0.1);
-  --gradient-body: radial-gradient(ellipse at 20% 0%, #2a1a0a 0%, #1a1208 60%);
+  --shadow-lift: 0 20px 48px rgba(10, 5, 0, 0.65), 0 4px 12px rgba(234, 141, 59, 0.15);
+  --gradient-body: radial-gradient(ellipse at 20% 0%, #2a1b0b 0%, #1a1208 65%);
 }
 
 @layer base {
@@ -43,6 +49,8 @@
     @apply bg-notion-bg text-notion-text font-sans;
     font-size: 14px;
     line-height: 1.6;
+    background-image: var(--gradient-body);
+    background-attachment: fixed;
   }
 
   h1, h2, h3, h4 {
@@ -56,27 +64,26 @@
   :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 3px;
-    border-radius: 3px;
+    border-radius: 6px;
   }
 }
 
 @layer components {
-  /* Page title - now serif for an editorial feel */
+  /* Page title - serif editorial header */
   .page-title {
-    @apply text-3xl font-serif font-semibold text-notion-text tracking-tight mb-1;
+    @apply text-3xl sm:text-4xl font-serif font-bold text-notion-text tracking-tight mb-1;
   }
 
-  /* Clean data table */
+  /* Coffeeshop data table */
   .notion-table {
-    @apply w-full text-sm;
-    border-collapse: collapse;
+    @apply w-full text-sm border-collapse;
   }
   .notion-table th {
-    @apply text-xs font-medium text-notion-secondary uppercase tracking-wider
-           py-2 px-3 text-left border-b border-notion-border bg-notion-sidebar;
+    @apply text-xs font-bold text-notion-secondary uppercase tracking-wider
+           py-3 px-4 text-left border-b border-notion-border bg-notion-sidebar;
   }
   .notion-table td {
-    @apply py-2 px-3 border-b border-notion-border text-notion-text;
+    @apply py-3 px-4 border-b border-notion-border text-notion-text text-xs sm:text-sm font-medium;
   }
   .notion-table tr:hover td {
     @apply bg-notion-hover;
@@ -93,63 +100,61 @@
   /* Transparent inline input */
   .notion-input {
     @apply bg-transparent border-0 outline-none focus:ring-0 w-full
-           text-notion-text placeholder-notion-secondary;
+           text-notion-text placeholder-notion-secondary font-medium;
   }
 
   /* Sidebar nav item */
   .sidebar-item {
-    @apply flex items-center gap-2 px-2 py-1 rounded text-sm text-notion-secondary
-           hover:bg-notion-hover cursor-pointer transition-colors duration-150
+    @apply flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-notion-secondary
+           hover:bg-notion-hover hover:text-notion-text cursor-pointer transition-colors duration-150
            select-none;
   }
   .sidebar-item.active {
-    @apply bg-notion-hover text-notion-text font-medium;
+    @apply bg-notion-hover text-notion-text font-bold border border-orange-500/30 shadow-sm;
   }
 
   /* Status badge */
   .status-badge {
-    @apply inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium;
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase font-mono border;
   }
 
-  /* Buttons */
+  /* Coffeeshop Buttons */
   .btn-primary {
-    @apply inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium
-           bg-notion-accent text-white rounded-lg hover:bg-notion-accent-hover
-           transition-colors duration-150 cursor-pointer;
+    @apply inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold
+           bg-notion-accent text-white rounded-xl hover:bg-notion-accent-hover
+           shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all duration-150 cursor-pointer;
   }
   .btn-ghost {
-    @apply inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium
-           text-notion-secondary rounded-lg
-           hover:bg-notion-hover hover:text-notion-text
-           transition-colors duration-150 cursor-pointer;
+    @apply inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold
+           text-notion-secondary hover:text-notion-text bg-notion-sidebar border border-notion-border rounded-xl
+           hover:bg-notion-hover shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all duration-150 cursor-pointer;
   }
   .btn-danger {
-    @apply inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium
-           text-red-600 rounded-lg hover:bg-red-500/10
-           transition-colors duration-150 cursor-pointer;
+    @apply inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold
+           text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20
+           transition-all duration-150 cursor-pointer;
   }
 
-  /* Card-like container */
+  /* Warm Café Card Container */
   .notion-card {
-    @apply bg-notion-sidebar border border-notion-border rounded-xl p-4;
-    box-shadow: var(--shadow-card);
+    @apply bg-notion-sidebar border border-notion-border rounded-2xl p-5 shadow-sm backdrop-blur-sm;
   }
 
-  /* Hover lift for cards - translateY + shadow escalation */
+  /* Hover lift for cards */
   .card-lift {
-    transition: transform 0.35s cubic-bezier(0.25, 0.1, 0.25, 1), box-shadow 0.35s cubic-bezier(0.25, 0.1, 0.25, 1);
+    transition: transform 0.3s cubic-bezier(0.25, 0.1, 0.25, 1), box-shadow 0.3s cubic-bezier(0.25, 0.1, 0.25, 1);
   }
   .card-lift:hover {
-    transform: translateY(-6px);
+    transform: translateY(-4px);
     box-shadow: var(--shadow-lift);
   }
 
-  /* Warm radial gradient background, used on full-bleed pages like Landing */
+  /* Warm radial gradient background */
   .warm-gradient-bg {
     background: var(--gradient-body);
   }
 
-  /* Subtle grain texture overlay - fixed, non-interactive, sits above the background */
+  /* Subtle grain texture overlay */
   .grain-overlay {
     position: fixed;
     inset: 0;
@@ -161,7 +166,7 @@
   }
 }
 
-/* Scrollbar */
+/* Custom Coffeeshop Scrollbar */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 3px; }
@@ -170,7 +175,7 @@
 /* Inline edit cursor */
 [data-inline-edit]:hover { cursor: text; }
 
-/* Date/time inputs: make the browser render the calendar icon in dark colours */
+/* Date/time inputs */
 .dark input[type="date"],
 .dark input[type="time"],
 .dark input[type="datetime-local"],

@@ -74,7 +74,7 @@ function EntryForm({ initial = {}, clients, onSave, onClose }) {
     onSave({ ...form, hours, rate, client_id: form.client_id || null, project_id: form.project_id || null, task_id: form.task_id || null });
   }
 
-  const inputCls = 'w-full px-2 py-1.5 text-sm border border-notion-border rounded-md bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent';
+  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded-xl bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent transition-colors shadow-sm';
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">

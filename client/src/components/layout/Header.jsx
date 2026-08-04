@@ -101,11 +101,11 @@ export default function Header({ onOpenSearch, setMobileOpen }) {
         {/* Global Search Bar Trigger */}
         <button
           onClick={onOpenSearch}
-          className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-notion-bg/80 border border-notion-border text-notion-secondary hover:text-notion-text hover:border-orange-500/40 transition-all text-xs font-medium w-48 sm:w-64 md:w-80 shadow-xs"
+          className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-notion-bg/80 border border-notion-border text-notion-secondary hover:text-notion-text hover:border-orange-500/40 transition-all text-xs font-medium w-48 sm:w-64 md:w-80 shadow-sm"
         >
           <Search size={14} className="text-notion-secondary flex-shrink-0" />
           <span className="truncate flex-1 text-left">Search anything in InvoiceOS...</span>
-          <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono font-semibold text-notion-secondary bg-notion-sidebar border border-notion-border rounded shadow-2xs">
+          <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono font-semibold text-notion-secondary bg-notion-sidebar border border-notion-border rounded shadow-sm">
             ⌘K
           </kbd>
         </button>
@@ -150,7 +150,7 @@ export default function Header({ onOpenSearch, setMobileOpen }) {
           <div className="relative" ref={menuRef}>
             <button
               onClick={() => setCreateMenuOpen(!createMenuOpen)}
-              className="flex items-center gap-1.5 btn-primary text-xs py-1.5 px-3 shadow-xs hover:scale-105 transition-transform"
+              className="flex items-center gap-1.5 btn-primary text-xs py-1.5 px-3 shadow-sm hover:scale-105 transition-transform"
             >
               <Plus size={14} />
               <span className="hidden sm:inline font-semibold">Create</span>

@@ -7,13 +7,16 @@ const { db, hashPassword } = require('../db/database');
 const router = express.Router();
 
 function requireAdmin(req, res, next) {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
+  if (!['admin', 'manager'].includes(req.user.role)) {
+    return res.status(403).json({ error: 'Admin or Manager access required' });
+  }
   next();
 }
 
 const inviteSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(200),
   email: z.string().trim().toLowerCase().email('Enter a valid email address'),
+  role: z.enum(['admin', 'manager', 'accountant', 'member']).default('member'),
   employee_type: z.enum(['employee', 'contractor']).default('employee'),
   weekly_capacity_hours: z.number().min(0).max(168).default(40),
   timezone: z.string().default('UTC'),
@@ -37,7 +40,7 @@ router.get('/', requireAdmin, async (req, res, next) => {
 router.post('/invite', requireAdmin, async (req, res, next) => {
   const parsed = inviteSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid input' });
-  const { name, email, employee_type, weekly_capacity_hours, timezone } = parsed.data;
+  const { name, email, role, employee_type, weekly_capacity_hours, timezone } = parsed.data;
 
   try {
     const { rows: [existing] } = await db.execute({ sql: 'SELECT id FROM users WHERE email = ?', args: [email] });
@@ -46,20 +49,20 @@ router.post('/invite', requireAdmin, async (req, res, next) => {
     const tempPassword = generateTempPassword();
     const result = await db.execute({
       sql: `INSERT INTO users (account_id, email, password_hash, role, name, is_active, invited_by, employee_type, weekly_capacity_hours, timezone)
-            VALUES (?, ?, ?, 'member', ?, 1, ?, ?, ?, ?)`,
-      args: [req.user.account_id, email, hashPassword(tempPassword), name, req.user.user_id, employee_type, weekly_capacity_hours, timezone],
+            VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+      args: [req.user.account_id, email, hashPassword(tempPassword), role, name, req.user.user_id, employee_type, weekly_capacity_hours, timezone],
     });
 
     res.status(201).json({
       id: Number(result.lastInsertRowid),
-      name, email, role: 'member', is_active: 1,
+      name, email, role, is_active: 1,
       employee_type, weekly_capacity_hours, timezone,
       tempPassword,
     });
   } catch (err) { next(err); }
 });
 
-// POST /api/team/invite/bulk — CSV bulk invite (columns: name, email, employee_type?, weekly_capacity_hours?, timezone?)
+// POST /api/team/invite/bulk — CSV bulk invite
 router.post('/invite/bulk', requireAdmin, async (req, res, next) => {
   try {
     const { csv } = req.body;
@@ -83,6 +86,7 @@ router.post('/invite/bulk', requireAdmin, async (req, res, next) => {
       const { rows: [existing] } = await db.execute({ sql: 'SELECT id FROM users WHERE email = ?', args: [email] });
       if (existing) { results.push({ email, status: 'skipped', reason: 'Already exists' }); continue; }
 
+      const role = ['admin', 'manager', 'accountant', 'member'].includes(row.role) ? row.role : 'member';
       const employee_type = ['employee', 'contractor'].includes(row.employee_type) ? row.employee_type : 'employee';
       const weekly_capacity_hours = row.weekly_capacity_hours ? parseFloat(row.weekly_capacity_hours) || 40 : 40;
       const timezone = row.timezone?.trim() || 'UTC';
@@ -90,10 +94,10 @@ router.post('/invite/bulk', requireAdmin, async (req, res, next) => {
 
       await db.execute({
         sql: `INSERT INTO users (account_id, email, password_hash, role, name, is_active, invited_by, employee_type, weekly_capacity_hours, timezone)
-              VALUES (?, ?, ?, 'member', ?, 1, ?, ?, ?, ?)`,
-        args: [req.user.account_id, email, hashPassword(tempPassword), name, req.user.user_id, employee_type, weekly_capacity_hours, timezone],
+              VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+        args: [req.user.account_id, email, hashPassword(tempPassword), role, name, req.user.user_id, employee_type, weekly_capacity_hours, timezone],
       });
-      results.push({ email, name, status: 'invited', tempPassword });
+      results.push({ email, name, role, status: 'invited', tempPassword });
     }
 
     res.status(201).json({ results });
@@ -107,7 +111,9 @@ router.patch('/:id/deactivate', requireAdmin, async (req, res, next) => {
       args: [req.params.id, req.user.account_id],
     });
     if (!target) return res.status(404).json({ error: 'User not found' });
-    if (target.role === 'admin') return res.status(400).json({ error: 'Cannot deactivate the account owner' });
+    if (target.role === 'admin' && Number(req.params.id) === Number(req.user.user_id)) {
+      return res.status(400).json({ error: 'Cannot deactivate yourself' });
+    }
 
     await db.execute({ sql: 'UPDATE users SET is_active = 0 WHERE id = ? AND account_id = ?', args: [req.params.id, req.user.account_id] });
     res.json({ success: true, is_active: 0 });
@@ -131,11 +137,15 @@ router.put('/:id', requireAdmin, async (req, res, next) => {
     });
     if (!target) return res.status(404).json({ error: 'User not found' });
 
-    const { name, resetPassword, employee_type, weekly_capacity_hours, timezone } = req.body;
+    const { name, role, resetPassword, employee_type, weekly_capacity_hours, timezone } = req.body;
     const updates = [];
     const args = [];
 
     if (name !== undefined) { updates.push('name = ?'); args.push(String(name).trim()); }
+    if (role !== undefined && ['admin', 'manager', 'accountant', 'member'].includes(role)) {
+      updates.push('role = ?');
+      args.push(role);
+    }
     if (employee_type !== undefined) { updates.push('employee_type = ?'); args.push(employee_type); }
     if (weekly_capacity_hours !== undefined) { updates.push('weekly_capacity_hours = ?'); args.push(Number(weekly_capacity_hours)); }
     if (timezone !== undefined) { updates.push('timezone = ?'); args.push(String(timezone)); }

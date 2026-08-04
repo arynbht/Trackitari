@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard, Clock, ClipboardList, Users, Receipt, FolderOpen,
-  Settings, Sun, Moon, LogOut, ChevronLeft, ChevronRight, X, Link2, UserCheck, CreditCard, CalendarDays, BarChart2, FileText,
+  Settings, Sun, Moon, LogOut, ChevronLeft, ChevronRight, X, Link2, UserCheck, CreditCard, CalendarDays, BarChart2, FileText, Shield
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -21,11 +21,35 @@ const ADMIN_NAV = [
   { to: '/team', icon: UserCheck, label: 'Team' },
 ];
 
+const MANAGER_NAV = [
+  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+  { to: '/time-log', icon: Clock, label: 'Time Log' },
+  { to: '/daily-reports', icon: ClipboardList, label: 'Daily Reports' },
+  { to: '/calendar', icon: CalendarDays, label: 'Calendar' },
+  { to: '/clients', icon: Users, label: 'Clients' },
+  { to: '/expenses', icon: CreditCard, label: 'Expenses' },
+  { to: '/estimates', icon: FileText, label: 'Estimates' },
+  { to: '/reports', icon: BarChart2, label: 'Reports' },
+  { to: '/files', icon: FolderOpen, label: 'Files' },
+  { to: '/team', icon: UserCheck, label: 'Team' },
+];
+
+const ACCOUNTANT_NAV = [
+  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+  { to: '/invoices', icon: Receipt, label: 'Invoices' },
+  { to: '/estimates', icon: FileText, label: 'Estimates' },
+  { to: '/expenses', icon: CreditCard, label: 'Expenses' },
+  { to: '/reports', icon: BarChart2, label: 'Reports' },
+  { to: '/clients', icon: Users, label: 'Clients' },
+  { to: '/time-log', icon: Clock, label: 'Time Log' },
+];
+
 const MEMBER_NAV = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/time-log', icon: Clock, label: 'Time Log' },
   { to: '/daily-reports', icon: ClipboardList, label: 'Daily Reports' },
   { to: '/calendar', icon: CalendarDays, label: 'Calendar' },
+  { to: '/expenses', icon: CreditCard, label: 'Expenses' },
 ];
 
 const VIEWER_NAV = [
@@ -38,9 +62,24 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
   const { dark, toggle } = useTheme();
   const { auth, logout } = useAuth();
 
-  const isViewer = auth?.role === 'viewer';
-  const isMember = auth?.role === 'member';
-  const NAV = isViewer ? VIEWER_NAV : isMember ? MEMBER_NAV : ADMIN_NAV;
+  const role = auth?.role || 'admin';
+  const NAV_MAP = {
+    admin: ADMIN_NAV,
+    manager: MANAGER_NAV,
+    accountant: ACCOUNTANT_NAV,
+    member: MEMBER_NAV,
+    viewer: VIEWER_NAV,
+  };
+
+  const NAV = NAV_MAP[role] || ADMIN_NAV;
+
+  const roleLabels = {
+    admin: 'Admin',
+    manager: 'Manager',
+    accountant: 'Accountant',
+    member: 'Member',
+    viewer: 'View only',
+  };
 
   const handleNavClick = () => {
     if (setMobileOpen) {
@@ -81,9 +120,11 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
       </div>
 
       {/* Role badge */}
-      {(isViewer || isMember) && (
-        <div className={`mx-2 mt-2 px-2 py-1 rounded bg-notion-accent/10 border border-notion-accent/30 md:block ${collapsed ? 'md:hidden' : 'block'}`}>
-          <p className="text-xs text-notion-accent font-medium">{isViewer ? 'View only' : 'Member'}</p>
+      {role !== 'admin' && (
+        <div className={`mx-2 mt-2 px-2 py-1 rounded-lg bg-orange-500/10 border border-orange-500/20 md:block ${collapsed ? 'md:hidden' : 'block'}`}>
+          <p className="text-[11px] text-orange-600 dark:text-orange-400 font-bold uppercase tracking-wider flex items-center gap-1">
+            <Shield size={12} /> {roleLabels[role] || role}
+          </p>
         </div>
       )}
 
@@ -107,7 +148,7 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
 
       {/* Footer */}
       <div className="py-2 px-1.5 border-t border-notion-border">
-        {!isViewer && (
+        {['admin', 'manager'].includes(role) && (
           <NavLink
             to="/settings"
             onClick={handleNavClick}

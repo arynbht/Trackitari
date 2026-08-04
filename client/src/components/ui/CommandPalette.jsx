@@ -178,7 +178,7 @@ export default function CommandPalette({ isOpen, onClose }) {
                 <X size={16} />
               </button>
             )}
-            <kbd className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-mono font-semibold text-notion-secondary bg-notion-hover border border-notion-border rounded shadow-xs">
+            <kbd className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-mono font-semibold text-notion-secondary bg-notion-hover border border-notion-border rounded shadow-sm">
               ESC
             </kbd>
           </div>

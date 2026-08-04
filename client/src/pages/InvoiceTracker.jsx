@@ -52,7 +52,7 @@ function RecurringForm({ initial, clients, onSave, onClose }) {
     }
   }
 
-  const inputCls = 'w-full px-2 py-1.5 text-sm border border-notion-border rounded bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent';
+  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded-xl bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent transition-colors shadow-sm';
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">

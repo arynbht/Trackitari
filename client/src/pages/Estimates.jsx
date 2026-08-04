@@ -34,7 +34,7 @@ function EstimateBuilder({ initial, clients, onSave, onClose }) {
     items: initial?.items?.length ? initial.items.map(it => ({ ...it, rate: it.rate / 100, amount: it.amount / 100 })) : [{ ...EMPTY_ITEM }],
     tax_rate: initial?.tax_rate ?? 0,
   });
-  const inputCls = 'w-full px-2 py-1.5 text-sm border border-notion-border rounded-md bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent';
+  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded-xl bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent transition-colors shadow-sm';
 
   useEffect(() => {
     if (!initial?.estimate_number) {

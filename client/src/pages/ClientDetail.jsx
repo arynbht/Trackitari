@@ -34,7 +34,7 @@ function ProjectForm({ initial = {}, clientId, onSave, onClose }) {
     rate: initial.rate !== undefined ? (initial.rate / 100 || '') : '',
     retainer_amount: initial.retainer_amount !== undefined && initial.retainer_amount !== null ? (initial.retainer_amount / 100) : '',
   });
-  const inputCls = 'w-full px-2 py-1.5 text-sm border border-notion-border rounded-md bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent';
+  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded-xl bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent transition-colors shadow-sm';
   return (
     <form onSubmit={e => {
       e.preventDefault();

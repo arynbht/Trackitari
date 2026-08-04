@@ -43,7 +43,7 @@ function StatCard({ label, value, sub, color, icon: Icon, custom, badge }) {
     >
       <div className="flex items-center justify-between mb-3 relative z-10">
         <p className="text-xs font-bold uppercase tracking-wider text-notion-secondary">{label}</p>
-        <div className={`p-2 rounded-xl shadow-xs ${iconColors[color]}`}>
+        <div className={`p-2 rounded-xl shadow-sm ${iconColors[color]}`}>
           <Icon size={18} strokeWidth={2.2} />
         </div>
       </div>
@@ -143,10 +143,10 @@ export default function Dashboard() {
             <button onClick={() => navigate('/time-log')} className="btn-primary hover:scale-105 transition-transform duration-200 shadow-sm text-xs py-2 px-3.5">
               <PlayCircle size={15} /> Log Time
             </button>
-            <button onClick={() => navigate('/invoices')} className="btn-ghost hover:scale-105 transition-transform duration-200 border border-notion-border bg-notion-sidebar shadow-xs text-xs py-2 px-3.5">
+            <button onClick={() => navigate('/invoices')} className="btn-ghost hover:scale-105 transition-transform duration-200 border border-notion-border bg-notion-sidebar shadow-sm text-xs py-2 px-3.5">
               <PlusCircle size={15} /> New Invoice
             </button>
-            <button onClick={() => navigate('/expenses')} className="btn-ghost hover:scale-105 transition-transform duration-200 border border-notion-border bg-notion-sidebar shadow-xs text-xs py-2 px-3.5">
+            <button onClick={() => navigate('/expenses')} className="btn-ghost hover:scale-105 transition-transform duration-200 border border-notion-border bg-notion-sidebar shadow-sm text-xs py-2 px-3.5">
               <CreditCard size={15} /> Add Expense
             </button>
           </div>
