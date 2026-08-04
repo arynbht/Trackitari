@@ -419,12 +419,6 @@ export default function TimeLog() {
     toast(`Marked ${selected.size} entries as ${status}`);
   }
 
-  const sorted = [...periodEntries].sort((a, b) => {
-    const mult = sort.dir === 'asc' ? 1 : -1;
-    const av = a[sort.key] ?? ''; const bv = b[sort.key] ?? '';
-    return av < bv ? -mult : av > bv ? mult : 0;
-  });
-
   function toggleSort(key) {
     setSort(s => s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' });
   }
@@ -462,6 +456,12 @@ export default function TimeLog() {
     ? formatMonthLabel(selectedMonth)
     : { week: 'this week', year: 'this year', all: 'all time' }[chartPeriod];
   const availableMonths = getAvailableMonths(entries);
+
+  const sorted = [...periodEntries].sort((a, b) => {
+    const mult = sort.dir === 'asc' ? 1 : -1;
+    const av = a[sort.key] ?? ''; const bv = b[sort.key] ?? '';
+    return av < bv ? -mult : av > bv ? mult : 0;
+  });
 
   return (
     <div>
