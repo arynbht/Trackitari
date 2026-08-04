@@ -30,7 +30,6 @@ function BudgetBar({ usage }) {
 function ProjectForm({ initial = {}, clientId, onSave, onClose }) {
   const [form, setForm] = useState({
     name: '', billing_method: 'Hourly', budget_type: '', budget_amount: '', budget_threshold: 80, color: '',
-    retainer_amount: '',
     ...initial,
     rate: initial.rate !== undefined ? (initial.rate / 100 || '') : '',
     retainer_amount: initial.retainer_amount !== undefined && initial.retainer_amount !== null ? (initial.retainer_amount / 100) : '',

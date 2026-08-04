@@ -76,6 +76,15 @@ router.post('/', async (req, res, next) => {
         sql: 'INSERT INTO invoice_items (account_id, invoice_id, time_entry_id, expense_id, description, hours, rate, amount) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         args: [req.user.account_id, invoiceId, item.time_entry_id || null, item.expense_id || null, item.description, item.hours || 0, Math.round((item.rate || 0) * 100), Math.round((item.amount || 0) * 100)],
       })), 'write');
+
+      const expenseIds = items.map(i => i.expense_id).filter(Boolean);
+      if (expenseIds.length > 0) {
+        const placeholders = expenseIds.map(() => '?').join(',');
+        await db.execute({
+          sql: `UPDATE expenses SET invoice_id = ? WHERE id IN (${placeholders}) AND account_id = ?`,
+          args: [invoiceId, ...expenseIds, req.user.account_id],
+        });
+      }
     }
 
     const { rows: [invoice] } = await db.execute({ sql: 'SELECT * FROM invoices WHERE id = ?', args: [invoiceId] });

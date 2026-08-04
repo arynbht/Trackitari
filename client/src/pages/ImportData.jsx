@@ -33,7 +33,7 @@ export default function ImportData() {
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const res = await importsApi.importHarvest(fd);
+      const res = await importsApi.importCSV(fd);
       setResult(res);
       toast(`Imported ${res.imported} entries${res.skipped > 0 ? ` (${res.skipped} skipped)` : ''}`);
       loadBatches();

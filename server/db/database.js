@@ -486,13 +486,13 @@ async function migrateMultiTenancy() {
     );
   `);
 
-  // Phase 9 — Harvest import
+  // Phase 9 — CSV import
   await db.executeMultiple(`
     CREATE TABLE IF NOT EXISTS import_batches (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       account_id INTEGER NOT NULL,
       user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-      type TEXT NOT NULL DEFAULT 'harvest',
+      type TEXT NOT NULL DEFAULT 'csv',
       filename TEXT NOT NULL DEFAULT '',
       row_count INTEGER NOT NULL DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now'))

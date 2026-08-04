@@ -29,8 +29,7 @@ const EMPTY_ITEM = { description: '', hours: 0, rate: '', amount: 0 };
 
 function EstimateBuilder({ initial, clients, onSave, onClose }) {
   const [form, setForm] = useState({
-    client_id: '', estimate_number: '', date: todayISO(), valid_until: '', notes: '',
-    tax_rate: 0, status: 'Draft', items: [{ ...EMPTY_ITEM }],
+    client_id: '', estimate_number: '', date: todayISO(), valid_until: '', notes: '', status: 'Draft',
     ...initial,
     items: initial?.items?.length ? initial.items.map(it => ({ ...it, rate: it.rate / 100, amount: it.amount / 100 })) : [{ ...EMPTY_ITEM }],
     tax_rate: initial?.tax_rate ?? 0,

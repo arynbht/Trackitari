@@ -1,20 +1,34 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Sidebar from './Sidebar.jsx';
+import Header from './Header.jsx';
+import CommandPalette from '../ui/CommandPalette.jsx';
 import { ToastProvider } from '../ui/Toast.jsx';
 import { pageTransition } from '../../utils/motion.js';
-import { Menu } from 'lucide-react';
 
 export default function Layout({ children }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const location = useLocation();
+
+  useEffect(() => {
+    const handleOpenPalette = () => setCommandPaletteOpen(true);
+    window.addEventListener('open-command-palette', handleOpenPalette);
+    return () => window.removeEventListener('open-command-palette', handleOpenPalette);
+  }, []);
 
   return (
     <ToastProvider>
       <div className="flex h-screen overflow-hidden bg-notion-bg print:h-auto print:overflow-visible relative">
         <div className="grain-overlay print:hidden" />
+
+        {/* Command Palette Modal */}
+        <CommandPalette
+          isOpen={commandPaletteOpen}
+          onClose={() => setCommandPaletteOpen(false)}
+        />
 
         {/* Mobile Sidebar Backdrop Overlay */}
         {mobileOpen && (
@@ -32,17 +46,11 @@ export default function Layout({ children }) {
         />
 
         <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden print:h-auto print:overflow-visible">
-          {/* Mobile Header */}
-          <header className="flex items-center justify-between px-4 h-14 border-b border-notion-border bg-notion-sidebar md:hidden print:hidden flex-shrink-0">
-            <span className="font-serif font-semibold text-base text-notion-text">InvoiceOS</span>
-            <button
-              onClick={() => setMobileOpen(true)}
-              className="p-2 rounded-xl hover:bg-notion-hover text-notion-secondary transition-colors"
-              aria-label="Open sidebar"
-            >
-              <Menu size={20} />
-            </button>
-          </header>
+          {/* Header */}
+          <Header
+            onOpenSearch={() => setCommandPaletteOpen(true)}
+            setMobileOpen={setMobileOpen}
+          />
 
           {/* Main Content Area */}
           <main className="flex-1 overflow-y-auto print:overflow-visible">

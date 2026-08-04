@@ -17,7 +17,7 @@ const CHART_PERIODS = ['week', 'month', 'year', 'all'];
 
 function EntryForm({ initial = {}, clients, onSave, onClose }) {
   const [form, setForm] = useState({
-    date: todayISO(), client_id: '', project_id: '', project: '', task: '', task_id: '',
+    date: todayISO(), client_id: '', project_id: '', project: '', task: '',
     start_time: '', end_time: '', hours: '', status: 'Uninvoiced', notes: '',
     ...initial,
     rate: initial.rate !== undefined ? (initial.rate / 100) : '',

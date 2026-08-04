@@ -33,6 +33,10 @@ export const dashboard = {
   get: () => api.get('/dashboard'),
 };
 
+export const searchApi = {
+  query: (q) => api.get('/search', { params: { q } }),
+};
+
 export const clients = {
   list: () => api.get('/clients'),
   get: (id) => api.get(`/clients/${id}`),
@@ -237,7 +241,7 @@ export const integrations = {
 
 export const imports = {
   list: () => api.get('/imports'),
-  importHarvest: (formData) => api.post('/imports/harvest', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  importCSV: (formData) => api.post('/imports/csv', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
   revert: (id) => api.delete(`/imports/${id}`),
 };
 

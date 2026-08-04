@@ -33,9 +33,9 @@ router.get('/', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// POST /api/imports/harvest — import Harvest CSV export
+// POST /api/imports/csv — import CSV export
 // Expected columns (case-insensitive): Date, Client, Project, Task, Notes, Hours
-router.post('/harvest', upload.single('file'), async (req, res, next) => {
+router.post(['/csv', '/harvest'], upload.single('file'), async (req, res, next) => {
   try {
     if (req.user.role !== 'admin') return res.status(403).json({ error: 'Forbidden' });
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
@@ -60,7 +60,7 @@ router.post('/harvest', upload.single('file'), async (req, res, next) => {
 
     const batchResult = await db.execute({
       sql: 'INSERT INTO import_batches (account_id, user_id, type, filename, row_count) VALUES (?, ?, ?, ?, ?)',
-      args: [accountId, req.user.user_id, 'harvest', req.file.originalname, records.length],
+      args: [accountId, req.user.user_id, 'csv', req.file.originalname, records.length],
     });
     const batchId = Number(batchResult.lastInsertRowid);
 

@@ -81,6 +81,7 @@ app.use('/api/imports', require('./routes/imports'));
 app.use('/api/tasks', require('./routes/tasks'));
 app.use('/api/assignments', require('./routes/assignments'));
 app.use('/api/estimates', require('./routes/estimates'));
+app.use('/api/search', require('./routes/search'));
 
 app.use((err, req, res, next) => {
   console.error(err.stack);
