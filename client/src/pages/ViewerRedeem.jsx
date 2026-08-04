@@ -8,7 +8,24 @@ import { ShieldCheck, ArrowRight, HelpCircle, Lock, Eye, EyeOff } from 'lucide-r
 export default function ViewerRedeem() {
   const { token } = useParams();
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, auth } = useAuth();
+
+  // If already logged in as admin, don't let a viewer link overwrite the session.
+  if (auth?.role === 'admin') {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-notion-bg p-4">
+        <div className="max-w-sm text-center px-6">
+          <ShieldCheck size={40} className="mx-auto mb-4 text-notion-accent opacity-80" />
+          <h1 className="text-lg font-serif font-semibold text-notion-text mb-2">You're already signed in</h1>
+          <p className="text-sm text-notion-secondary mb-4">
+            You're logged in as an admin. Opening this viewer link in the same browser would overwrite your session.
+            Open it in a private/incognito window instead.
+          </p>
+          <button onClick={() => navigate('/dashboard')} className="btn-primary">Back to Dashboard</button>
+        </div>
+      </div>
+    );
+  }
 
   const [state, setState] = useState('loading'); // loading | open | password | error
   const [redeemData, setRedeemData] = useState(null);
