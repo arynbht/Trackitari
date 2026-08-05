@@ -1,49 +1,76 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
-import { EASE } from '../../utils/motion.js';
 
 export default function Modal({ open, onClose, title, children, size = 'md' }) {
+  const dialogRef = useRef(null);
+
+  // Keyboard: Escape to close, focus management
   useEffect(() => {
     if (!open) return;
-    const handler = (e) => e.key === 'Escape' && onClose();
+    const handler = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', handler);
+    // Focus the dialog for screen readers
+    if (dialogRef.current) dialogRef.current.focus();
     return () => window.removeEventListener('keydown', handler);
   }, [open, onClose]);
 
-  const widths = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' };
+  const widths = {
+    sm: 'max-w-sm',
+    md: 'max-w-lg',
+    lg: 'max-w-2xl',
+    xl: 'max-w-4xl',
+  };
 
   return (
     <AnimatePresence>
       {open && (
         <motion.div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto"
-          onClick={e => e.target === e.currentTarget && onClose()}
+          onClick={(e) => e.target === e.currentTarget && onClose()}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
+          transition={{ duration: 0.12 }}
+          aria-modal="true"
+          role="dialog"
         >
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" />
+          {/* Backdrop */}
+          <div className="fixed inset-0 bg-black/40" />
+
+          {/* Dialog */}
           <motion.div
-            className={`relative bg-notion-sidebar rounded-2xl shadow-2xl border border-notion-border w-full ${widths[size]} overflow-hidden my-8 z-10`}
-            initial={{ opacity: 0, scale: 0.96, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={{ duration: 0.2, ease: EASE }}
+            ref={dialogRef}
+            tabIndex={-1}
+            className={`
+              relative bg-surface border border-border rounded-lg shadow-modal
+              w-full ${widths[size]} overflow-hidden my-8 z-10 outline-none
+            `}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 4 }}
+            transition={{ duration: 0.14 }}
           >
+            {/* Header */}
             {title && (
-              <div className="flex items-center justify-between px-6 py-4 border-b border-notion-border bg-notion-bg/40">
-                <h2 className="font-serif font-bold text-notion-text text-lg">{title}</h2>
+              <div className="flex items-center justify-between px-5 py-3.5 border-b border-border">
+                <h2 className="font-sans font-semibold text-ink" style={{ fontSize: '14px' }}>
+                  {title}
+                </h2>
                 <button
                   onClick={onClose}
-                  className="p-1.5 rounded-xl text-notion-secondary hover:text-notion-text hover:bg-notion-hover transition-colors"
+                  className="p-1 rounded text-muted hover:text-ink hover:bg-surface2 transition-colors"
+                  aria-label="Close dialog"
                 >
-                  <X size={18} />
+                  <X size={15} />
                 </button>
               </div>
             )}
-            <div className="p-6 max-h-[75vh] overflow-y-auto">{children}</div>
+
+            {/* Body */}
+            <div className="p-5 max-h-[78vh] overflow-y-auto">
+              {children}
+            </div>
           </motion.div>
         </motion.div>
       )}

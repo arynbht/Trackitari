@@ -226,6 +226,8 @@ async function migrateMultiTenancy() {
   await ensureColumn('time_entries', 'user_id', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
   await ensureColumn('time_entries', 'approval_status', "TEXT NOT NULL DEFAULT 'approved'");
   await ensureColumn('daily_reports', 'user_id', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
+  await ensureColumn('estimates', 'signer_name', "TEXT DEFAULT ''");
+  await ensureColumn('estimates', 'signed_at', "TEXT DEFAULT ''");
 
   // Backfill: attribute all pre-team rows to the account's admin user.
   await db.execute(`

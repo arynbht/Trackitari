@@ -1,5 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
+import { useState, useEffect } from 'react';
 import { Plus, Pencil, X, Paperclip, ExternalLink } from 'lucide-react';
 import { expenses as expensesApi, clients as clientsApi, projects as projectsApi } from '../utils/api.js';
 import { formatCurrency, formatDate, todayISO } from '../utils/formatters.js';
@@ -7,7 +6,6 @@ import Modal from '../components/ui/Modal.jsx';
 import Breadcrumb from '../components/layout/Breadcrumb.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { fadeUp } from '../utils/motion.js';
 
 const CATEGORIES = ['Travel', 'Meals', 'Software', 'Hardware', 'Office', 'Marketing', 'Utilities', 'Mileage', 'Other'];
 
@@ -27,7 +25,7 @@ function ExpenseForm({ initial = {}, clients, onSave, onClose }) {
   const [clientProjects, setClientProjects] = useState([]);
   const [receipt, setReceipt] = useState(null);
   const fileRef = useRef(null);
-  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded-xl bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent transition-colors shadow-sm';
+  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded bg-surface text-ink focus:outline-none focus:border-accent transition-colors';
 
   const isMileage = form.category === 'Mileage';
   const computedMileageAmount = isMileage && form.mileage_distance && form.mileage_rate
@@ -203,41 +201,43 @@ export default function Expenses() {
         <button onClick={() => { setEditing(null); setShowModal(true); }} className="btn-primary"><Plus size={14} /> New expense</button>
       </div>
 
-      {/* Summary cards */}
-      <motion.div initial="hidden" animate="visible" className="grid grid-cols-3 gap-3 mb-6">
+      {/* Summary — flat metric bar */}
+      <div className="grid grid-cols-3 gap-0 border border-border rounded-lg bg-surface overflow-hidden mb-6">
         {[
           { label: 'Total', value: formatCurrency(totals.total_amount) },
           { label: 'Billable', value: formatCurrency(totalBillable) },
           { label: 'Non-billable', value: formatCurrency(totalUnbillable) },
         ].map(({ label, value }, i) => (
-          <motion.div key={label} custom={i} variants={fadeUp} className="notion-card">
-            <p className="text-xs text-notion-secondary mb-1">{label}</p>
-            <p className="text-xl font-bold text-notion-text">{value}</p>
-          </motion.div>
+          <div key={label} className={`px-5 py-4 ${ i < 2 ? 'border-r border-border' : '' }`}>
+            <p className="metric-label mb-1">{label}</p>
+            <p className="font-mono text-xl font-semibold text-ink">{value}</p>
+          </div>
         ))}
-      </motion.div>
+      </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap gap-2 mb-4 p-3 bg-notion-sidebar rounded-lg border border-notion-border">
+      <div className="filter-bar mb-4">
         <select value={filters.client_id} onChange={e => setFilters(f => ({ ...f, client_id: e.target.value }))}
-          className="text-xs px-2 py-1 border border-notion-border rounded bg-notion-bg text-notion-text">
+          className="input input-sm" style={{ width: 'auto', minWidth: '140px' }}>
           <option value="">All clients</option>
           {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
         <select value={filters.billable} onChange={e => setFilters(f => ({ ...f, billable: e.target.value }))}
-          className="text-xs px-2 py-1 border border-notion-border rounded bg-notion-bg text-notion-text">
+          className="input input-sm" style={{ width: 'auto' }}>
           <option value="">All types</option>
           <option value="1">Billable only</option>
           <option value="0">Non-billable only</option>
         </select>
         {Object.values(filters).some(Boolean) && (
           <button onClick={() => setFilters({ client_id: '', billable: '' })}
-            className="inline-flex items-center gap-1 text-xs text-notion-secondary hover:text-red-500"><X size={12} /> Clear</button>
+            className="btn btn-ghost btn-sm flex items-center gap-1">
+            <X size={12} /> Clear
+          </button>
         )}
       </div>
 
-      <motion.div initial="hidden" animate="visible" custom={1} variants={fadeUp} className="border border-notion-border rounded-lg overflow-x-auto">
-        <table className="notion-table">
+      <div className="border border-border rounded-lg overflow-x-auto">
+        <table className="data-table">
           <thead>
             <tr>
               <th>Date</th><th>Category</th><th>Client</th><th>Project</th><th>Notes</th><th>Amount</th><th>Type</th><th>Receipt</th>
@@ -252,13 +252,13 @@ export default function Expenses() {
             {list.map(e => (
               <tr key={e.id} className="group">
                 <td className="whitespace-nowrap text-sm">{formatDate(e.date)}</td>
-                <td><span className={`status-badge ${categoryColor(e.category)}`}>{e.category}</span></td>
-                <td className="text-sm">{e.client_name || <span className="text-notion-secondary">—</span>}</td>
-                <td className="text-sm">{e.project_name || <span className="text-notion-secondary">—</span>}</td>
-                <td className="text-sm max-w-[180px] truncate">{e.notes || <span className="text-notion-secondary">—</span>}</td>
-                <td className="text-sm font-medium font-mono">{formatCurrency(e.amount)}</td>
+                <td><span className="badge badge-draft text-[11px]">{e.category}</span></td>
+                <td className="text-sm">{e.client_name || <span className="text-muted">—</span>}</td>
+                <td className="text-sm">{e.project_name || <span className="text-muted">—</span>}</td>
+                <td className="text-sm max-w-[180px] truncate">{e.notes || <span className="text-muted">—</span>}</td>
+                <td className="col-num font-mono text-sm">{formatCurrency(e.amount)}</td>
                 <td>
-                  <span className={`status-badge ${e.billable ? 'bg-emerald-50 text-emerald-700' : 'bg-notion-sidebar text-notion-secondary'}`}>
+                  <span className={`badge ${ e.billable ? 'badge-active' : 'badge-draft' }`}>
                     {e.billable ? 'Billable' : 'Internal'}
                   </span>
                 </td>
@@ -282,15 +282,15 @@ export default function Expenses() {
           </tbody>
           {!loading && list.length > 0 && (
             <tfoot>
-              <tr className="bg-notion-sidebar">
-                <td colSpan={5} className="py-2 px-3 text-xs font-medium text-notion-secondary text-right border-t border-notion-border">Total</td>
-                <td className="py-2 px-3 text-sm font-semibold border-t border-notion-border font-mono">{formatCurrency(totals.total_amount)}</td>
-                <td colSpan={3} className="border-t border-notion-border"></td>
+              <tr className="bg-surface2">
+                <td colSpan={5} className="py-2 px-3 text-xs font-medium text-muted text-right border-t border-border">Total</td>
+                <td className="py-2 px-3 text-sm font-semibold border-t border-border font-mono">{formatCurrency(totals.total_amount)}</td>
+                <td colSpan={3} className="border-t border-border"></td>
               </tr>
             </tfoot>
           )}
         </table>
-      </motion.div>
+      </div>
 
       <Modal open={showModal} onClose={() => { setShowModal(false); setEditing(null); }} title={editing ? 'Edit Expense' : 'New Expense'} size="lg">
         <ExpenseForm initial={editing || {}} clients={clients} onSave={handleSave} onClose={() => { setShowModal(false); setEditing(null); }} />

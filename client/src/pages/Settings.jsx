@@ -149,7 +149,7 @@ export default function Settings() {
     e.target.value = '';
   }
 
-  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded-xl bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent transition-colors shadow-sm';
+  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded bg-surface text-ink focus:outline-none focus:border-accent transition-colors';
 
   if (loading) return (
     <div className="flex items-center justify-center h-full min-h-[50vh] text-notion-secondary animate-pulse gap-2">
@@ -172,10 +172,9 @@ export default function Settings() {
         )}
       </div>
 
-      <motion.div initial="hidden" animate="visible" variants={staggerContainer}>
-        <form id="settings-form" onSubmit={handleSave} className="space-y-6 max-w-2xl">
+      <form id="settings-form" onSubmit={handleSave} className="space-y-0 max-w-2xl divide-y divide-divider">
           {/* Business info — admin only */}
-          {isAdmin && <motion.div custom={0} variants={fadeUp} className="notion-card space-y-4">
+          {isAdmin && <div className="py-6 space-y-4">
             <SectionHeader icon={Building2} title="Business information" desc="Shown on every invoice you send to a client." />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -199,10 +198,10 @@ export default function Settings() {
               <label htmlFor="setting-address" className="block text-xs text-notion-secondary mb-1">Business address</label>
               <textarea id="setting-address" value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} rows={2} className={inputCls + ' resize-none'} placeholder="123 Main St, City, State 00000" />
             </div>
-          </motion.div>}
+          </div>}
 
           {/* Defaults — admin only */}
-          {isAdmin && <motion.div custom={1} variants={fadeUp} className="notion-card space-y-4">
+          {isAdmin && <div className="py-6 space-y-4">
             <SectionHeader icon={SlidersHorizontal} title="Defaults" desc="Starting values for new entries and invoices — you can always override them individually." />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -230,10 +229,10 @@ export default function Settings() {
                 </select>
               </div>
             </div>
-          </motion.div>}
+          </div>}
 
           {/* Appearance */}
-          <motion.div custom={2} variants={fadeUp} className="notion-card space-y-4">
+          <div className="py-6 space-y-4">
             <SectionHeader icon={Palette} title="Appearance" />
             <div className="flex items-center justify-between">
               <div>
@@ -248,10 +247,10 @@ export default function Settings() {
                 <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${dark ? 'translate-x-6' : 'translate-x-1'}`} />
               </button>
             </div>
-          </motion.div>
+          </div>
 
           {/* Data — admin only */}
-          {isAdmin && <motion.div custom={3} variants={fadeUp} className="notion-card space-y-3">
+          {isAdmin && <div className="py-6 space-y-3">
             <SectionHeader icon={DatabaseBackup} title="Backup & restore" desc="Your data, exportable anytime — nothing is locked into InvoiceOS." />
             <div className="flex gap-3">
               <button type="button" onClick={() => settingsApi.export()} className="btn-ghost text-sm inline-flex items-center gap-1.5">
@@ -265,18 +264,18 @@ export default function Settings() {
             <p className="text-xs text-notion-secondary">
               Importing replaces your current clients, time entries, reports, and invoices with the contents of the backup file.
             </p>
-          </motion.div>}
+          </div>}
         </form>
 
         {/* Security — separate from main form, not submitted with it */}
-        <motion.div custom={4} variants={fadeUp} className="notion-card space-y-4 max-w-2xl mt-6">
+        <div className="py-6 space-y-4 max-w-2xl border-t border-divider mt-6">
           <SectionHeader icon={ShieldCheck} title="Security" desc="Change the password for your account." />
           <PasswordField label="Password" />
-        </motion.div>
+        </div>
 
         {/* Integrations — admin only */}
         {isAdmin && (
-          <motion.div custom={5} variants={fadeUp} className="notion-card space-y-4 max-w-2xl mt-6">
+          <div className="py-6 space-y-4 max-w-2xl border-t border-divider mt-6">
             <SectionHeader icon={Plug} title="Integrations" desc="Connect external services for notifications and accounting exports." />
             <form onSubmit={handleIntegrationsSave} className="space-y-4">
               <div>
@@ -316,20 +315,18 @@ export default function Settings() {
                 </button>
               </div>
             </form>
-          </motion.div>
+          </div>
         )}
 
         {/* Data import — admin only */}
         {isAdmin && (
-          <motion.div custom={6} variants={fadeUp} className="notion-card space-y-3 max-w-2xl mt-6">
+          <div className="py-6 space-y-3 max-w-2xl border-t border-divider mt-6">
             <SectionHeader icon={FileInput} title="Import data" desc="Import time entries from other tools." />
             <Link to="/import-data" className="btn-ghost text-sm inline-flex items-center gap-1.5">
               <FileInput size={14} /> Open import tool
             </Link>
-          </motion.div>
+          </div>
         )}
-
-      </motion.div>
-    </div>
-  );
+      </div>
+    );
 }

@@ -211,15 +211,17 @@ export default function CalendarPage() {
 
   function eventStyleGetter(event) {
     if (event._type === 'time_entry') {
-      return { style: { backgroundColor: '#10b981', opacity: 0.7, border: 'none', fontSize: '11px' } };
+      return { style: { backgroundColor: '#10b981', color: '#ffffff', border: 'none', borderRadius: '8px', fontSize: '11px', fontWeight: '600' } };
     }
     const isGoogle = event._raw?.source === 'google';
     return {
       style: {
-        backgroundColor: isGoogle ? '#4285F4' : 'var(--accent, #6366f1)',
+        backgroundColor: isGoogle ? '#2563eb' : 'var(--color-accent, #a34305)',
+        color: '#ffffff',
         border: 'none',
-        borderRadius: '4px',
+        borderRadius: '8px',
         fontSize: '12px',
+        fontWeight: '600',
       },
     };
   }

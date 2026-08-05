@@ -1,13 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { Eye, Link2, Pencil, X, Plus, RefreshCw, Pause, Play } from 'lucide-react';
 import { invoices as invoicesApi, recurring as recurringApi, clients as clientsApi } from '../utils/api.js';
 import { formatCurrency, formatDate, statusColor } from '../utils/formatters.js';
 import Breadcrumb from '../components/layout/Breadcrumb.jsx';
 import Modal from '../components/ui/Modal.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
-import { fadeUp, staggerContainer } from '../utils/motion.js';
 
 // — Recurring invoice form —
 function RecurringForm({ initial, clients, onSave, onClose }) {
@@ -52,7 +50,7 @@ function RecurringForm({ initial, clients, onSave, onClose }) {
     }
   }
 
-  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded-xl bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent transition-colors shadow-sm';
+  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded bg-surface text-ink focus:outline-none focus:border-accent transition-colors';
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -258,29 +256,31 @@ export default function InvoiceTracker() {
         <Link to="/invoices/new" className="btn-primary">+ Generate invoice</Link>
       </div>
 
-      {/* Summary */}
-      <motion.div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6" initial="hidden" animate="visible" variants={staggerContainer}>
-        <motion.div custom={0} variants={fadeUp} className="notion-card card-lift">
-          <p className="text-xs text-notion-secondary mb-1">Total billed</p>
-          <p className="text-xl font-bold font-mono">{formatCurrency(totals.total)}</p>
-        </motion.div>
-        <motion.div custom={1} variants={fadeUp} className="notion-card card-lift">
-          <p className="text-xs text-notion-secondary mb-1">Total paid</p>
-          <p className="text-xl font-bold text-green-600 font-mono">{formatCurrency(totals.paid)}</p>
-        </motion.div>
-        <motion.div custom={2} variants={fadeUp} className="notion-card card-lift">
-          <p className="text-xs text-notion-secondary mb-1">Outstanding</p>
-          <p className="text-xl font-bold text-amber-600 font-mono">{formatCurrency(totals.balance)}</p>
-        </motion.div>
-      </motion.div>
+      {/* Summary — flat metric bar, no card soup */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-0 border border-border rounded-lg bg-surface overflow-hidden mb-6">
+        <div className="px-5 py-4 sm:border-r border-border">
+          <p className="metric-label mb-1">Total billed</p>
+          <p className="font-mono text-xl font-semibold text-ink">{formatCurrency(totals.total)}</p>
+        </div>
+        <div className="px-5 py-4 border-t sm:border-t-0 sm:border-r border-border">
+          <p className="metric-label mb-1">Total paid</p>
+          <p className="font-mono text-xl font-semibold text-emerald-700 dark:text-emerald-400">{formatCurrency(totals.paid)}</p>
+        </div>
+        <div className="px-5 py-4 border-t sm:border-t-0 border-border">
+          <p className="metric-label mb-1">Outstanding</p>
+          <p className="font-mono text-xl font-semibold text-ink">{formatCurrency(totals.balance)}</p>
+        </div>
+      </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 border-b border-notion-border mb-4">
+      <div className="flex gap-0 border-b border-border mb-4">
         {[{ id: 'invoices', label: 'All invoices' }, { id: 'recurring', label: 'Recurring' }].map(t => (
           <button key={t.id} onClick={() => setTab(t.id)}
-            className={`px-4 py-2 text-sm font-medium rounded-t-md border-b-2 transition-colors ${tab === t.id
-              ? 'border-notion-accent text-notion-accent bg-notion-accent/5'
-              : 'border-transparent text-notion-secondary hover:text-notion-text'}`}>
+            className={`px-4 py-2 text-xs font-semibold font-sans border-b-2 transition-colors ${
+              tab === t.id
+                ? 'border-accent text-accent'
+                : 'border-transparent text-muted hover:text-ink'
+            }`}>
             {t.label}
           </button>
         ))}

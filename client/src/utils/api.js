@@ -228,7 +228,11 @@ export const publicEstimate = {
     if (!res.ok) throw new Error(data.error || 'Estimate not found');
     return data;
   }),
-  approve: (token) => fetch(`/api/public/estimates/${token}/approve`, { method: 'POST' }).then(r => r.json()),
+  approve: (token, signerName) => fetch(`/api/public/estimates/${token}/approve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ signer_name: signerName }),
+  }).then(r => r.json()),
   decline: (token) => fetch(`/api/public/estimates/${token}/decline`, { method: 'POST' }).then(r => r.json()),
 };
 

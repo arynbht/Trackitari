@@ -21,8 +21,7 @@ export default function Layout({ children }) {
 
   return (
     <ToastProvider>
-      <div className="flex h-screen overflow-hidden bg-notion-bg print:h-auto print:overflow-visible relative">
-        <div className="grain-overlay print:hidden" />
+      <div className="flex h-screen overflow-hidden bg-canvas print:h-auto print:overflow-visible">
 
         {/* Command Palette Modal */}
         <CommandPalette
@@ -54,15 +53,9 @@ export default function Layout({ children }) {
 
           {/* Main Content Area */}
           <main className="flex-1 overflow-y-auto print:overflow-visible">
-            <motion.div
-              key={location.pathname}
-              initial={pageTransition.initial}
-              animate={pageTransition.animate}
-              transition={pageTransition.transition}
-              className="max-w-6xl mx-auto px-4 py-6 md:px-8 md:py-8"
-            >
+            <div className="min-h-full">
               {children}
-            </motion.div>
+            </div>
           </main>
         </div>
       </div>

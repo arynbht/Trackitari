@@ -51,8 +51,13 @@ router.post('/estimates/:token/approve', async (req, res, next) => {
     const { rows: [est] } = await db.execute({ sql: 'SELECT id, status FROM estimates WHERE share_token = ?', args: [req.params.token] });
     if (!est) return res.status(404).json({ error: 'Not found' });
     if (est.status === 'Approved' || est.status === 'Declined') return res.status(400).json({ error: `Estimate already ${est.status.toLowerCase()}` });
-    await db.execute({ sql: "UPDATE estimates SET status = 'Approved' WHERE id = ?", args: [est.id] });
-    res.json({ success: true, status: 'Approved' });
+    const signerName = (req.body.signer_name || '').trim();
+    const signedAt = new Date().toISOString();
+    await db.execute({
+      sql: "UPDATE estimates SET status = 'Approved', signer_name = ?, signed_at = ? WHERE id = ?",
+      args: [signerName, signedAt, est.id],
+    });
+    res.json({ success: true, status: 'Approved', signer_name: signerName, signed_at: signedAt });
   } catch (err) { next(err); }
 });
 

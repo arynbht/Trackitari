@@ -34,7 +34,7 @@ function EstimateBuilder({ initial, clients, onSave, onClose }) {
     items: initial?.items?.length ? initial.items.map(it => ({ ...it, rate: it.rate / 100, amount: it.amount / 100 })) : [{ ...EMPTY_ITEM }],
     tax_rate: initial?.tax_rate ?? 0,
   });
-  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded-xl bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent transition-colors shadow-sm';
+  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded bg-surface text-ink focus:outline-none focus:border-accent transition-colors';
 
   useEffect(() => {
     if (!initial?.estimate_number) {
@@ -316,7 +316,7 @@ export default function Estimates() {
                   <td className="px-4 py-3 text-notion-secondary">{est.valid_until ? formatDate(est.valid_until) : '—'}</td>
                   <td className="px-4 py-3 font-mono font-medium">{formatCurrency(Number(est.total))}</td>
                   <td className="px-4 py-3">
-                    <span className={`status-badge ${statusColor(est.status)}`}>{est.status}</span>
+                    <span className={`badge ${statusColor(est.status)}`}>{est.status}</span>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">

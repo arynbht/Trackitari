@@ -34,7 +34,7 @@ function ProjectForm({ initial = {}, clientId, onSave, onClose }) {
     rate: initial.rate !== undefined ? (initial.rate / 100 || '') : '',
     retainer_amount: initial.retainer_amount !== undefined && initial.retainer_amount !== null ? (initial.retainer_amount / 100) : '',
   });
-  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded-xl bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent transition-colors shadow-sm';
+  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded bg-surface text-ink focus:outline-none focus:border-accent transition-colors';
   return (
     <form onSubmit={e => {
       e.preventDefault();
@@ -283,8 +283,8 @@ export default function ClientDetail() {
             </div>
           )}
           <div className="flex items-center gap-2 mt-1">
-            <span className={`status-badge ${contractTypeColor(data.contract_type)}`}>{data.contract_type}</span>
-            <span className={`status-badge ${statusColor(data.status)}`}>{data.status}</span>
+            <span className={`badge ${contractTypeColor(data.contract_type)}`}>{data.contract_type}</span>
+            <span className={`badge ${statusColor(data.status)}`}>{data.status}</span>
             <span className="text-sm text-notion-secondary">{formatCurrency(data.rate)}/hr</span>
           </div>
           {data.address && <p className="text-sm text-notion-secondary mt-1">{data.address}</p>}
@@ -381,7 +381,7 @@ export default function ClientDetail() {
                   <td>{e.task || '—'}</td>
                   <td>{formatHours(e.hours)}</td>
                   <td>{formatCurrency(e.amount)}</td>
-                  <td><span className={`status-badge ${statusColor(e.status)}`}>{e.status}</span></td>
+                  <td><span className={`badge ${statusColor(e.status)}`}>{e.status}</span></td>
                 </tr>
               ))}
             </tbody>
@@ -408,7 +408,7 @@ export default function ClientDetail() {
                   <td>{formatDate(inv.due_date)}</td>
                   <td>{formatCurrency(inv.total)}</td>
                   <td className={inv.balance > 0 ? 'text-amber-600 font-medium' : ''}>{formatCurrency(inv.balance)}</td>
-                  <td><span className={`status-badge ${statusColor(inv.status)}`}>{inv.status}</span></td>
+                  <td><span className={`badge ${statusColor(inv.status)}`}>{inv.status}</span></td>
                 </tr>
               ))}
             </tbody>

@@ -9,15 +9,17 @@ import Breadcrumb from '../components/layout/Breadcrumb.jsx';
 import { formatCurrency } from '../utils/formatters.js';
 import { fadeUp, staggerContainer } from '../utils/motion.js';
 
-const COLORS = ['#6366f1', '#22c55e', '#f59e0b', '#ef4444', '#14b8a6', '#8b5cf6', '#f97316'];
+// Chart color palette — warm, restrained
+const COLORS = ['#A34305', '#2B6CB0', '#276749', '#C05621', '#744210', '#2D3748', '#718096'];
 
 function Tab({ label, active, onClick }) {
   return (
     <button
       onClick={onClick}
-      className={`px-4 py-2 text-sm font-medium rounded-t-md border-b-2 transition-colors ${active
-        ? 'border-notion-accent text-notion-accent bg-notion-accent/5'
-        : 'border-transparent text-notion-secondary hover:text-notion-text'
+      className={`px-4 py-2 text-xs font-semibold font-sans border-b-2 transition-colors ${
+        active
+          ? 'border-accent text-accent'
+          : 'border-transparent text-muted hover:text-ink'
       }`}
     >
       {label}
@@ -115,9 +117,13 @@ function ProfitabilityReport() {
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2">
-        <button onClick={() => setView('client')} className={`text-xs px-3 py-1 rounded-full border ${view === 'client' ? 'border-notion-accent text-notion-accent bg-notion-accent/10' : 'border-notion-border text-notion-secondary'}`}>By client</button>
-        <button onClick={() => setView('project')} className={`text-xs px-3 py-1 rounded-full border ${view === 'project' ? 'border-notion-accent text-notion-accent bg-notion-accent/10' : 'border-notion-border text-notion-secondary'}`}>By project</button>
+      <div className="flex gap-2 mb-4">
+        <button onClick={() => setView('client')} className={`btn btn-sm ${
+          view === 'client' ? 'btn-primary' : 'btn-secondary'
+        }`}>By client</button>
+        <button onClick={() => setView('project')} className={`btn btn-sm ${
+          view === 'project' ? 'btn-primary' : 'btn-secondary'
+        }`}>By project</button>
       </div>
 
       {rows.length > 0 && (

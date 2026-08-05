@@ -18,7 +18,7 @@ function ClientForm({ initial = {}, onSave, onClose }) {
     rate: initial.rate !== undefined ? (initial.rate / 100) : '',
   });
 
-  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded-xl bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent transition-colors shadow-sm';
+  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded bg-surface text-ink focus:outline-none focus:border-accent transition-colors';
 
   return (
     <form onSubmit={e => { e.preventDefault(); onSave({ ...form, rate: parseFloat(form.rate) || 0 }); }} className="space-y-3">
@@ -155,7 +155,7 @@ export default function ClientManager() {
                   </Link>
                 </td>
                 <td className="py-2 px-3 border-b border-notion-border">
-                  <span className={`status-badge ${contractTypeColor(client.contract_type)}`}>{client.contract_type}</span>
+                  <span className={`badge ${contractTypeColor(client.contract_type)}`}>{client.contract_type}</span>
                 </td>
                 <td className="py-2 px-3 border-b border-notion-border text-sm">
                   {formatCurrency(client.rate)}/hr
@@ -167,7 +167,7 @@ export default function ClientManager() {
                   {client.outstanding > 0 ? <span className="text-amber-600">{formatCurrency(client.outstanding)}</span> : formatCurrency(0)}
                 </td>
                 <td className="py-2 px-3 border-b border-notion-border">
-                  <span className={`status-badge ${statusColor(client.status)}`}>{client.status}</span>
+                  <span className={`badge ${statusColor(client.status)}`}>{client.status}</span>
                 </td>
                 <td className="py-2 px-3 border-b border-notion-border">
                   <div className="row-actions flex gap-1">

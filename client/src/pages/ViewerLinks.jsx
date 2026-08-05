@@ -359,17 +359,17 @@ export default function ViewerLinks() {
                             <td className="p-3">
                               <div className="flex flex-wrap gap-1">
                                 {!l.project && (!l.allowed_clients || l.allowed_clients.length === 0) && (!l.allowed_time_entry_ids || l.allowed_time_entry_ids.length === 0) ? (
-                                  <span className="status-badge bg-emerald-500/10 text-emerald-600">Full access</span>
+                                  <span className="badge bg-emerald-500/10 text-emerald-600">Full access</span>
                                 ) : (
                                   <>
                                     {l.project && (
-                                      <span className="status-badge bg-notion-hover text-notion-secondary">Project: {l.project}</span>
+                                      <span className="badge bg-notion-hover text-notion-secondary">Project: {l.project}</span>
                                     )}
                                     {l.allowed_clients && l.allowed_clients.map(c => (
-                                      <span key={c.id} className="status-badge bg-notion-hover text-notion-secondary">Client: {c.name}</span>
+                                      <span key={c.id} className="badge bg-notion-hover text-notion-secondary">Client: {c.name}</span>
                                     ))}
                                     {l.allowed_time_entry_ids && l.allowed_time_entry_ids.length > 0 && (
-                                      <span className="status-badge bg-notion-accent/10 text-notion-accent font-medium">
+                                      <span className="badge bg-notion-accent/10 text-notion-accent font-medium">
                                         Log Items: {l.allowed_time_entry_ids.length}
                                       </span>
                                     )}

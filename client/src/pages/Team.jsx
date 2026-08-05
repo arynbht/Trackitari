@@ -172,7 +172,7 @@ export default function Team() {
     }
   }
 
-  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded-xl bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent placeholder:text-notion-secondary/50 shadow-sm';
+  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded bg-surface text-ink focus:outline-none focus:border-accent transition-colors';
 
   if (loading) return (
     <div className="flex items-center justify-center h-full min-h-[50vh] text-notion-secondary animate-pulse">

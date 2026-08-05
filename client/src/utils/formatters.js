@@ -25,26 +25,26 @@ export function todayISO() {
 
 export function statusColor(status) {
   const map = {
-    Active: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-    Archived: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
-    Invoiced: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
-    Uninvoiced: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
-    Paid: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-    Draft: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
-    Sent: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
-    Overdue: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400',
+    Active:     'badge-active',
+    Archived:   'badge-inactive',
+    Invoiced:   'badge-sent',
+    Uninvoiced: 'badge-pending',
+    Paid:       'badge-paid',
+    Draft:      'badge-draft',
+    Sent:       'badge-sent',
+    Overdue:    'badge-overdue',
   };
-  return map[status] || 'bg-gray-100 text-gray-600';
+  return map[status] || 'badge-draft';
 }
 
 export function contractTypeColor(type) {
   const map = {
-    Hourly: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400',
-    Fixed: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
-    Retainer: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-    'Project-based': 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400',
+    Hourly:          'badge-accent',
+    Fixed:           'badge-sent',
+    Retainer:        'badge-active',
+    'Project-based': 'badge-pending',
   };
-  return map[type] || 'bg-gray-100 text-gray-600';
+  return map[type] || 'badge-draft';
 }
 
 export function calcHours(start, end) {

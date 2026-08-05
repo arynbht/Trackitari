@@ -74,7 +74,7 @@ function EntryForm({ initial = {}, clients, onSave, onClose }) {
     onSave({ ...form, hours, rate, client_id: form.client_id || null, project_id: form.project_id || null, task_id: form.task_id || null });
   }
 
-  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded-xl bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent transition-colors shadow-sm';
+  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded bg-surface text-ink focus:outline-none focus:border-accent transition-colors';
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
@@ -348,7 +348,223 @@ function BarChart({ data, metric }) {
   );
 }
 
-// ── Main page ─────────────────────────────────────────────────────────────────
+function WeeklyMatrixView({ clients, entries, onSaveBatch, onReload }) {
+  const [currentMonday, setCurrentMonday] = useState(() => {
+    const d = new Date();
+    const day = d.getDay();
+    const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+    return new Date(d.setDate(diff));
+  });
+
+  const [matrixRows, setMatrixRows] = useState([]);
+  const [selectedClient, setSelectedClient] = useState('');
+  const [projectsList, setProjectsList] = useState([]);
+  const [selectedProject, setSelectedProject] = useState('');
+
+  // 7 days of current week
+  const weekDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(currentMonday);
+    d.setDate(currentMonday.getDate() + i);
+    const iso = d.toISOString().slice(0, 10);
+    const name = d.toLocaleDateString('en-US', { weekday: 'short' });
+    const num = d.getDate();
+    return { date: d, iso, name, num };
+  });
+
+  useEffect(() => {
+    if (selectedClient) {
+      projectsApi.list({ client_id: selectedClient }).then(setProjectsList).catch(() => setProjectsList([]));
+    } else setProjectsList([]);
+  }, [selectedClient]);
+
+  // Load week entries into matrix rows
+  useEffect(() => {
+    const weekIsos = new Set(weekDays.map(w => w.iso));
+    const weekEntries = entries.filter(e => weekIsos.has(e.date));
+
+    const grouped = {};
+    weekEntries.forEach(e => {
+      const key = `${e.client_id || 'none'}-${e.project_id || e.project || 'General'}`;
+      if (!grouped[key]) {
+        grouped[key] = {
+          client_id: e.client_id,
+          client_name: e.client_name || 'No Client',
+          project_id: e.project_id,
+          project: e.project || 'General',
+          days: {},
+        };
+      }
+      grouped[key].days[e.date] = (grouped[key].days[e.date] || 0) + (e.hours || 0);
+    });
+
+    setMatrixRows(Object.values(grouped));
+  }, [currentMonday, entries]);
+
+  function handleCellChange(rowIndex, iso, value) {
+    const val = parseFloat(value) || 0;
+    setMatrixRows(prev => {
+      const copy = [...prev];
+      copy[rowIndex] = {
+        ...copy[rowIndex],
+        days: { ...copy[rowIndex].days, [iso]: val },
+      };
+      return copy;
+    });
+  }
+
+  function handleAddRow() {
+    if (!selectedClient) return;
+    const client = clients.find(c => String(c.id) === String(selectedClient));
+    const projectObj = projectsList.find(p => String(p.id) === String(selectedProject));
+    const newRow = {
+      client_id: selectedClient,
+      client_name: client?.name || 'Client',
+      project_id: selectedProject || null,
+      project: projectObj?.name || 'General',
+      days: {},
+    };
+    setMatrixRows(prev => [...prev, newRow]);
+    setSelectedClient('');
+    setSelectedProject('');
+  }
+
+  function prevWeek() {
+    const d = new Date(currentMonday);
+    d.setDate(d.getDate() - 7);
+    setCurrentMonday(d);
+  }
+
+  function nextWeek() {
+    const d = new Date(currentMonday);
+    d.setDate(d.getDate() + 7);
+    setCurrentMonday(d);
+  }
+
+  function thisWeek() {
+    const d = new Date();
+    const day = d.getDay();
+    const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+    setCurrentMonday(new Date(d.setDate(diff)));
+  }
+
+  async function handleSaveMatrix() {
+    try {
+      const promises = [];
+      matrixRows.forEach(row => {
+        Object.entries(row.days).forEach(([dateIso, hours]) => {
+          if (hours > 0) {
+            promises.push(timeEntries.create({
+              date: dateIso,
+              client_id: row.client_id ? Number(row.client_id) : null,
+              project_id: row.project_id ? Number(row.project_id) : null,
+              project: row.project,
+              hours,
+              task: 'General',
+              status: 'Uninvoiced',
+            }));
+          }
+        });
+      });
+      await Promise.all(promises);
+      onSaveBatch();
+    } catch {
+      alert('Failed to save weekly matrix');
+    }
+  }
+
+  const startDateStr = weekDays[0].date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const endDateStr = weekDays[6].date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between bg-notion-sidebar border border-notion-border rounded-2xl p-4 shadow-sm">
+        <div className="flex items-center gap-2">
+          <button onClick={prevWeek} className="btn-ghost text-xs px-3 py-1.5">← Prev Week</button>
+          <button onClick={thisWeek} className="btn-ghost text-xs px-3 py-1.5 font-bold">Today</button>
+          <button onClick={nextWeek} className="btn-ghost text-xs px-3 py-1.5">Next Week →</button>
+        </div>
+        <div className="text-center">
+          <p className="font-serif font-bold text-notion-text text-base">
+            Week of {startDateStr} – {endDateStr}
+          </p>
+        </div>
+        <button onClick={handleSaveMatrix} className="btn-primary text-xs py-2 px-4 shadow-sm">
+          Save Weekly Timesheet
+        </button>
+      </div>
+
+      <div className="bg-notion-sidebar border border-notion-border rounded-2xl overflow-hidden shadow-sm overflow-x-auto">
+        <table className="w-full text-sm border-collapse min-w-[700px]">
+          <thead>
+            <tr className="bg-notion-bg/60 border-b border-notion-border text-left">
+              <th className="px-4 py-3 text-xs font-bold text-notion-secondary uppercase tracking-wider w-56">Client & Project</th>
+              {weekDays.map((w, idx) => (
+                <th key={w.iso} className={`px-2 py-3 text-center text-xs font-bold uppercase tracking-wider ${idx >= 5 ? 'text-orange-600 dark:text-orange-400 bg-orange-500/5' : 'text-notion-secondary'}`}>
+                  {w.name} <span className="block font-mono text-[11px] font-normal">{w.num}</span>
+                </th>
+              ))}
+              <th className="px-4 py-3 text-right text-xs font-bold text-notion-secondary uppercase tracking-wider w-24">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {matrixRows.length === 0 ? (
+              <tr>
+                <td colSpan={9} className="px-4 py-8 text-center text-notion-secondary text-xs">
+                  No project rows for this week. Select a client below to add a row.
+                </td>
+              </tr>
+            ) : (
+              matrixRows.map((row, rIdx) => {
+                const rowTotal = weekDays.reduce((sum, w) => sum + (row.days[w.iso] || 0), 0);
+                return (
+                  <tr key={rIdx} className="border-b last:border-0 border-notion-border hover:bg-notion-hover/50 transition-colors">
+                    <td className="px-4 py-3">
+                      <p className="font-bold text-notion-text text-xs truncate">{row.client_name}</p>
+                      <p className="text-[11px] text-notion-secondary truncate">{row.project}</p>
+                    </td>
+                    {weekDays.map((w) => (
+                      <td key={w.iso} className="px-1.5 py-2 text-center">
+                        <input
+                          type="number"
+                          step="0.25"
+                          min="0"
+                          max="24"
+                          placeholder="0"
+                          value={row.days[w.iso] || ''}
+                          onChange={e => handleCellChange(rIdx, w.iso, e.target.value)}
+                          className="w-14 text-center px-1 py-1 text-xs font-mono border border-notion-border rounded-lg bg-notion-bg text-notion-text focus:outline-none focus:border-orange-500"
+                        />
+                      </td>
+                    ))}
+                    <td className="px-4 py-3 text-right font-mono font-bold text-notion-text text-xs">
+                      {rowTotal.toFixed(2)}h
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+
+        <div className="p-3 bg-notion-bg/40 border-t border-notion-border flex items-center gap-2 flex-wrap">
+          <select value={selectedClient} onChange={e => setSelectedClient(e.target.value)} className="text-xs px-3 py-1.5 border border-notion-border rounded-xl bg-notion-bg text-notion-text">
+            <option value="">Select client to add row…</option>
+            {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          {projectsList.length > 0 && (
+            <select value={selectedProject} onChange={e => setSelectedProject(e.target.value)} className="text-xs px-3 py-1.5 border border-notion-border rounded-xl bg-notion-bg text-notion-text">
+              <option value="">All Projects</option>
+              {projectsList.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          )}
+          <button onClick={handleAddRow} disabled={!selectedClient} className="btn-ghost text-xs py-1.5 px-3 disabled:opacity-40">
+            + Add Row
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function TimeLog() {
   const [entries, setEntries] = useState([]);
@@ -357,6 +573,7 @@ export default function TimeLog() {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [viewMode, setViewMode] = useState('table');
   const [selected, setSelected] = useState(new Set());
   const [filters, setFilters] = useState({ client_id: '', date_from: '', date_to: '', status: '' });
   const [sort, setSort] = useState({ key: 'date', dir: 'desc' });
@@ -368,7 +585,6 @@ export default function TimeLog() {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   });
 
-  // Timer state
   const [timerActive, setTimerActive] = useState(false);
   const [timerStart, setTimerStart] = useState(null);
   const [elapsed, setElapsed] = useState(0);
@@ -526,7 +742,27 @@ export default function TimeLog() {
     <div>
       <Breadcrumb items={[{ label: 'Time Log' }]} />
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-2">
-        <h1 className="page-title">Time Log</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="page-title">Time Log</h1>
+          <div className="flex bg-surface2 p-0.5 border border-border rounded">
+            <button
+              onClick={() => setViewMode('table')}
+              className={`px-3 py-1 text-xs font-semibold rounded transition-colors ${
+                viewMode === 'table' ? 'bg-surface text-ink shadow-card border border-border' : 'text-muted hover:text-ink'
+              }`}
+            >
+              List view
+            </button>
+            <button
+              onClick={() => setViewMode('matrix')}
+              className={`px-3 py-1 text-xs font-semibold rounded transition-colors ${
+                viewMode === 'matrix' ? 'bg-surface text-ink shadow-card border border-border' : 'text-muted hover:text-ink'
+              }`}
+            >
+              Weekly timesheet
+            </button>
+          </div>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => timeEntries.exportCSV()} className="btn-ghost text-xs"><Download size={14} /> CSV</button>
           <button onClick={handleExportPDF} className="btn-ghost text-xs" title={selected.size > 0 ? `Export ${selected.size} selected as PDF` : 'Export all as PDF'}>
@@ -551,7 +787,7 @@ export default function TimeLog() {
               </button>
             </div>
           ) : (
-            <button onClick={handleStartTimer} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
+            <button onClick={handleStartTimer} className="btn btn-primary">
               <Play size={14} /> Start Timer
             </button>
           ))}
@@ -571,47 +807,51 @@ export default function TimeLog() {
         </div>
       </div>
 
+      {viewMode === 'matrix' ? (
+        <WeeklyMatrixView
+          clients={clients}
+          entries={entries}
+          onSaveBatch={() => { toast('Weekly timesheet saved!'); load(); }}
+          onReload={load}
+        />
+      ) : (
+        <>
+
       {/* Filters */}
-      <div className="flex flex-wrap gap-2 mb-4 p-3 bg-notion-sidebar rounded-lg border border-notion-border">
+      <div className="filter-bar mb-4">
         <select value={filters.client_id} onChange={e => setFilters(f => ({ ...f, client_id: e.target.value }))}
-          className="text-xs px-2 py-1 border border-notion-border rounded bg-notion-bg text-notion-text">
+          className="input input-sm" style={{ width: 'auto', minWidth: '140px' }}>
           <option value="">All clients</option>
           {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
         <input type="date" value={filters.date_from} onChange={e => setFilters(f => ({ ...f, date_from: e.target.value }))}
-          className="text-xs px-2 py-1 border border-notion-border rounded bg-notion-bg text-notion-text" />
+          className="input input-sm" style={{ width: 'auto' }} />
         <input type="date" value={filters.date_to} onChange={e => setFilters(f => ({ ...f, date_to: e.target.value }))}
-          className="text-xs px-2 py-1 border border-notion-border rounded bg-notion-bg text-notion-text" />
+          className="input input-sm" style={{ width: 'auto' }} />
         <select value={filters.status} onChange={e => setFilters(f => ({ ...f, status: e.target.value }))}
-          className="text-xs px-2 py-1 border border-notion-border rounded bg-notion-bg text-notion-text">
+          className="input input-sm" style={{ width: 'auto' }}>
           <option value="">All statuses</option>
           {STATUS_OPTIONS.map(s => <option key={s}>{s}</option>)}
         </select>
         {Object.values(filters).some(Boolean) && (
           <button onClick={() => setFilters({ client_id: '', date_from: '', date_to: '', status: '' })}
-            className="inline-flex items-center gap-1 text-xs text-notion-secondary hover:text-red-500"><X size={12} /> Clear</button>
+            className="btn btn-ghost btn-sm flex items-center gap-1"><X size={12} /> Clear</button>
         )}
       </div>
 
       {/* Chart */}
-      <motion.div
-        initial="hidden"
-        animate="visible"
-        custom={0}
-        variants={fadeUp}
-        className="card-lift mb-4 border border-notion-border rounded-lg p-4 bg-notion-bg"
-      >
+      <div className="mb-6 border border-border rounded-lg p-4 bg-surface">
         <div className="flex items-center justify-between mb-4">
           {/* Period selector */}
-          <div className="flex gap-1 p-0.5 bg-notion-sidebar rounded-lg border border-notion-border">
+          <div className="flex gap-0.5 bg-surface2 border border-border rounded p-0.5">
             {CHART_PERIODS.map(p => (
               <button
                 key={p}
                 onClick={() => setChartPeriod(p)}
-                className={`text-xs px-3 py-1 rounded-md transition-colors capitalize ${
+                className={`text-xs px-2.5 py-0.5 rounded transition-colors capitalize ${
                   chartPeriod === p
-                    ? 'bg-notion-bg text-notion-text shadow-sm font-medium'
-                    : 'text-notion-secondary hover:text-notion-text'
+                    ? 'bg-surface text-ink font-medium border border-border'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
                 {p}
@@ -676,17 +916,11 @@ export default function TimeLog() {
           ? <div className="h-28 flex items-center justify-center text-sm text-notion-secondary">Loading…</div>
           : <BarChart data={chartBuckets} metric={chartMetric} />
         }
-      </motion.div>
+      </div>
 
       {/* Table */}
-      <motion.div
-        initial="hidden"
-        animate="visible"
-        custom={1}
-        variants={fadeUp}
-        className="border border-notion-border rounded-lg overflow-x-auto"
-      >
-        <table className="notion-table">
+      <div className="border border-border rounded-lg overflow-x-auto">
+        <table className="data-table">
           <thead>
             <tr>
               {!isViewer && (
@@ -798,7 +1032,9 @@ export default function TimeLog() {
             </tfoot>
           )}
         </table>
-      </motion.div>
+      </div>
+      </>
+      )}
 
       <Modal open={showModal} onClose={() => { setShowModal(false); setEditing(null); }} title={editing?.id ? 'Edit Time Entry' : 'New Time Entry'} size="lg">
         <EntryForm

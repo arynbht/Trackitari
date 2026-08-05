@@ -75,7 +75,7 @@ export default function ViewerRedeem() {
     ? (redeemData.businessName || redeemData.ownerName || redeemData.linkName || 'this')
     : 'this';
 
-  const inputCls = 'w-full px-3 py-2.5 text-sm border border-notion-border rounded-xl bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent placeholder:text-notion-secondary/50';
+  const inputCls = 'w-full px-3 py-2.5 text-sm border border-notion-border rounded bg-surface text-ink focus:outline-none focus:border-accent transition-colors';
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-notion-bg p-4">

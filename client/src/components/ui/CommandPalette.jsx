@@ -155,10 +155,10 @@ export default function CommandPalette({ isOpen, onClose }) {
 
         {/* Modal Window */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: -10 }}
+          initial={{ opacity: 0, scale: 0.95, y: -12 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: -10 }}
-          transition={{ duration: 0.15 }}
+          exit={{ opacity: 0, scale: 0.96, y: -8 }}
+          transition={{ duration: 0.2 }}
           className="relative w-full max-w-2xl bg-notion-sidebar border border-notion-border rounded-2xl shadow-2xl overflow-hidden z-10 flex flex-col max-h-[80vh]"
         >
           {/* Input Bar */}

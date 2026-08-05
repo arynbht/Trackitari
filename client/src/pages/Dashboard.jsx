@@ -1,415 +1,425 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar
+  ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid
 } from 'recharts';
-import { dashboard, settings as settingsApi } from '../utils/api.js';
-import { formatCurrency, formatDate, formatHours } from '../utils/formatters.js';
-import Breadcrumb from '../components/layout/Breadcrumb.jsx';
-import { fadeUp, staggerContainer, VIEWPORT } from '../utils/motion.js';
-import { useAuth } from '../context/AuthContext.jsx';
 import {
-  Clock, DollarSign, FileText, Users,
-  ArrowRight, Calendar, AlertCircle,
-  CheckCircle2, Flame, PlayCircle, PlusCircle, Activity,
-  FolderOpen, CreditCard, TrendingUp, AlertTriangle, PieChart
+  Clock, DollarSign, TrendingUp, FileText, Users, CreditCard, AlertTriangle, ArrowRight
 } from 'lucide-react';
+import { dashboard, settings as settingsApi } from '../utils/api.js';
+import { formatCurrency, formatDate } from '../utils/formatters.js';
 
-function StatCard({ label, value, sub, color, icon: Icon, custom, badge }) {
-  const colors = {
-    blue: 'bg-gradient-to-br from-blue-500/5 to-blue-500/10 border-blue-500/20 text-blue-700 dark:text-blue-400',
-    orange: 'bg-gradient-to-br from-orange-500/5 to-orange-500/10 border-orange-500/20 text-orange-700 dark:text-orange-400',
-    green: 'bg-gradient-to-br from-emerald-500/5 to-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-400',
-    amber: 'bg-gradient-to-br from-amber-500/5 to-amber-500/10 border-amber-500/20 text-amber-700 dark:text-amber-400',
-    purple: 'bg-gradient-to-br from-purple-500/5 to-purple-500/10 border-purple-500/20 text-purple-700 dark:text-purple-400',
-    indigo: 'bg-gradient-to-br from-indigo-500/5 to-indigo-500/10 border-indigo-500/20 text-indigo-700 dark:text-indigo-400',
-  };
-
-  const iconColors = {
-    blue: 'bg-blue-500/10 text-blue-500',
-    orange: 'bg-orange-500/10 text-orange-500',
-    green: 'bg-emerald-500/10 text-emerald-500',
-    amber: 'bg-amber-500/10 text-amber-500',
-    purple: 'bg-purple-500/10 text-purple-500',
-    indigo: 'bg-indigo-500/10 text-indigo-500',
-  };
-
+// ── Recharts tooltip ──────────────────────────────────────────────────────
+function ChartTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
   return (
-    <motion.div
-      variants={fadeUp}
-      custom={custom}
-      className={`card-lift relative overflow-hidden rounded-2xl border p-5 backdrop-blur-sm bg-notion-sidebar ${colors[color]}`}
-    >
-      <div className="flex items-center justify-between mb-3 relative z-10">
-        <p className="text-xs font-bold uppercase tracking-wider text-notion-secondary">{label}</p>
-        <div className={`p-2 rounded-xl shadow-sm ${iconColors[color]}`}>
-          <Icon size={18} strokeWidth={2.2} />
-        </div>
-      </div>
-      <div className="relative z-10 flex items-baseline justify-between">
-        <div>
-          <p className="text-3xl font-extrabold tracking-tight text-notion-text mb-1 font-mono">{value}</p>
-          {sub && <p className="text-xs font-medium text-notion-secondary">{sub}</p>}
-        </div>
-        {badge && (
-          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-notion-hover border border-notion-border text-notion-text">
-            {badge}
-          </span>
-        )}
-      </div>
-
-      <div className="absolute -right-8 -top-8 w-28 h-28 bg-white/20 dark:bg-white/5 rounded-full blur-2xl opacity-50 z-0 pointer-events-none" />
-    </motion.div>
+    <div className="bg-surface border border-border rounded px-3 py-2 shadow-menu text-xs font-sans">
+      <p className="text-muted mb-0.5">{label}</p>
+      <p className="font-mono font-semibold text-ink">
+        ${(payload[0]?.value ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+      </p>
+    </div>
   );
 }
 
-function timeOfDayGreeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Good morning';
-  if (hour < 18) return 'Good afternoon';
+// ── Greeting based on time of day ────────────────────────────────────────
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
   return 'Good evening';
 }
 
-// Custom tooltip for Recharts performance graph
-function CustomChartTooltip({ active, payload, label }) {
-  if (active && payload && payload.length) {
-    return (
-      <div className="bg-notion-sidebar border border-notion-border rounded-xl p-3 shadow-xl text-xs space-y-1">
-        <p className="font-bold text-notion-text">{label}</p>
-        <p className="text-orange-500 font-semibold">
-          Hours Logged: <span className="font-mono">{payload[0]?.value} hrs</span>
-        </p>
-        {payload[1] && (
-          <p className="text-emerald-500 font-semibold">
-            Earnings: <span className="font-mono">${payload[1]?.value.toFixed(2)}</span>
+// ── Format seconds to HH:MM:SS ───────────────────────────────────────────
+function fmtTimer(s) {
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+}
+
+// ── Project budget health bar ────────────────────────────────────────────
+function BudgetRow({ proj }) {
+  const usedHours   = Number(proj.used_hours)   || 0;
+  const budgetHours = Number(proj.budget_amount) || 0;
+
+  // For hourly budgets
+  const isHourly = proj.budget_type === 'Hours';
+  const used     = isHourly ? usedHours  : (Number(proj.used_amount) || 0);
+  const total    = isHourly ? budgetHours : (Number(proj.budget_amount) || 0);
+  const pct      = total > 0 ? Math.min(Math.round((used / total) * 100), 100) : 0;
+  const threshold = Number(proj.budget_threshold) || 80;
+  const isOver    = pct >= 100;
+  const isNear    = pct >= threshold && !isOver;
+
+  const barColor = isOver ? 'bg-red-600' : isNear ? 'bg-amber-500' : 'bg-emerald-600';
+  const textColor = isOver ? 'text-red-700 dark:text-red-400'
+    : isNear ? 'text-amber-700 dark:text-amber-400'
+    : 'text-emerald-700 dark:text-emerald-400';
+
+  return (
+    <div className="py-3 border-b border-divider last:border-0">
+      <div className="flex items-start justify-between mb-2 gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-ink font-sans truncate">{proj.name}</p>
+          <p className="text-[11px] text-muted font-sans truncate">{proj.client_name}</p>
+        </div>
+        <div className="text-right flex-shrink-0">
+          <p className={`font-mono text-xs font-semibold ${textColor}`}>
+            {isHourly
+              ? `${usedHours.toFixed(1)} / ${budgetHours}h`
+              : `$${used.toLocaleString('en-US', { maximumFractionDigits: 0 })} / $${total.toLocaleString('en-US', { maximumFractionDigits: 0 })}`}
           </p>
-        )}
+          <p className="text-[10px] text-muted">{pct}%</p>
+        </div>
+      </div>
+      <div className="h-1 w-full bg-surface2 rounded-full overflow-hidden">
+        <motion.div
+          initial={{ width: 0 }}
+          animate={{ width: `${pct}%` }}
+          transition={{ duration: 0.6, ease: 'easeOut' }}
+          className={`h-full ${barColor}`}
+        />
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+export default function Dashboard() {
+  const [data, setData]       = useState(null);
+  const [settings, setSettings] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  // Live timer sync from localStorage (shared with TimeLog)
+  const [timerActive, setTimerActive]   = useState(false);
+  const [timerTask, setTimerTask]       = useState('');
+  const [timerClient, setTimerClient]   = useState('');
+  const [timerElapsed, setTimerElapsed] = useState(0);
+
+  // Fetch dashboard data
+  useEffect(() => {
+    Promise.all([
+      dashboard.get().catch(() => null),
+      settingsApi.get().catch(() => null),
+    ]).then(([d, s]) => {
+      setData(d);
+      setSettings(s);
+    }).finally(() => setLoading(false));
+  }, []);
+
+  // Sync timer state from localStorage every second
+  const syncTimer = () => {
+    try {
+      const raw = localStorage.getItem('invoiceos_active_timer');
+      if (raw) {
+        const t = JSON.parse(raw);
+        if (t.active && t.startTime) {
+          setTimerActive(true);
+          setTimerTask(t.task || '');
+          setTimerClient(t.clientName || '');
+          setTimerElapsed(Math.floor((Date.now() - t.startTime) / 1000));
+          return;
+        }
+      }
+    } catch (_) {}
+    setTimerActive(false);
+    setTimerElapsed(0);
+  };
+
+  useEffect(() => {
+    syncTimer();
+    const iv = setInterval(syncTimer, 1000);
+    window.addEventListener('storage', syncTimer);
+    window.addEventListener('timer-change', syncTimer);
+    return () => {
+      clearInterval(iv);
+      window.removeEventListener('storage', syncTimer);
+      window.removeEventListener('timer-change', syncTimer);
+    };
+  }, []);
+
+  // ── Derived data from API ─────────────────────────────────────────────
+  const workspaceName  = settings?.business_name || null;
+  const weekHours      = Number(data?.weekHours)     || 0;
+  const monthEarned    = Number(data?.monthEarned)   || 0;     // cents
+  const unbilledAmount = Number(data?.unbilledAmount)|| 0;     // cents
+  const unpaidAmount   = Number(data?.unpaidAmount)  || 0;     // cents
+  const activeClients  = Number(data?.activeClients) || 0;
+  const unbilledExpenses = Number(data?.unbilledExpensesCount) || 0;
+  const projectBudgets = data?.projectBudgets || [];
+  const weeklyTrends   = data?.weeklyTrends   || [];
+  const upcomingInvoices = data?.upcomingInvoices || [];
+  const todayEntries   = data?.todayEntries    || [];
+
+  // Format hours as h:mm
+  const formatHours = (h) => {
+    const hrs  = Math.floor(h);
+    const mins = Math.round((h - hrs) * 60);
+    return mins > 0 ? `${hrs}h ${String(mins).padStart(2,'0')}m` : `${hrs}h`;
+  };
+
+  // Format money from cents
+  const fmtMoney = (cents) =>
+    `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+
+  // ── Skeleton / Loading ────────────────────────────────────────────────
+  if (loading) {
+    return (
+      <div className="p-8 max-w-6xl mx-auto">
+        <div className="h-6 w-48 bg-surface2 rounded mb-2 animate-pulse" />
+        <div className="h-4 w-32 bg-surface2 rounded mb-8 animate-pulse" />
+        <div className="grid grid-cols-3 gap-8 mb-8">
+          {[0,1,2].map(i => (
+            <div key={i} className="h-20 bg-surface2 rounded animate-pulse" />
+          ))}
+        </div>
       </div>
     );
   }
-  return null;
-}
-
-export default function Dashboard() {
-  const { auth } = useAuth();
-  const [data, setData] = useState(null);
-  const [name, setName] = useState('');
-  const [businessName, setBusinessName] = useState('');
-  const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
-
-  const isViewer = auth?.role === 'viewer';
-  const isMember = auth?.role === 'member';
-
-  useEffect(() => {
-    Promise.all([
-      dashboard.get().catch(() => ({})),
-      settingsApi.get().catch(() => ({}))
-    ])
-      .then(([dashboardData, settings]) => {
-        setData(dashboardData);
-        setName(settings.your_name || '');
-        setBusinessName(settings.business_name || '');
-      })
-      .finally(() => setLoading(false));
-  }, []);
-
-  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-
-  if (loading) return (
-    <div className="flex items-center justify-center h-full min-h-[50vh] text-notion-secondary animate-pulse gap-2">
-      <Activity size={20} className="animate-spin" /> Loading dashboard...
-    </div>
-  );
 
   return (
-    <motion.div className="max-w-6xl mx-auto pb-12" initial="hidden" animate="visible" variants={staggerContainer}>
-      <Breadcrumb items={[{ label: 'Overview' }]} />
+    <div className="p-6 md:p-8 max-w-6xl mx-auto">
 
-      {/* Header Greeting */}
-      <motion.div custom={0} variants={fadeUp} className="flex flex-col md:flex-row md:items-end justify-between mb-8 mt-2 gap-4">
+      {/* ─── PAGE HEADER ─────────────────────────────────────────────── */}
+      <div className="flex items-start justify-between gap-4 mb-8">
         <div>
-          <p className="text-xs font-semibold text-notion-secondary mb-1 flex items-center gap-1.5 uppercase tracking-wider">
-            <Calendar size={14} className="text-orange-500" /> {today}
-          </p>
-          <h1 className="text-3xl sm:text-4xl font-serif font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-notion-text via-notion-text to-notion-secondary">
-            {timeOfDayGreeting()}{name ? `, ${name.split(' ')[0]}` : ''}
+          <h1 className="text-ink" style={{ fontFamily: 'Fraunces, Georgia, serif', fontSize: '1.375rem', fontWeight: 600, lineHeight: 1.25 }}>
+            {greeting()}
+            {workspaceName && <span className="text-muted font-serif font-normal">, {workspaceName}</span>}
           </h1>
-          <p className="text-sm text-notion-secondary mt-1">Here is your executive overview for work, billing, and project health.</p>
+          <p className="text-muted font-sans mt-1" style={{ fontSize: '13px' }}>
+            {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+          </p>
         </div>
-        {!isViewer && (
-          <div className="flex flex-wrap gap-2">
-            <button onClick={() => navigate('/time-log')} className="btn-primary hover:scale-105 transition-transform duration-200 shadow-sm text-xs py-2 px-3.5">
-              <PlayCircle size={15} /> Log Time
-            </button>
-            <button onClick={() => navigate('/invoices')} className="btn-ghost hover:scale-105 transition-transform duration-200 border border-notion-border bg-notion-sidebar shadow-sm text-xs py-2 px-3.5">
-              <PlusCircle size={15} /> New Invoice
-            </button>
-            <button onClick={() => navigate('/expenses')} className="btn-ghost hover:scale-105 transition-transform duration-200 border border-notion-border bg-notion-sidebar shadow-sm text-xs py-2 px-3.5">
-              <CreditCard size={15} /> Add Expense
-            </button>
+
+        {/* Live timer indicator */}
+        {timerActive && (
+          <div className="flex items-center gap-2.5 px-3 py-1.5 border border-border rounded bg-surface font-sans text-xs">
+            <span className="relative flex h-1.5 w-1.5 flex-shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-60" />
+              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-accent" />
+            </span>
+            <span className="font-mono font-semibold text-ink">{fmtTimer(timerElapsed)}</span>
+            {(timerTask || timerClient) && (
+              <span className="text-muted truncate max-w-[160px]">
+                {[timerTask, timerClient].filter(Boolean).join(' · ')}
+              </span>
+            )}
           </div>
         )}
-      </motion.div>
+      </div>
 
-      {/* KPI Stats Grid */}
-      <motion.div variants={staggerContainer} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-8">
-        <StatCard label="This Week" value={formatHours(data?.weekHours)} sub="Logged hours" color="orange" icon={Clock} custom={0} />
-        <StatCard label="This Month" value={formatCurrency(data?.monthEarned)} sub="Billed revenue" color="green" icon={DollarSign} custom={1} />
-        <StatCard label="Unbilled" value={formatCurrency(data?.unbilledAmount)} sub="Time & expenses" color="indigo" icon={TrendingUp} custom={2} />
-        <StatCard label="Unpaid Invoices" value={data?.unpaidInvoices ?? 0} sub={data?.unpaidAmount ? formatCurrency(data.unpaidAmount) : 'Outstanding'} color="amber" icon={FileText} custom={3} />
-        <StatCard label="Clients / Projects" value={`${data?.activeClients ?? 0} / ${data?.activeProjectsCount ?? 0}`} sub="Active workspace" color="purple" icon={Users} custom={4} />
-        <StatCard label="Unbilled Expenses" value={data?.unbilledExpensesCount ?? 0} sub="Ready to bill" color="blue" icon={CreditCard} custom={5} />
-      </motion.div>
+      {/* ─── PRIMARY KPIs ─────────────────────────────────────────────── */}
+      {/* Three primary metrics at full visual weight, no cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-0 border border-border rounded-lg bg-surface overflow-hidden mb-8">
+        <div className="px-6 py-5 sm:border-r border-border">
+          <p className="metric-label mb-2">This week</p>
+          <p className="metric-value">{formatHours(weekHours)}</p>
+          <p className="metric-sub mt-1">hours logged</p>
+        </div>
+        <div className="px-6 py-5 border-t sm:border-t-0 sm:border-r border-border">
+          <p className="metric-label mb-2">This month</p>
+          <p className="metric-value">{fmtMoney(monthEarned)}</p>
+          <p className="metric-sub mt-1">revenue</p>
+        </div>
+        <div className="px-6 py-5 border-t sm:border-t-0 border-border">
+          <p className="metric-label mb-2">Outstanding</p>
+          <p className="metric-value">{fmtMoney(unpaidAmount)}</p>
+          <p className="metric-sub mt-1">in unpaid invoices</p>
+        </div>
+      </div>
 
-      {/* Analytics & Performance Graph Section */}
-      {!isViewer && (data?.weeklyTrends || []).length > 0 && (
-        <motion.div
-          variants={fadeUp}
-          className="mb-8 card-lift bg-notion-sidebar rounded-2xl border border-notion-border p-6 shadow-sm relative overflow-hidden"
-        >
-          <div className="flex items-center justify-between mb-6">
+      {/* ─── SECONDARY KPIs ───────────────────────────────────────────── */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-8">
+        <div>
+          <p className="metric-label mb-1">Unbilled work</p>
+          <p className="font-mono text-ink font-semibold" style={{ fontSize: '1.1rem' }}>
+            {fmtMoney(unbilledAmount)}
+          </p>
+        </div>
+        <div>
+          <p className="metric-label mb-1">Active clients</p>
+          <p className="font-mono text-ink font-semibold" style={{ fontSize: '1.1rem' }}>
+            {activeClients}
+          </p>
+        </div>
+        <div>
+          <p className="metric-label mb-1">Unbilled expenses</p>
+          <p className="font-mono text-ink font-semibold" style={{ fontSize: '1.1rem' }}>
+            {unbilledExpenses === 0 ? '—' : unbilledExpenses}
+          </p>
+        </div>
+      </div>
+
+      <div className="h-px bg-divider mb-8" />
+
+      {/* ─── MAIN BODY ────────────────────────────────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+        {/* Earnings trend chart — 2 columns */}
+        <div className="lg:col-span-2">
+          <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="font-serif font-bold text-notion-text text-lg flex items-center gap-2">
-                <TrendingUp size={18} className="text-orange-500" /> Weekly Activity & Earnings Trend
+              <h2 className="font-sans font-semibold text-ink" style={{ fontSize: '13px' }}>
+                7-Day Earnings
               </h2>
-              <p className="text-xs text-notion-secondary">Daily hours logged and earned revenue over the last 7 days.</p>
+              <p className="text-muted font-sans" style={{ fontSize: '12px' }}>Daily billable revenue, last 7 days</p>
             </div>
-            <Link to="/reports" className="text-xs font-semibold text-orange-600 dark:text-orange-400 hover:underline flex items-center gap-1">
-              View Detailed Reports <ArrowRight size={13} />
-            </Link>
           </div>
 
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data.weeklyTrends} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="colorHours" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#ea580c" stopOpacity={0.4}/>
-                    <stop offset="95%" stopColor="#ea580c" stopOpacity={0}/>
-                  </linearGradient>
-                  <linearGradient id="colorEarnings" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.4}/>
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.1} />
-                <XAxis dataKey="day" stroke="currentColor" className="text-[11px] text-notion-secondary" />
-                <YAxis stroke="currentColor" className="text-[11px] text-notion-secondary" />
-                <Tooltip content={<CustomChartTooltip />} />
-                <Area type="monotone" dataKey="hours" name="Hours" stroke="#ea580c" strokeWidth={2.5} fillOpacity={1} fill="url(#colorHours)" />
-                <Area type="monotone" dataKey="earnings" name="Earnings ($)" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorEarnings)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </motion.div>
-      )}
-
-      {/* 2-Column Content Layout */}
-      <div className="grid lg:grid-cols-3 gap-6">
-
-        {/* Column 1 & 2: Today's Focus & Budget Monitor */}
-        <div className="lg:col-span-2 space-y-6">
-
-          {/* Today's Focus */}
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={VIEWPORT}
-            variants={fadeUp}
-            className="card-lift bg-notion-sidebar rounded-2xl border border-notion-border shadow-sm overflow-hidden"
-          >
-            <div className="px-6 py-4 border-b border-notion-border flex items-center justify-between bg-notion-bg/40">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 bg-orange-500/10 text-orange-500 rounded-lg">
-                  <Flame size={18} />
-                </div>
-                <div>
-                  <h2 className="font-serif font-bold text-notion-text text-base">Today's Focus</h2>
-                  <p className="text-xs text-notion-secondary">Time logged for today's tasks</p>
-                </div>
+          {weeklyTrends.length > 0 ? (
+            <div className="h-52">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={weeklyTrends} margin={{ top: 4, right: 4, left: -24, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="earningsGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%"  stopColor="#A34305" stopOpacity={0.15} />
+                      <stop offset="95%" stopColor="#A34305" stopOpacity={0}    />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid stroke="var(--color-divider)" strokeDasharray="2 4" vertical={false} />
+                  <XAxis
+                    dataKey="day"
+                    stroke="var(--color-muted)"
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <YAxis
+                    stroke="var(--color-muted)"
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(v) => `$${v}`}
+                  />
+                  <Tooltip content={<ChartTooltip />} />
+                  <Area
+                    type="monotone"
+                    dataKey="earnings"
+                    stroke="var(--color-accent)"
+                    strokeWidth={1.5}
+                    fill="url(#earningsGrad)"
+                    dot={false}
+                    activeDot={{ r: 3, fill: 'var(--color-accent)', strokeWidth: 0 }}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="h-52 flex items-center justify-center">
+              <div className="empty-state py-8">
+                <p style={{ fontSize: '12px' }}>No time entries in the last 7 days.</p>
+                <Link to="/time-log" className="btn btn-secondary btn-sm mt-3 inline-flex">
+                  Log time
+                </Link>
               </div>
-              <Link to="/time-log" className="text-xs font-semibold text-orange-600 dark:text-orange-400 hover:text-orange-700 flex items-center gap-1 group">
-                Open Time Log <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
+            </div>
+          )}
+
+          {/* Today's entries */}
+          {todayEntries.length > 0 && (
+            <div className="mt-6">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="font-sans font-semibold text-ink" style={{ fontSize: '13px' }}>Today</h2>
+                <Link to="/time-log" className="text-xs text-muted hover:text-ink font-sans flex items-center gap-0.5 transition-colors">
+                  View all <ArrowRight size={11} />
+                </Link>
+              </div>
+              <div className="border border-border rounded-lg bg-surface overflow-hidden">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Task</th>
+                      <th>Client</th>
+                      <th className="col-num">Hours</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {todayEntries.slice(0, 5).map((entry) => (
+                      <tr key={entry.id}>
+                        <td className="font-medium truncate max-w-[160px]">
+                          {entry.task || entry.description || '—'}
+                        </td>
+                        <td className="col-muted">{entry.client_name || '—'}</td>
+                        <td className="col-num font-mono">{Number(entry.hours || 0).toFixed(2)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Right column: Budget health + Upcoming invoices */}
+        <div className="space-y-6">
+
+          {/* Project budget health */}
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="font-sans font-semibold text-ink" style={{ fontSize: '13px' }}>
+                Budget Health
+              </h2>
+              <Link to="/clients" className="text-xs text-muted hover:text-ink font-sans flex items-center gap-0.5 transition-colors">
+                Projects <ArrowRight size={11} />
               </Link>
             </div>
 
-            <div className="p-3">
-              {(data?.todayEntries || []).length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-8 text-notion-secondary">
-                  <Clock size={36} className="mb-2 opacity-20 text-orange-500" />
-                  <p className="text-xs font-semibold text-notion-text">No time logged yet today.</p>
-                  <p className="text-xs text-notion-secondary mb-3">Start a stopwatch or log a manual entry.</p>
-                  <button onClick={() => navigate('/time-log')} className="btn-primary text-xs py-1.5 px-3">
-                    <PlayCircle size={14} /> Start Timer
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  {data.todayEntries.map((entry) => (
-                    <div key={entry.id} className="group flex items-center justify-between p-3 rounded-xl hover:bg-notion-hover transition-colors">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-orange-500/10 text-orange-600 dark:text-orange-400 flex items-center justify-center font-bold text-xs border border-orange-500/20">
-                          {(entry.client_name || 'N/A').substring(0, 2).toUpperCase()}
-                        </div>
-                        <div>
-                          <p className="text-xs font-bold text-notion-text group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">{entry.task || entry.project || 'Uncategorized Task'}</p>
-                          <p className="text-[11px] font-medium text-notion-secondary">{entry.client_name || 'No Client'}</p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-xs font-bold text-notion-text font-mono">{formatHours(entry.hours)} <span className="text-[10px] font-normal text-notion-secondary">hrs</span></p>
-                        <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 font-mono">{formatCurrency(entry.amount)}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </motion.div>
-
-          {/* Project Budget Health Bar Monitor */}
-          {!isViewer && (data?.projectBudgets || []).length > 0 && (
-            <motion.div
-              initial="hidden"
-              whileInView="visible"
-              viewport={VIEWPORT}
-              variants={fadeUp}
-              className="card-lift bg-notion-sidebar rounded-2xl border border-notion-border shadow-sm p-6"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h2 className="font-serif font-bold text-notion-text text-base flex items-center gap-2">
-                    <PieChart size={18} className="text-purple-500" /> Project Budget Health
-                  </h2>
-                  <p className="text-xs text-notion-secondary">Monitor project burn rate against budgeted thresholds.</p>
-                </div>
-                <Link to="/clients" className="text-xs font-semibold text-purple-600 dark:text-purple-400 hover:underline">
-                  Manage Projects
+            {projectBudgets.length > 0 ? (
+              <div>
+                {projectBudgets.map((proj) => (
+                  <BudgetRow key={proj.id} proj={proj} />
+                ))}
+              </div>
+            ) : (
+              <div className="empty-state py-6">
+                <p style={{ fontSize: '12px' }}>No active projects with budgets.</p>
+                <Link to="/clients" className="btn btn-secondary btn-sm mt-2 inline-flex">
+                  Set up projects
                 </Link>
               </div>
+            )}
+          </div>
 
-              <div className="space-y-4">
-                {data.projectBudgets.map((proj) => {
-                  const isHours = proj.budget_type === 'Hours';
-                  const limit = proj.budget_amount || 1;
-                  const current = isHours ? (proj.used_hours || 0) : ((proj.used_amount || 0) / 100);
-                  const pct = Math.min(100, Math.round((current / limit) * 100));
-                  const isOver = pct >= 100;
-                  const isNear = pct >= (proj.budget_threshold || 80);
-
-                  const barColor = isOver ? 'bg-red-500' : isNear ? 'bg-amber-500' : 'bg-emerald-500';
-
-                  return (
-                    <div key={proj.id} className="space-y-1.5">
-                      <div className="flex justify-between text-xs font-medium">
-                        <span className="text-notion-text font-bold">{proj.name} <span className="text-notion-secondary font-normal">({proj.client_name || 'Client'})</span></span>
-                        <span className="font-mono text-notion-secondary">
-                          {isHours ? `${current.toFixed(1)} / ${limit} hrs` : `${formatCurrency(current * 100)} / ${formatCurrency(limit * 100)}`} ({pct}%)
-                        </span>
-                      </div>
-                      <div className="w-full h-2 rounded-full bg-notion-hover overflow-hidden">
-                        <div className={`h-full rounded-full transition-all duration-500 ${barColor}`} style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
+          {/* Upcoming invoices */}
+          {upcomingInvoices.length > 0 && (
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="font-sans font-semibold text-ink" style={{ fontSize: '13px' }}>
+                  Due Soon
+                </h2>
+                <Link to="/invoices" className="text-xs text-muted hover:text-ink font-sans flex items-center gap-0.5 transition-colors">
+                  Invoices <ArrowRight size={11} />
+                </Link>
               </div>
-            </motion.div>
+              <div className="space-y-2">
+                {upcomingInvoices.slice(0, 4).map((inv) => (
+                  <div key={inv.id} className="flex items-center justify-between py-2 border-b border-divider last:border-0 gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-ink font-sans truncate">
+                        {inv.client_name || 'Unknown client'}
+                      </p>
+                      <p className="text-[11px] text-muted">Due {formatDate(inv.due_date)}</p>
+                    </div>
+                    <div className="flex-shrink-0 flex items-center gap-2">
+                      {inv.status === 'Overdue' && (
+                        <AlertTriangle size={12} className="text-red-500 flex-shrink-0" />
+                      )}
+                      <span className="font-mono text-xs font-semibold text-ink">
+                        {formatCurrency(inv.total)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
 
         </div>
-
-        {/* Column 3: Action Needed & Invoices */}
-        <div className="space-y-6">
-
-          {/* Action Needed Card */}
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={VIEWPORT}
-            variants={fadeUp}
-            className="card-lift bg-notion-sidebar rounded-2xl border border-notion-border shadow-sm overflow-hidden"
-          >
-            <div className="px-6 py-4 border-b border-notion-border flex items-center justify-between bg-notion-bg/40">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 bg-amber-500/10 text-amber-500 rounded-lg">
-                  <AlertCircle size={18} />
-                </div>
-                <h2 className="font-serif font-bold text-notion-text text-base">Action Needed</h2>
-              </div>
-              <Link to="/invoices" className="text-xs font-semibold text-amber-600 dark:text-amber-400 hover:text-amber-700 flex items-center gap-1 group">
-                All Invoices <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
-              </Link>
-            </div>
-
-            <div className="p-3">
-              {(data?.upcomingInvoices || []).length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-8 text-notion-secondary">
-                  <CheckCircle2 size={36} className="mb-2 opacity-20 text-emerald-500" />
-                  <p className="text-xs font-semibold text-notion-text">All caught up!</p>
-                  <p className="text-xs text-notion-secondary">No invoices due within the next 7 days.</p>
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  {data.upcomingInvoices.map((inv) => {
-                    const isOverdue = inv.status === 'Overdue';
-                    return (
-                      <Link
-                        key={inv.id}
-                        to="/invoices"
-                        className="group flex items-center justify-between p-3 rounded-xl hover:bg-notion-hover transition-colors"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${isOverdue ? 'bg-red-500 animate-pulse' : 'bg-amber-400'}`} />
-                          <div>
-                            <p className="text-xs font-bold text-notion-text group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">{inv.invoice_number}</p>
-                            <p className="text-[11px] font-medium text-notion-secondary">{inv.client_name}</p>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <p className="text-xs font-bold text-notion-text font-mono">{formatCurrency(inv.total)}</p>
-                          <p className={`text-[10px] font-semibold mt-0.5 ${isOverdue ? 'text-red-500 bg-red-500/10 px-1.5 py-0.5 rounded' : 'text-notion-secondary'}`}>
-                            {isOverdue ? 'Overdue' : `Due ${formatDate(inv.due_date)}`}
-                          </p>
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </motion.div>
-
-          {/* Quick Shortcuts Card */}
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={VIEWPORT}
-            variants={fadeUp}
-            className="card-lift bg-notion-sidebar rounded-2xl border border-notion-border p-5 shadow-sm space-y-3"
-          >
-            <h3 className="text-xs font-bold uppercase tracking-wider text-notion-secondary">Quick Shortcuts</h3>
-            <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
-              <button onClick={() => navigate('/time-log')} className="p-3 rounded-xl bg-notion-hover hover:bg-orange-500/10 hover:text-orange-500 transition-colors flex items-center gap-2 text-left">
-                <Clock size={16} className="text-orange-500" /> Log Time
-              </button>
-              <button onClick={() => navigate('/invoices')} className="p-3 rounded-xl bg-notion-hover hover:bg-emerald-500/10 hover:text-emerald-500 transition-colors flex items-center gap-2 text-left">
-                <FileText size={16} className="text-emerald-500" /> New Invoice
-              </button>
-              <button onClick={() => navigate('/expenses')} className="p-3 rounded-xl bg-notion-hover hover:bg-purple-500/10 hover:text-purple-500 transition-colors flex items-center gap-2 text-left">
-                <CreditCard size={16} className="text-purple-500" /> Log Expense
-              </button>
-              <button onClick={() => navigate('/reports')} className="p-3 rounded-xl bg-notion-hover hover:bg-blue-500/10 hover:text-blue-500 transition-colors flex items-center gap-2 text-left">
-                <TrendingUp size={16} className="text-blue-500" /> Reports
-              </button>
-            </div>
-          </motion.div>
-
-        </div>
-
       </div>
-    </motion.div>
+
+    </div>
   );
 }
