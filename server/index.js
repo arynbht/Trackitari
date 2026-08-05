@@ -95,7 +95,11 @@ if (process.env.NODE_ENV === 'production') {
   const path = require('path');
   const distPath = path.join(process.cwd(), 'client', 'dist');
   app.use(express.static(distPath));
-  app.get('*', (req, res) => {
+  // SPA fallback — only intercept page navigations, not asset requests.
+  // Without this guard, express.static misses (stale hash, wrong cwd, etc.) fall
+  // through here and the browser gets text/html for a <script type="module">.
+  app.get('*', (req, res, next) => {
+    if (req.path.includes('.')) return next();   // /assets/index-abc.js, .css, .woff2, etc.
     res.sendFile(path.join(distPath, 'index.html'));
   });
 }
