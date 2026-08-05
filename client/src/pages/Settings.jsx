@@ -84,14 +84,19 @@ export default function Settings() {
   const { auth } = useAuth();
   const isAdmin = auth?.role === 'admin';
 
+  // Settings loads once on mount — no dependency on isAdmin so it doesn't re-fire
+  // when the auth context resolves (which caused a double fetch, per PERF_AUDIT.md).
   useEffect(() => {
     settingsApi.get().then(data => {
       setForm(f => ({ ...f, ...data }));
       setLoading(false);
     });
-    if (isAdmin) {
-      integrationsApi.get().then(data => setIntegrations(i => ({ ...i, ...data }))).catch(() => {});
-    }
+  }, []);
+
+  // Integrations are admin-only; fires once when isAdmin first becomes true.
+  useEffect(() => {
+    if (!isAdmin) return;
+    integrationsApi.get().then(data => setIntegrations(i => ({ ...i, ...data }))).catch(() => {});
   }, [isAdmin]);
 
   async function handleSave(e) {

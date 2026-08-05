@@ -1,6 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const compression = require('compression');
 const { initDb } = require('./db/database');
 
 const app = express();
@@ -21,6 +22,7 @@ const corsOptions = process.env.NODE_ENV === 'production'
 // Start DB init immediately at cold-start; share the promise across all requests
 const dbReady = initDb();
 
+app.use(compression());
 app.use('/api', cors(corsOptions));
 
 // Stripe webhook requires raw body for signature verification — must come BEFORE express.json()

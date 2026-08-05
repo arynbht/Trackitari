@@ -534,6 +534,33 @@ async function migrateMultiTenancy() {
       time_entry_id INTEGER NOT NULL REFERENCES time_entries(id) ON DELETE CASCADE
     );
   `);
+
+  // Performance indexes — additive and idempotent (IF NOT EXISTS).
+  // SQLite does not auto-index foreign keys, so every FK join column needs one explicitly.
+  // Justified by PERF_AUDIT.md Phase 0 findings (2026-08-05).
+  await db.executeMultiple(`
+    CREATE INDEX IF NOT EXISTS idx_time_entries_account_date   ON time_entries(account_id, date);
+    CREATE INDEX IF NOT EXISTS idx_time_entries_account_status ON time_entries(account_id, status);
+    CREATE INDEX IF NOT EXISTS idx_time_entries_client_id      ON time_entries(client_id);
+    CREATE INDEX IF NOT EXISTS idx_time_entries_user_id        ON time_entries(user_id);
+    CREATE INDEX IF NOT EXISTS idx_time_entries_project_id     ON time_entries(project_id);
+    CREATE INDEX IF NOT EXISTS idx_clients_account_id          ON clients(account_id);
+    CREATE INDEX IF NOT EXISTS idx_projects_account_id         ON projects(account_id);
+    CREATE INDEX IF NOT EXISTS idx_expenses_account_id         ON expenses(account_id);
+    CREATE INDEX IF NOT EXISTS idx_expenses_client_id          ON expenses(client_id);
+    CREATE INDEX IF NOT EXISTS idx_invoices_account_status     ON invoices(account_id, status);
+    CREATE INDEX IF NOT EXISTS idx_invoices_account_due_date   ON invoices(account_id, due_date);
+    CREATE INDEX IF NOT EXISTS idx_invoices_client_id          ON invoices(client_id);
+    CREATE INDEX IF NOT EXISTS idx_report_tasks_report_id      ON report_tasks(report_id);
+    CREATE INDEX IF NOT EXISTS idx_attachments_report_id       ON attachments(report_id);
+    CREATE INDEX IF NOT EXISTS idx_estimates_account_id        ON estimates(account_id);
+    CREATE INDEX IF NOT EXISTS idx_meetings_account_id         ON meetings(account_id);
+    CREATE INDEX IF NOT EXISTS idx_activity_log_account_date   ON activity_log(account_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_tasks_project_id            ON tasks(project_id);
+    CREATE INDEX IF NOT EXISTS idx_project_assignments_user    ON project_assignments(user_id);
+    CREATE INDEX IF NOT EXISTS idx_invoice_payments_invoice_id ON invoice_payments(invoice_id);
+    CREATE INDEX IF NOT EXISTS idx_estimate_items_estimate_id  ON estimate_items(estimate_id);
+  `);
 }
 
 module.exports = { db, initDb, hashPassword };
