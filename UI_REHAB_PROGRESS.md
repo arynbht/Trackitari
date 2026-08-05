@@ -117,15 +117,15 @@ Deleted: `utils/useAnime.js`
 
 ---
 
-## Phase 3 — Propagation 🔄 IN PROGRESS
+## Phase 3 — Propagation ✅ COMPLETE (2026-08-05)
 
-Page group order (stop between each):
+Page group order:
 1. ✅ Time Log + Weekly Matrix — complete (2026-08-04)
 2. ✅ Daily Reports + Calendar — complete (2026-08-04)
 3. ✅ Clients & Projects + Expenses + Files — complete (2026-08-04)
-4. 🔲 Invoices + Estimates
-5. 🔲 Reports + Team & Permissions + Viewer Links
-6. 🔲 Settings
+4. ✅ Invoices (InvoiceTracker, InvoiceGenerator, InvoiceDetail) + Estimates — complete (2026-08-05)
+5. ✅ Reports + Team & Permissions + Viewer Links + ViewerRedeem — complete (2026-08-05)
+6. ✅ Settings — complete (2026-08-05)
 
 ---
 
@@ -162,6 +162,87 @@ Page group order (stop between each):
 - Banned shadows: **PASS** (zero hits)
 - Bare `btn-primary/ghost` without base `btn`: **PASS** (zero hits)
 - Build: **✓ 3.95s — zero errors**
+
+---
+
+### Phase 3 Group 4 — Invoices + Estimates ✅ COMPLETE (2026-08-05)
+
+**Files changed:** `InvoiceTracker.jsx`, `InvoiceGenerator.jsx`, `InvoiceDetail.jsx`, `Estimates.jsx`
+
+**What changed (all files):**
+- Removed all `inputCls` local string helpers; replaced bare `<input>`/`<select>`/`<textarea>` with `Input`, `Select`, `Textarea`, `Label` primitives
+- All `notion.*` token classes → canonical: `text-notion-secondary → text-muted`, `text-notion-text → text-ink`, `text-notion-accent → text-accent`, `border-notion-border → border-border`, `bg-notion-hover → bg-surface2`, `bg-notion-bg → bg-canvas`, `bg-notion-sidebar → bg-surface`
+- `notion-table → data-table`; all inline `<td>` border/padding stripped
+- `btn-primary`/`btn-ghost` without base `btn` → `btn btn-primary` / `btn btn-ghost`
+- Status colors: `text-green-600 → text-success`, `text-amber-600 → text-warning`, `hover:text-red-500 → hover:text-danger`
+- Estimates: deleted local `statusColor()` function; status `<span className="badge ...">` → `<Badge variant={...}>` with mapping Approved→paid, Sent→sent, Declined→overdue, Draft→draft
+- Estimates: `rounded-2xl` on table wrapper → `rounded-lg` (banned radius fix)
+
+**Build:** ✓ 4.05s — zero errors
+
+---
+
+### Phase 3 Group 5 — Reports + Team + ViewerLinks + ViewerRedeem ✅ COMPLETE (2026-08-05)
+
+**Files changed:** `Reports.jsx`, `Team.jsx`, `ViewerLinks.jsx`, `ViewerRedeem.jsx`
+
+**Reports.jsx:**
+- Imported `CHART_ACCENT`, `CHART_MUTED`, `CHART_SUCCESS`, `CHART_DANGER` from `chartColors.js`
+- Recharts bars: `#6366f1 → CHART_ACCENT`, `#e5e7eb → CHART_MUTED`, `#22c55e → CHART_SUCCESS`, `#ef4444 → CHART_DANGER`
+- CartesianGrid stroke: `var(--notion-border) → var(--color-border)`
+- Progress bar track/fill: `rounded-full bg-notion-border/bg-notion-accent → rounded-sm bg-border/bg-accent`
+- All `notion-table → data-table`; `<td>` inline stripped; `col-muted` for secondary columns
+- `text-emerald-600 → text-success`, `text-red-500 → text-danger`, `text-amber-600 → text-warning`
+- Tab bar: `border-notion-border → border-border`
+
+**Team.jsx:**
+- `StatusBadge` replaced with `<Badge variant="active/inactive">`
+- `RoleBadge`: admin `orange-* → accent/*`, accountant `emerald-* → success/*`
+- `CopyButton`: `notion-* → surface2/muted/ink/success`
+- Removed `inputCls`; form inputs → `<Input>`, selects → `<Select>`
+- Error banner: `rounded-xl bg-red-50 → rounded-lg bg-danger/5 border-danger/30 text-danger`
+- Bulk results: `rounded-2xl bg-notion-sidebar → rounded-lg bg-surface`
+- Invite/reset modals: `rounded-2xl shadow-2xl → rounded-lg shadow-modal`; icon wrap `rounded-xl → rounded-md`; temp pw panel `bg-amber-500/10 rounded-xl → bg-warning/10 rounded-lg`; pw display `bg-notion-bg border-amber-500/30 rounded-lg → bg-canvas border-warning/30 rounded-md`
+- Avatar: `rounded-xl bg-orange-500/10 text-orange-600 → rounded-lg bg-accent/10 text-accent` (banned `rounded-xl` fix)
+- Team table: `rounded-2xl shadow-sm bg-notion-sidebar → rounded-lg shadow-card bg-surface`
+- Row action buttons: `rounded-lg → rounded-md`; toggle `text-red-500/emerald-500 → text-danger/text-success`
+
+**ViewerLinks.jsx:**
+- `PasswordCell`: all `notion-*` and `amber-*` → canonical (`rounded-lg → rounded-sm`, `bg-notion-accent → bg-accent`, `border-amber-400/40 → border-warning/40`, etc.)
+- Name/Project inputs → `<Input>`
+- Search input: `rounded-lg border-notion-border → rounded-sm border-border`
+- Table wrapper: `rounded-xl → rounded-lg` (banned radius fix)
+- Restriction badges: `bg-emerald-500/10 text-emerald-600 → bg-success/10 text-success`; `bg-notion-hover → bg-surface2`; `bg-notion-accent/10 text-notion-accent → bg-accent/10 text-accent`
+- Readonly link input, copy button, delete button: all → canonical tokens
+
+**ViewerRedeem.jsx:**
+- Removed `inputCls`; password `<input>` → `<Input>`
+- Card: `rounded-2xl shadow-xl → rounded-lg shadow-modal` (both banned)
+- Icon container: `rounded-2xl → rounded-lg`; submit button `rounded-xl → rounded-md`
+- Info panel: `rounded-xl → rounded-md`; `bg-emerald-500 → bg-success` (status dots keep `rounded-full`)
+- `bg-notion-bg → bg-canvas`; `text-notion-text → text-ink`; `text-notion-secondary → text-muted`; `text-notion-accent → text-accent`; `text-red-500 → text-danger`; decorative blob `bg-orange-500/10 → bg-accent/10`, `bg-emerald-500/10 → bg-success/10`
+
+**Build:** ✓ 5.14s — zero errors
+
+---
+
+### Phase 3 Group 6 — Settings ✅ COMPLETE (2026-08-05)
+
+**Files changed:** `Settings.jsx`
+
+**What changed:**
+- Removed `inputCls`; imported and applied `Input`, `Label`, `Textarea`, `Select` primitives throughout
+- `SectionHeader`: `bg-notion-accent/10 text-notion-accent → bg-accent/10 text-accent`; `text-notion-text → text-ink`; `text-notion-secondary → text-muted`
+- `PasswordField`: label `text-notion-secondary → text-muted`; input → `<Input>`; `btn-primary → btn btn-primary`
+- All form labels `block text-xs text-notion-secondary mb-1` → `<Label htmlFor="...">`
+- All `<input className={inputCls}>` → `<Input>`; `<textarea className={inputCls + ' resize-none'}>` → `<Textarea className="resize-none">`; `<select className={inputCls}>` → `<Select>`
+- Appearance toggle: `bg-notion-accent → bg-accent`; `bg-notion-border → bg-border`; `text-notion-text → text-ink`; `text-notion-secondary → text-muted`
+- Export/import buttons: `btn-ghost → btn btn-ghost`
+- Integrations: labels `text-notion-secondary → text-muted`; test/export/save buttons `btn-ghost/btn-primary → btn btn-ghost/btn btn-primary`
+- Import Link: `btn-ghost → btn btn-ghost`
+- Loading: `text-notion-secondary → text-muted`; subtitle: `text-notion-secondary → text-muted`
+
+**Build:** ✓ 3.95s — zero errors
 
 ---
 

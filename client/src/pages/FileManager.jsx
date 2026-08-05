@@ -1,11 +1,9 @@
 import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
 import { FileText, Image, FileSpreadsheet, File, Paperclip, Archive, ExternalLink, X } from 'lucide-react';
 import { files as filesApi } from '../utils/api.js';
 import { formatDate } from '../utils/formatters.js';
 import Breadcrumb from '../components/layout/Breadcrumb.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
-import { fadeUp } from '../utils/motion.js';
 
 function formatSize(bytes) {
   if (!bytes) return '—';
@@ -64,7 +62,7 @@ export default function FileManager() {
   return (
     <div>
       <Breadcrumb items={[{ label: 'Files' }]} />
-      <motion.div className="flex items-center justify-between mb-6" initial="hidden" animate="visible" variants={fadeUp}>
+      <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="page-title">Files</h1>
           <p className="text-xs text-muted">
@@ -75,7 +73,7 @@ export default function FileManager() {
           {uploading ? 'Uploading…' : '+ Upload file'}
           <input type="file" className="hidden" onChange={handleUpload} disabled={uploading} />
         </label>
-      </motion.div>
+      </div>
 
       <div className="border border-border rounded-lg overflow-x-auto">
         <table className="data-table">

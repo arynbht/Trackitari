@@ -6,7 +6,7 @@ import { formatCurrency, formatDate, todayISO } from '../utils/formatters.js';
 import Breadcrumb from '../components/layout/Breadcrumb.jsx';
 import Modal from '../components/ui/Modal.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
-import { fadeUp, staggerContainer } from '../utils/motion.js';
+import { fadeUp } from '../utils/motion.js';
 import { Input, Label, Textarea } from '../components/ui/Input.jsx';
 import { Select } from '../components/ui/Select.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
@@ -258,7 +258,7 @@ export default function Estimates() {
   };
 
   return (
-    <motion.div initial="hidden" animate="visible" variants={staggerContainer}>
+    <div>
       <Breadcrumb items={[{ label: 'Estimates' }]} />
       <div className="flex items-center justify-between mb-6">
         <h1 className="page-title">Estimates</h1>
@@ -266,7 +266,7 @@ export default function Estimates() {
       </div>
 
       {/* Stats */}
-      <motion.div variants={fadeUp} className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+      <motion.div initial="hidden" animate="visible" variants={fadeUp} className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
         {[
           { label: 'Total', value: stats.total },
           { label: 'Draft', value: stats.draft },
@@ -281,7 +281,7 @@ export default function Estimates() {
       </motion.div>
 
       {/* Table */}
-      <motion.div variants={fadeUp} className="border border-border rounded-lg overflow-hidden overflow-x-auto">
+      <motion.div initial="hidden" animate="visible" variants={fadeUp} className="border border-border rounded-lg overflow-hidden overflow-x-auto">
         {loading ? (
           <div className="py-12 text-center text-muted animate-pulse">Loading…</div>
         ) : list.length === 0 ? (
@@ -354,6 +354,6 @@ export default function Estimates() {
       <Modal open={showModal} onClose={() => { setShowModal(false); setEditing(null); }} title={editing?.id ? 'Edit Estimate' : 'New Estimate'} size="xl">
         <EstimateBuilder initial={editing || null} clients={clients} onSave={handleSave} onClose={() => { setShowModal(false); setEditing(null); }} />
       </Modal>
-    </motion.div>
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import Sidebar from './Sidebar.jsx';
 import Header from './Header.jsx';
 import CommandPalette from '../ui/CommandPalette.jsx';
@@ -51,9 +52,15 @@ export default function Layout({ children }) {
 
           {/* Main Content Area */}
           <main className="flex-1 overflow-y-auto print:overflow-visible">
-            <div className="min-h-full">
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.12, ease: 'easeOut' }}
+              className="min-h-full px-6 py-5"
+            >
               {children}
-            </div>
+            </motion.div>
           </main>
         </div>
       </div>

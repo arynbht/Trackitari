@@ -16,7 +16,7 @@ export function Tab({ active, className, ...props }) {
       role="tab"
       aria-selected={active}
       className={cn(
-        'px-4 py-2.5 text-[13px] font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap',
+        'inline-flex items-center justify-center px-4 py-2.5 text-[13px] font-semibold leading-none border-b-2 -mb-px transition-colors whitespace-nowrap',
         active
           ? 'border-accent text-accent'
           : 'border-transparent text-muted hover:text-ink hover:border-border',

@@ -28,10 +28,10 @@ export function ToastProvider({ children }) {
               className={`
                 px-4 py-2.5 rounded-lg text-sm font-medium shadow-lift
                 ${type === 'error'
-                  ? 'bg-red-600 text-white'
+                  ? 'bg-danger text-white'
                   : type === 'warning'
-                  ? 'bg-amber-500 text-white'
-                  : 'bg-notion-accent text-white'
+                  ? 'bg-warning text-white'
+                  : 'bg-accent text-white'
                 }
               `}
             >

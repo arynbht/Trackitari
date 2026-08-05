@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { team as teamApi } from '../utils/api.js';
 import Breadcrumb from '../components/layout/Breadcrumb.jsx';
-import { fadeUp, staggerContainer } from '../utils/motion.js';
+import { fadeUp } from '../utils/motion.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import {
   UserPlus, Users, CheckCircle2, XCircle, Key,
@@ -180,10 +180,10 @@ export default function Team() {
   );
 
   return (
-    <motion.div className="max-w-5xl mx-auto pb-10" initial="hidden" animate="visible" variants={staggerContainer}>
+    <div className="max-w-5xl mx-auto pb-10">
       <Breadcrumb items={[{ label: 'Team' }]} />
 
-      <motion.div variants={fadeUp} className="flex items-end justify-between mb-8 mt-2 gap-4 flex-wrap">
+      <motion.div initial="hidden" animate="visible" variants={fadeUp} className="flex items-end justify-between mb-8 mt-2 gap-4 flex-wrap">
         <div>
           <h1 className="text-3xl font-serif font-bold text-ink">Team & Permissions</h1>
           <p className="text-sm text-muted mt-1">Manage team members, roles (Admin, Manager, Accountant, Member), and capacity.</p>
@@ -200,7 +200,7 @@ export default function Team() {
       </motion.div>
 
       {error && (
-        <motion.div variants={fadeUp} className="mb-4 p-3 bg-danger/5 border border-danger/30 rounded-lg flex items-center gap-2 text-sm text-danger">
+        <motion.div initial="hidden" animate="visible" variants={fadeUp} className="mb-4 p-3 bg-danger/5 border border-danger/30 rounded-lg flex items-center gap-2 text-sm text-danger">
           <AlertCircle size={16} /> {error}
         </motion.div>
       )}
@@ -208,7 +208,7 @@ export default function Team() {
       {/* Bulk import results */}
       <AnimatePresence>
         {bulkResults && (
-          <motion.div variants={fadeUp} className="mb-6 p-4 bg-surface border border-border rounded-lg">
+          <motion.div initial="hidden" animate="visible" variants={fadeUp} className="mb-6 p-4 bg-surface border border-border rounded-lg">
             <div className="flex items-center justify-between mb-3">
               <h3 className="font-semibold text-ink text-sm">Bulk import results</h3>
               <button onClick={() => setBulkResults(null)} className="text-xs text-muted hover:text-ink">Dismiss</button>
@@ -335,7 +335,7 @@ export default function Team() {
       </AnimatePresence>
 
       {/* Team table */}
-      <motion.div variants={fadeUp} className="bg-surface border border-border rounded-lg overflow-hidden shadow-card overflow-x-auto">
+      <motion.div initial="hidden" animate="visible" variants={fadeUp} className="bg-surface border border-border rounded-lg overflow-hidden shadow-card overflow-x-auto">
         {members.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-muted">
             <Users size={40} className="mb-3 opacity-20" />
@@ -402,6 +402,6 @@ export default function Team() {
           </table>
         )}
       </motion.div>
-    </motion.div>
+    </div>
   );
 }

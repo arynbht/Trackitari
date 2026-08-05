@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext.jsx';
+import { Input } from '../components/ui/Input.jsx';
 import { fadeUp, staggerContainer } from '../utils/motion.js';
 
 export default function Register() {
@@ -38,51 +39,47 @@ export default function Register() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-notion-bg">
+    <div className="min-h-screen flex items-center justify-center bg-canvas">
       <motion.div className="w-full max-w-sm px-6" initial="hidden" animate="visible" variants={staggerContainer}>
         <motion.div custom={0} variants={fadeUp} className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-notion-text">InvoiceOS</h1>
-          <p className="text-sm text-notion-secondary mt-1">Create your workspace</p>
+          <h1 className="text-2xl font-bold text-ink">InvoiceOS</h1>
+          <p className="text-sm text-muted mt-1">Create your workspace</p>
         </motion.div>
         <motion.form custom={1} variants={fadeUp} onSubmit={handleSubmit} className="space-y-3">
-          <input
+          <Input
             value={accountName}
             onChange={e => setAccountName(e.target.value)}
             placeholder="Business or workspace name (optional)"
             autoFocus
-            className="w-full px-3 py-2 text-sm border border-notion-border rounded-lg bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent"
           />
-          <input
+          <Input
             type="email"
             value={email}
             onChange={e => setEmail(e.target.value)}
             placeholder="Email"
             required
-            className="w-full px-3 py-2 text-sm border border-notion-border rounded-lg bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent"
           />
-          <input
+          <Input
             type="password"
             value={password}
             onChange={e => setPassword(e.target.value)}
             placeholder="Password (min. 8 characters)"
             required
-            className="w-full px-3 py-2 text-sm border border-notion-border rounded-lg bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent"
           />
-          <input
+          <Input
             type="password"
             value={confirm}
             onChange={e => setConfirm(e.target.value)}
             placeholder="Confirm password"
             required
-            className="w-full px-3 py-2 text-sm border border-notion-border rounded-lg bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent"
           />
-          {error && <p className="text-xs text-red-500">{error}</p>}
-          <button type="submit" disabled={loading} className="w-full btn-primary py-2">
+          {error && <p className="text-xs text-danger">{error}</p>}
+          <button type="submit" disabled={loading} className="w-full btn btn-primary py-2">
             {loading ? 'Creating account…' : 'Create account'}
           </button>
         </motion.form>
-        <motion.p custom={2} variants={fadeUp} className="text-center text-xs text-notion-secondary mt-4">
-          Already have an account? <Link to="/login" className="text-notion-accent hover:underline">Sign in</Link>
+        <motion.p custom={2} variants={fadeUp} className="text-center text-xs text-muted mt-4">
+          Already have an account? <Link to="/login" className="text-accent hover:underline">Sign in</Link>
         </motion.p>
       </motion.div>
     </div>

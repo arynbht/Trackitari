@@ -137,7 +137,8 @@ export default function Dashboard() {
   }, []);
 
   // ── Derived data ──────────────────────────────────────────────────────
-  const workspaceName    = settings?.business_name || null;
+  const raw = settings?.business_name?.trim();
+  const workspaceName = (raw && raw !== 'N/A' && raw !== 'NA') ? raw : null;
   const weekHours        = Number(data?.weekHours)            || 0;
   const monthEarned      = Number(data?.monthEarned)          || 0;
   const unbilledAmount   = Number(data?.unbilledAmount)        || 0;
@@ -161,7 +162,7 @@ export default function Dashboard() {
   // ── Loading skeleton ──────────────────────────────────────────────────
   if (loading) {
     return (
-      <div className="p-8 max-w-6xl mx-auto">
+      <div className="max-w-6xl mx-auto">
         <div className="h-6 w-48 bg-surface2 rounded-sm mb-2 animate-pulse" />
         <div className="h-4 w-32 bg-surface2 rounded-sm mb-8 animate-pulse" />
         <div className="grid grid-cols-3 gap-px mb-8 border border-border rounded-lg bg-border overflow-hidden">
@@ -174,7 +175,7 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="p-6 md:p-8 max-w-6xl mx-auto">
+    <div className="max-w-6xl mx-auto">
 
       {/* ─── PAGE HEADER ─────────────────────────────────────────────── */}
       <div className="flex items-start justify-between gap-4 mb-8">

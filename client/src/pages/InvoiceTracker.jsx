@@ -310,7 +310,7 @@ export default function InvoiceTracker() {
                 <tr><td colSpan={10} className="text-center py-8 text-muted">No invoices yet.</td></tr>
               )}
               {invoiceList.map(inv => (
-                <tr key={inv.id} className={`group ${inv.status === 'Overdue' ? 'bg-amber-50/50 dark:bg-amber-900/10' : ''}`}>
+                <tr key={inv.id} className={`group ${inv.status === 'Overdue' ? 'bg-warning/5' : ''}`}>
                   <td>
                     <Link to={`/invoices/${inv.id}/view`} className="font-medium text-accent hover:underline">
                       {inv.invoice_number}

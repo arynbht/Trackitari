@@ -16,19 +16,19 @@ export default function PublicInvoice() {
   }, [token]);
 
   return (
-    <div className="min-h-screen bg-notion-sidebar px-4 py-10">
+    <div className="min-h-screen bg-surface2 px-4 py-10">
       {error ? (
         <motion.div initial="hidden" animate="visible" variants={fadeIn} className="text-center mt-20">
-          <p className="text-sm text-red-500">{error}</p>
+          <p className="text-sm text-danger">{error}</p>
         </motion.div>
       ) : !data ? (
         <motion.div initial="hidden" animate="visible" variants={fadeIn} className="text-center mt-20">
-          <p className="text-sm text-notion-secondary">Loading…</p>
+          <p className="text-sm text-muted">Loading…</p>
         </motion.div>
       ) : (
         <motion.div initial="hidden" animate="visible" variants={fadeIn}>
           <div className="max-w-3xl mx-auto mb-4 flex justify-end print:hidden">
-            <button onClick={() => window.print()} className="btn-ghost text-sm flex items-center gap-1.5">
+            <button onClick={() => window.print()} className="btn btn-ghost text-sm flex items-center gap-1.5">
               <Printer size={16} /> Print / Save PDF
             </button>
           </div>
