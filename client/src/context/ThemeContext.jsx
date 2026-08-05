@@ -5,8 +5,9 @@ const ThemeContext = createContext();
 export function ThemeProvider({ children }) {
   const [dark, setDark] = useState(() => {
     const stored = localStorage.getItem('dark_mode');
-    // Dark is the default aesthetic; only fall back to light if the user explicitly chose it before.
-    return stored === null ? true : stored === 'true';
+    if (stored !== null) return stored === 'true';
+    // Respect the user's OS preference on first visit
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
   });
 
   useEffect(() => {

@@ -7,20 +7,16 @@ import Breadcrumb from '../components/layout/Breadcrumb.jsx';
 import Modal from '../components/ui/Modal.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
 import { fadeUp, staggerContainer } from '../utils/motion.js';
-
-function statusColor(s) {
-  if (s === 'Approved') return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400';
-  if (s === 'Declined') return 'bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-400';
-  if (s === 'Sent') return 'bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400';
-  return 'bg-notion-sidebar text-notion-secondary';
-}
+import { Input, Label, Textarea } from '../components/ui/Input.jsx';
+import { Select } from '../components/ui/Select.jsx';
+import { Badge } from '../components/ui/Badge.jsx';
 
 function CopyButton({ text }) {
   const [copied, setCopied] = useState(false);
   return (
     <button onClick={() => { navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000); }}
-      className="p-1 text-notion-secondary hover:text-notion-text" title="Copy link">
-      {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
+      className="p-1 text-muted hover:text-ink" title="Copy link">
+      {copied ? <Check size={14} className="text-success" /> : <Copy size={14} />}
     </button>
   );
 }
@@ -34,7 +30,6 @@ function EstimateBuilder({ initial, clients, onSave, onClose }) {
     items: initial?.items?.length ? initial.items.map(it => ({ ...it, rate: it.rate / 100, amount: it.amount / 100 })) : [{ ...EMPTY_ITEM }],
     tax_rate: initial?.tax_rate ?? 0,
   });
-  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded bg-surface text-ink focus:outline-none focus:border-accent transition-colors';
 
   useEffect(() => {
     if (!initial?.estimate_number) {
@@ -84,44 +79,44 @@ function EstimateBuilder({ initial, clients, onSave, onClose }) {
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">Estimate #</label>
-          <input value={form.estimate_number} onChange={e => setForm(f => ({ ...f, estimate_number: e.target.value }))} required className={inputCls} />
+          <Label>Estimate #</Label>
+          <Input value={form.estimate_number} onChange={e => setForm(f => ({ ...f, estimate_number: e.target.value }))} required />
         </div>
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">Client</label>
-          <select value={form.client_id} onChange={e => setForm(f => ({ ...f, client_id: e.target.value }))} className={inputCls}>
+          <Label>Client</Label>
+          <Select value={form.client_id} onChange={e => setForm(f => ({ ...f, client_id: e.target.value }))}>
             <option value="">No client</option>
             {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          </Select>
         </div>
       </div>
       <div className="grid grid-cols-3 gap-3">
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">Date</label>
-          <input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} className={inputCls} />
+          <Label>Date</Label>
+          <Input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} />
         </div>
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">Valid until</label>
-          <input type="date" value={form.valid_until} onChange={e => setForm(f => ({ ...f, valid_until: e.target.value }))} className={inputCls} />
+          <Label>Valid until</Label>
+          <Input type="date" value={form.valid_until} onChange={e => setForm(f => ({ ...f, valid_until: e.target.value }))} />
         </div>
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">Status</label>
-          <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))} className={inputCls}>
+          <Label>Status</Label>
+          <Select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
             {['Draft', 'Sent', 'Approved', 'Declined'].map(s => <option key={s}>{s}</option>)}
-          </select>
+          </Select>
         </div>
       </div>
 
       {/* Line items */}
       <div>
         <div className="flex items-center justify-between mb-2">
-          <label className="text-xs font-semibold text-notion-secondary uppercase tracking-wider">Line items</label>
-          <button type="button" onClick={addItem} className="text-xs text-notion-accent hover:underline flex items-center gap-1"><Plus size={11} /> Add row</button>
+          <span className="text-xs font-semibold text-muted uppercase tracking-wider">Line items</span>
+          <button type="button" onClick={addItem} className="text-xs text-accent hover:underline flex items-center gap-1"><Plus size={11} /> Add row</button>
         </div>
-        <div className="border border-notion-border rounded-lg overflow-hidden">
+        <div className="border border-border rounded-lg overflow-hidden">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-notion-sidebar border-b border-notion-border text-xs text-notion-secondary">
+              <tr className="bg-surface2 border-b border-border text-xs text-muted">
                 <th className="px-3 py-2 text-left font-medium">Description</th>
                 <th className="px-3 py-2 text-right font-medium w-20">Hours</th>
                 <th className="px-3 py-2 text-right font-medium w-24">Rate ($)</th>
@@ -131,20 +126,20 @@ function EstimateBuilder({ initial, clients, onSave, onClose }) {
             </thead>
             <tbody>
               {form.items.map((item, i) => (
-                <tr key={i} className="border-b border-notion-border last:border-0">
+                <tr key={i} className="border-b border-border last:border-0">
                   <td className="px-3 py-1.5">
-                    <input value={item.description} onChange={e => setItem(i, 'description', e.target.value)} className="w-full text-sm bg-transparent focus:outline-none text-notion-text" placeholder="Service description" />
+                    <input value={item.description} onChange={e => setItem(i, 'description', e.target.value)} className="w-full text-sm bg-transparent focus:outline-none text-ink" placeholder="Service description" />
                   </td>
                   <td className="px-3 py-1.5">
-                    <input type="number" step="0.25" min="0" value={item.hours} onChange={e => setItem(i, 'hours', e.target.value)} className="w-full text-sm bg-transparent focus:outline-none text-notion-text text-right" />
+                    <input type="number" step="0.25" min="0" value={item.hours} onChange={e => setItem(i, 'hours', e.target.value)} className="w-full text-sm bg-transparent focus:outline-none text-ink text-right" />
                   </td>
                   <td className="px-3 py-1.5">
-                    <input type="number" step="0.01" min="0" value={item.rate} onChange={e => setItem(i, 'rate', e.target.value)} className="w-full text-sm bg-transparent focus:outline-none text-notion-text text-right" />
+                    <input type="number" step="0.01" min="0" value={item.rate} onChange={e => setItem(i, 'rate', e.target.value)} className="w-full text-sm bg-transparent focus:outline-none text-ink text-right" />
                   </td>
-                  <td className="px-3 py-1.5 text-right font-mono text-notion-text text-sm">{formatCurrency(Math.round(parseFloat(item.amount || 0) * 100))}</td>
+                  <td className="px-3 py-1.5 text-right font-mono text-ink text-sm">{formatCurrency(Math.round(parseFloat(item.amount || 0) * 100))}</td>
                   <td className="px-1">
                     {form.items.length > 1 && (
-                      <button type="button" onClick={() => removeItem(i)} className="p-1 text-notion-secondary hover:text-red-500"><X size={12} /></button>
+                      <button type="button" onClick={() => removeItem(i)} className="p-1 text-muted hover:text-danger"><X size={12} /></button>
                     )}
                   </td>
                 </tr>
@@ -157,18 +152,18 @@ function EstimateBuilder({ initial, clients, onSave, onClose }) {
       <div className="flex justify-end">
         <div className="w-64 space-y-1 text-sm">
           <div className="flex justify-between">
-            <span className="text-notion-secondary">Subtotal</span>
+            <span className="text-muted">Subtotal</span>
             <span className="font-mono">{formatCurrency(Math.round(subtotal * 100))}</span>
           </div>
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-2">
-              <span className="text-notion-secondary">Tax</span>
-              <input type="number" step="0.1" min="0" max="100" value={form.tax_rate} onChange={e => setForm(f => ({ ...f, tax_rate: e.target.value }))} className="w-16 text-xs px-1 py-0.5 border border-notion-border rounded bg-notion-bg text-notion-text focus:outline-none" />
-              <span className="text-notion-secondary text-xs">%</span>
+              <span className="text-muted">Tax</span>
+              <input type="number" step="0.1" min="0" max="100" value={form.tax_rate} onChange={e => setForm(f => ({ ...f, tax_rate: e.target.value }))} className="w-16 text-xs px-1 py-0.5 border border-border rounded-sm bg-canvas text-ink focus:outline-none focus:border-accent" />
+              <span className="text-muted text-xs">%</span>
             </div>
             <span className="font-mono">{formatCurrency(Math.round(taxAmount * 100))}</span>
           </div>
-          <div className="flex justify-between border-t border-notion-border pt-1 font-semibold">
+          <div className="flex justify-between border-t border-border pt-1 font-semibold">
             <span>Total</span>
             <span className="font-mono">{formatCurrency(Math.round(total * 100))}</span>
           </div>
@@ -176,13 +171,13 @@ function EstimateBuilder({ initial, clients, onSave, onClose }) {
       </div>
 
       <div>
-        <label className="block text-xs text-notion-secondary mb-1">Notes</label>
-        <textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2} className={`${inputCls} resize-none`} placeholder="Optional notes for the client…" />
+        <Label>Notes</Label>
+        <Textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} rows={2} className="resize-none" placeholder="Optional notes for the client…" />
       </div>
 
       <div className="flex justify-end gap-2 pt-2">
-        <button type="button" onClick={onClose} className="btn-ghost">Cancel</button>
-        <button type="submit" className="btn-primary">Save estimate</button>
+        <button type="button" onClick={onClose} className="btn btn-ghost">Cancel</button>
+        <button type="submit" className="btn btn-primary">Save estimate</button>
       </div>
     </form>
   );
@@ -267,7 +262,7 @@ export default function Estimates() {
       <Breadcrumb items={[{ label: 'Estimates' }]} />
       <div className="flex items-center justify-between mb-6">
         <h1 className="page-title">Estimates</h1>
-        <button onClick={() => { setEditing(null); setShowModal(true); }} className="btn-primary"><Plus size={14} /> New estimate</button>
+        <button onClick={() => { setEditing(null); setShowModal(true); }} className="btn btn-primary"><Plus size={14} /> New estimate</button>
       </div>
 
       {/* Stats */}
@@ -279,68 +274,72 @@ export default function Estimates() {
           { label: 'Pipeline value', value: formatCurrency(stats.value) },
         ].map(({ label, value }) => (
           <div key={label} className="notion-card">
-            <p className="text-xs text-notion-secondary mb-1">{label}</p>
-            <p className="text-xl font-bold text-notion-text">{value}</p>
+            <p className="text-xs text-muted mb-1">{label}</p>
+            <p className="text-xl font-semibold text-ink">{value}</p>
           </div>
         ))}
       </motion.div>
 
       {/* Table */}
-      <motion.div variants={fadeUp} className="border border-notion-border rounded-2xl overflow-hidden shadow-sm overflow-x-auto">
+      <motion.div variants={fadeUp} className="border border-border rounded-lg overflow-hidden overflow-x-auto">
         {loading ? (
-          <div className="py-12 text-center text-notion-secondary animate-pulse">Loading…</div>
+          <div className="py-12 text-center text-muted animate-pulse">Loading…</div>
         ) : list.length === 0 ? (
-          <div className="py-12 text-center text-notion-secondary">
+          <div className="py-12 text-center text-muted">
             <AlertCircle size={32} className="mx-auto mb-3 opacity-20" />
             <p className="text-sm">No estimates yet. Create one to get started.</p>
           </div>
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-notion-border bg-notion-sidebar text-left">
-                <th className="px-4 py-3 text-xs font-semibold text-notion-secondary uppercase tracking-wider">Estimate #</th>
-                <th className="px-4 py-3 text-xs font-semibold text-notion-secondary uppercase tracking-wider">Client</th>
-                <th className="px-4 py-3 text-xs font-semibold text-notion-secondary uppercase tracking-wider">Date</th>
-                <th className="px-4 py-3 text-xs font-semibold text-notion-secondary uppercase tracking-wider">Valid until</th>
-                <th className="px-4 py-3 text-xs font-semibold text-notion-secondary uppercase tracking-wider">Total</th>
-                <th className="px-4 py-3 text-xs font-semibold text-notion-secondary uppercase tracking-wider">Status</th>
+              <tr className="border-b border-border bg-surface2 text-left">
+                <th className="px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Estimate #</th>
+                <th className="px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Client</th>
+                <th className="px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Date</th>
+                <th className="px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Valid until</th>
+                <th className="px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Total</th>
+                <th className="px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Status</th>
                 <th className="px-4 py-3" />
               </tr>
             </thead>
             <tbody>
               {list.map(est => (
-                <tr key={est.id} className="border-b last:border-0 border-notion-border hover:bg-notion-hover transition-colors group">
-                  <td className="px-4 py-3 font-mono text-notion-accent font-medium">{est.estimate_number}</td>
-                  <td className="px-4 py-3">{est.client_name || <span className="text-notion-secondary">—</span>}</td>
-                  <td className="px-4 py-3 text-notion-secondary">{formatDate(est.date)}</td>
-                  <td className="px-4 py-3 text-notion-secondary">{est.valid_until ? formatDate(est.valid_until) : '—'}</td>
+                <tr key={est.id} className="border-b last:border-0 border-border hover:bg-surface2 transition-colors group">
+                  <td className="px-4 py-3 font-mono text-accent font-medium">{est.estimate_number}</td>
+                  <td className="px-4 py-3">{est.client_name || <span className="text-muted">—</span>}</td>
+                  <td className="px-4 py-3 text-muted">{formatDate(est.date)}</td>
+                  <td className="px-4 py-3 text-muted">{est.valid_until ? formatDate(est.valid_until) : '—'}</td>
                   <td className="px-4 py-3 font-mono font-medium">{formatCurrency(Number(est.total))}</td>
                   <td className="px-4 py-3">
-                    <span className={`badge ${statusColor(est.status)}`}>{est.status}</span>
+                    <Badge variant={
+                      est.status === 'Approved' ? 'paid' :
+                      est.status === 'Sent' ? 'sent' :
+                      est.status === 'Declined' ? 'overdue' : 'draft'
+                    }>{est.status}</Badge>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
                       {shareTokens[est.id] ? (
                         <CopyButton text={shareTokens[est.id]} />
                       ) : (
-                        <button onClick={() => handleShareLink(est.id)} title="Generate share link" className="p-1.5 rounded hover:bg-notion-hover text-notion-secondary hover:text-notion-text">
+                        <button onClick={() => handleShareLink(est.id)} title="Generate share link" className="p-1.5 rounded-sm hover:bg-surface2 text-muted hover:text-ink">
                           <Link2 size={14} />
                         </button>
                       )}
                       {est.status === 'Approved' && !est.converted_invoice_id && (
-                        <button onClick={() => handleConvert(est)} title="Convert to invoice" className="p-1.5 rounded hover:bg-notion-hover text-emerald-600 hover:text-emerald-700">
+                        <button onClick={() => handleConvert(est)} title="Convert to invoice" className="p-1.5 rounded-sm hover:bg-surface2 text-success hover:text-success">
                           <FileCheck size={14} />
                         </button>
                       )}
-                      <button onClick={() => openEditor(est)} className="p-1.5 rounded hover:bg-notion-hover text-notion-secondary hover:text-notion-text" title="Edit">
+                      <button onClick={() => openEditor(est)} className="p-1.5 rounded-sm hover:bg-surface2 text-muted hover:text-ink" title="Edit">
                         <Pencil size={14} />
                       </button>
-                      <button onClick={() => handleDelete(est.id)} className="p-1.5 rounded hover:bg-notion-hover text-notion-secondary hover:text-red-500" title="Delete">
+                      <button onClick={() => handleDelete(est.id)} className="p-1.5 rounded-sm hover:bg-surface2 text-muted hover:text-danger" title="Delete">
                         <X size={14} />
                       </button>
                     </div>
                     {shareTokens[est.id] && (
-                      <div className="text-xs text-notion-secondary mt-1 max-w-[200px] truncate">
+                      <div className="text-xs text-muted mt-1 max-w-[200px] truncate">
                         {shareTokens[est.id]}
                       </div>
                     )}

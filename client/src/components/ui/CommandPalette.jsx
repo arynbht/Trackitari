@@ -159,11 +159,11 @@ export default function CommandPalette({ isOpen, onClose }) {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: -8 }}
           transition={{ duration: 0.2 }}
-          className="relative w-full max-w-2xl bg-notion-sidebar border border-notion-border rounded-2xl shadow-2xl overflow-hidden z-10 flex flex-col max-h-[80vh]"
+          className="relative w-full max-w-2xl bg-surface border border-border rounded-lg shadow-modal overflow-hidden z-10 flex flex-col max-h-[80vh]"
         >
           {/* Input Bar */}
-          <div className="flex items-center px-4 py-3.5 border-b border-notion-border bg-notion-bg/60">
-            <Search size={20} className="text-notion-secondary mr-3 flex-shrink-0" />
+          <div className="flex items-center px-4 py-3.5 border-b border-border bg-canvas/60">
+            <Search size={20} className="text-muted mr-3 flex-shrink-0" />
             <input
               ref={inputRef}
               type="text"
@@ -171,14 +171,14 @@ export default function CommandPalette({ isOpen, onClose }) {
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDownInput}
               placeholder="Search clients, invoices, projects, time entries... (or navigate)"
-              className="w-full bg-transparent text-notion-text placeholder-notion-secondary text-base focus:outline-none"
+              className="w-full bg-transparent text-ink placeholder-muted text-base focus:outline-none"
             />
             {query && (
-              <button onClick={() => setQuery('')} className="p-1 text-notion-secondary hover:text-notion-text mr-2">
+              <button onClick={() => setQuery('')} className="p-1 text-muted hover:text-ink mr-2">
                 <X size={16} />
               </button>
             )}
-            <kbd className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-mono font-semibold text-notion-secondary bg-notion-hover border border-notion-border rounded shadow-sm">
+            <kbd className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-mono font-semibold text-muted bg-surface2 border border-border rounded-sm shadow-sm">
               ESC
             </kbd>
           </div>
@@ -186,17 +186,17 @@ export default function CommandPalette({ isOpen, onClose }) {
           {/* Body List */}
           <div className="overflow-y-auto p-2 flex-1 space-y-1">
             {loading ? (
-              <div className="p-8 text-center text-sm text-notion-secondary animate-pulse">
+              <div className="p-8 text-center text-sm text-muted animate-pulse">
                 Searching InvoiceOS...
               </div>
             ) : flatList.length === 0 ? (
-              <div className="p-8 text-center text-sm text-notion-secondary">
+              <div className="p-8 text-center text-sm text-muted">
                 No matching results found for "{query}".
               </div>
             ) : (
               <div>
                 {!query && (
-                  <p className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-notion-secondary">
+                  <p className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
                     Quick Navigation
                   </p>
                 )}
@@ -208,17 +208,17 @@ export default function CommandPalette({ isOpen, onClose }) {
                       key={idx}
                       onClick={() => handleSelect(item)}
                       onMouseEnter={() => setSelectedIndex(idx)}
-                      className={`flex items-center justify-between px-3 py-2.5 rounded-xl cursor-pointer transition-colors ${
-                        isSelected ? 'bg-orange-500/10 text-orange-600 dark:text-orange-400 font-medium' : 'hover:bg-notion-hover text-notion-text'
+                      className={`flex items-center justify-between px-3 py-2.5 rounded-md cursor-pointer transition-colors ${
+                        isSelected ? 'bg-accent/10 text-accent font-medium' : 'hover:bg-surface2 text-ink'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className={`p-2 rounded-lg flex-shrink-0 ${isSelected ? 'bg-orange-500 text-white' : 'bg-notion-hover text-notion-secondary'}`}>
+                        <div className={`p-2 rounded-sm flex-shrink-0 ${isSelected ? 'bg-accent text-white' : 'bg-surface2 text-muted'}`}>
                           <Icon size={16} />
                         </div>
                         <div className="truncate">
                           <p className="text-sm font-semibold truncate">{item.title || item.label}</p>
-                          {item.sub && <p className="text-xs text-notion-secondary truncate">{item.sub}</p>}
+                          {item.sub && <p className="text-xs text-muted truncate">{item.sub}</p>}
                         </div>
                       </div>
                       <ArrowRight size={14} className={`flex-shrink-0 transition-transform ${isSelected ? 'translate-x-1 opacity-100' : 'opacity-0'}`} />
@@ -230,10 +230,10 @@ export default function CommandPalette({ isOpen, onClose }) {
           </div>
 
           {/* Footer Shortcuts */}
-          <div className="flex items-center justify-between px-4 py-2.5 border-t border-notion-border bg-notion-bg/40 text-xs text-notion-secondary">
+          <div className="flex items-center justify-between px-4 py-2.5 border-t border-border bg-canvas/40 text-xs text-muted">
             <div className="flex items-center gap-3">
-              <span><kbd className="font-mono bg-notion-hover px-1 rounded">↑↓</kbd> Navigate</span>
-              <span><kbd className="font-mono bg-notion-hover px-1 rounded">↵</kbd> Select</span>
+              <span><kbd className="font-mono bg-surface2 px-1 rounded-sm">↑↓</kbd> Navigate</span>
+              <span><kbd className="font-mono bg-surface2 px-1 rounded-sm">↵</kbd> Select</span>
             </div>
             <span>InvoiceOS Workspace</span>
           </div>

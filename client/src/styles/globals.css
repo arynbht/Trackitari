@@ -31,6 +31,11 @@
   --color-accent:       #A34305;
   --color-accent-hover: #8B3904;
   --color-caramel:      #C46A2B;
+
+  /* Semantic state — functional only, never decoration */
+  --color-success: #15803d;
+  --color-warning: #a16207;
+  --color-danger:  #b91c1c;
 }
 
 .dark {
@@ -52,6 +57,11 @@
   --color-accent:       #C46A2B;
   --color-accent-hover: #D97830;
   --color-caramel:      #E8933F;
+
+  /* Semantic state */
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger:  #ef4444;
 }
 
 /* ─── Base Reset ─────────────────────────────────────────────────────────── */
@@ -287,12 +297,6 @@
     font-size: 13px;
     font-family: var(--font-sans);
   }
-  .notion-card {
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    padding: 1rem;
-  }
   .status-badge {
     display: inline-flex; align-items: center; font-family: var(--font-sans); font-weight: 600; font-size: 11px; height: 20px; padding: 0 7px; border-radius: 3px; white-space: nowrap;
   }
@@ -342,6 +346,7 @@
     background-color: var(--color-surface2);
     color: var(--color-ink);
     font-weight: 600;
+    box-shadow: inset 2px 0 0 var(--color-accent);
   }
   .nav-section-label {
     font-family: var(--font-sans); font-weight: 600; color: var(--color-muted); text-transform: uppercase;
@@ -361,6 +366,7 @@
     background-color: var(--color-surface2);
     color: var(--color-ink);
     font-weight: 600;
+    box-shadow: inset 2px 0 0 var(--color-accent);
   }
 
   /* ── SURFACE SECTIONS (replaces card-soup) ───────────────────────────── */
@@ -385,6 +391,20 @@
     background-color: var(--color-surface2);
     border-radius: 5px;
     padding: 12px 14px;
+  }
+
+  /* Hover-lift for independently movable cards */
+  .card-lift {
+    transition: box-shadow 150ms, transform 150ms;
+  }
+  .card-lift:hover {
+    box-shadow: 0 4px 16px rgba(26, 18, 8, 0.10), 0 1px 3px rgba(26, 18, 8, 0.06);
+    transform: translateY(-1px);
+  }
+
+  /* Static elevation (overlays, toasts, menus) */
+  .shadow-lift {
+    box-shadow: 0 4px 16px rgba(26, 18, 8, 0.10), 0 1px 3px rgba(26, 18, 8, 0.06);
   }
 
   /* Legacy aliases */

@@ -9,6 +9,9 @@ import Breadcrumb from '../components/layout/Breadcrumb.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { fadeUp } from '../utils/motion.js';
+import { Input, Label, Textarea } from '../components/ui/Input.jsx';
+import { Select } from '../components/ui/Select.jsx';
+import { Badge } from '../components/ui/Badge.jsx';
 import { Plus, Check, Download, Printer, Play, Pencil, X } from 'lucide-react';
 
 const STATUS_OPTIONS = ['Uninvoiced', 'Invoiced', 'Paid'];
@@ -70,84 +73,82 @@ function EntryForm({ initial = {}, clients, onSave, onClose }) {
   function handleSubmit(e) {
     e.preventDefault();
     const hours = parseFloat(form.hours) || 0;
-    const rate = parseFloat(form.rate) || 0;
+    const rate  = parseFloat(form.rate)  || 0;
     onSave({ ...form, hours, rate, client_id: form.client_id || null, project_id: form.project_id || null, task_id: form.task_id || null });
   }
-
-  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded bg-surface text-ink focus:outline-none focus:border-accent transition-colors';
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">Date *</label>
-          <input type="date" value={form.date} onChange={e => set('date', e.target.value)} required className={inputCls} />
+          <Label>Date *</Label>
+          <Input type="date" value={form.date} onChange={e => set('date', e.target.value)} required />
         </div>
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">Client</label>
-          <select value={form.client_id} onChange={e => handleClientChange(e.target.value)} className={inputCls}>
+          <Label>Client</Label>
+          <Select value={form.client_id} onChange={e => handleClientChange(e.target.value)}>
             <option value="">No client</option>
             {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          </Select>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">Project</label>
+          <Label>Project</Label>
           {clientProjects.length > 0 ? (
-            <select value={form.project_id} onChange={e => handleProjectChange(e.target.value)} className={inputCls}>
+            <Select value={form.project_id} onChange={e => handleProjectChange(e.target.value)}>
               <option value="">No project</option>
               {clientProjects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            </Select>
           ) : (
-            <input value={form.project} onChange={e => set('project', e.target.value)} className={inputCls} placeholder={form.client_id ? 'No projects yet' : 'Project name'} />
+            <Input value={form.project} onChange={e => set('project', e.target.value)} placeholder={form.client_id ? 'No projects yet' : 'Project name'} />
           )}
         </div>
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">Task</label>
+          <Label>Task</Label>
           {projectTasks.length > 0 ? (
-            <select value={form.task_id} onChange={e => handleTaskChange(e.target.value)} className={inputCls}>
+            <Select value={form.task_id} onChange={e => handleTaskChange(e.target.value)}>
               <option value="">No task</option>
               {projectTasks.map(t => <option key={t.id} value={t.id}>{t.name}{t.rate != null ? ` ($${(t.rate/100).toFixed(0)}/hr)` : ''}</option>)}
-            </select>
+            </Select>
           ) : (
-            <input value={form.task} onChange={e => set('task', e.target.value)} className={inputCls} placeholder="Task description" />
+            <Input value={form.task} onChange={e => set('task', e.target.value)} placeholder="Task description" />
           )}
         </div>
       </div>
       <div className="grid grid-cols-3 gap-3">
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">Start</label>
-          <input type="time" value={form.start_time} onChange={e => handleTimeChange('start_time', e.target.value)} className={inputCls} />
+          <Label>Start</Label>
+          <Input type="time" value={form.start_time} onChange={e => handleTimeChange('start_time', e.target.value)} />
         </div>
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">End</label>
-          <input type="time" value={form.end_time} onChange={e => handleTimeChange('end_time', e.target.value)} className={inputCls} />
+          <Label>End</Label>
+          <Input type="time" value={form.end_time} onChange={e => handleTimeChange('end_time', e.target.value)} />
         </div>
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">Hours</label>
-          <input type="number" step="0.25" min="0" value={form.hours} onChange={e => set('hours', e.target.value)} className={inputCls} placeholder="0.00" />
+          <Label>Hours</Label>
+          <Input type="number" step="0.25" min="0" value={form.hours} onChange={e => set('hours', e.target.value)} placeholder="0.00" />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">Rate ($/hr)</label>
-          <input type="number" step="0.01" min="0" value={form.rate} onChange={e => set('rate', e.target.value)} className={inputCls} placeholder="0.00" />
+          <Label>Rate ($/hr)</Label>
+          <Input type="number" step="0.01" min="0" value={form.rate} onChange={e => set('rate', e.target.value)} placeholder="0.00" />
         </div>
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">Status</label>
-          <select value={form.status} onChange={e => set('status', e.target.value)} className={inputCls}>
+          <Label>Status</Label>
+          <Select value={form.status} onChange={e => set('status', e.target.value)}>
             {STATUS_OPTIONS.map(s => <option key={s}>{s}</option>)}
-          </select>
+          </Select>
         </div>
       </div>
       <div>
-        <label className="block text-xs text-notion-secondary mb-1">Notes</label>
-        <textarea value={form.notes} onChange={e => set('notes', e.target.value)} rows={2} className={inputCls} placeholder="Optional notes…" />
+        <Label>Notes</Label>
+        <Textarea value={form.notes} onChange={e => set('notes', e.target.value)} rows={2} placeholder="Optional notes…" />
       </div>
       <div className="flex justify-end gap-2 pt-2">
-        <button type="button" onClick={onClose} className="btn-ghost">Cancel</button>
-        <button type="submit" className="btn-primary">Save</button>
+        <button type="button" onClick={onClose} className="btn btn-ghost">Cancel</button>
+        <button type="submit" className="btn btn-primary">Save</button>
       </div>
     </form>
   );
@@ -218,7 +219,7 @@ function getChartBuckets(entries, period, selectedMonth) {
   const dates = entries.map(e => e.date).filter(Boolean).sort();
   if (!dates.length) return [];
   const first = new Date(dates[0]);
-  const last = new Date(dates[dates.length - 1]);
+  const last  = new Date(dates[dates.length - 1]);
   const spanMonths =
     (last.getFullYear() - first.getFullYear()) * 12 +
     (last.getMonth() - first.getMonth()) + 1;
@@ -267,24 +268,20 @@ function getPeriodEntries(entries, period, selectedMonth) {
     const sun = new Date(monday);
     sun.setDate(monday.getDate() + 6);
     const from = monday.toISOString().split('T')[0];
-    const to = sun.toISOString().split('T')[0];
+    const to   = sun.toISOString().split('T')[0];
     return entries.filter(e => e.date >= from && e.date <= to);
   }
-  if (period === 'month') {
-    return entries.filter(e => e.date && e.date.startsWith(selectedMonth));
-  }
-  if (period === 'year') {
-    return entries.filter(e => e.date && e.date.startsWith(String(now.getFullYear())));
-  }
+  if (period === 'month') return entries.filter(e => e.date && e.date.startsWith(selectedMonth));
+  if (period === 'year')  return entries.filter(e => e.date && e.date.startsWith(String(now.getFullYear())));
   return entries;
 }
 
 function getAvailableMonths(entries) {
-  const now = new Date();
-  const dates = entries.map(e => e.date).filter(Boolean).sort();
+  const now    = new Date();
+  const dates  = entries.map(e => e.date).filter(Boolean).sort();
   const earliest = dates.length ? new Date(dates[0]) : now;
-  const cur = new Date(now.getFullYear(), now.getMonth(), 1);
-  const start = new Date(earliest.getFullYear(), earliest.getMonth(), 1);
+  const cur    = new Date(now.getFullYear(), now.getMonth(), 1);
+  const start  = new Date(earliest.getFullYear(), earliest.getMonth(), 1);
   const months = [];
   while (cur >= start) {
     months.push(`${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}`);
@@ -298,23 +295,24 @@ function formatMonthLabel(monthStr) {
   return new Date(year, month - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 }
 
+// Bars use accent color — consistent with Dashboard's earnings chart
 function BarChart({ data, metric }) {
   if (!data.length) {
     return (
-      <div className="h-28 flex items-center justify-center text-sm text-notion-secondary">
+      <div className="h-28 flex items-center justify-center text-sm text-muted">
         No data
       </div>
     );
   }
 
   const maxVal = Math.max(...data.map(d => d[metric]), 0.001);
-  const BAR_H = 88;
+  const BAR_H  = 88;
 
   return (
     <div>
       <div className="flex items-end gap-[3px]" style={{ height: BAR_H + 'px' }}>
         {data.map((d, i) => {
-          const h = d[metric] > 0 ? Math.max((d[metric] / maxVal) * BAR_H, 4) : 0;
+          const h   = d[metric] > 0 ? Math.max((d[metric] / maxVal) * BAR_H, 4) : 0;
           const tip = metric === 'hours'
             ? `${d.label}: ${d[metric].toFixed(2)}h`
             : `${d.label}: $${(d[metric] / 100).toFixed(2)}`;
@@ -326,7 +324,7 @@ function BarChart({ data, metric }) {
               style={{ height: '100%' }}
             >
               <div
-                className="w-full rounded-t-sm transition-all duration-300 bg-emerald-500 dark:bg-emerald-600 group-hover:bg-emerald-400 dark:group-hover:bg-emerald-500"
+                className="w-full rounded-t-sm transition-all duration-300 bg-accent group-hover:bg-caramel"
                 style={{ height: `${h}px` }}
               />
             </div>
@@ -335,11 +333,7 @@ function BarChart({ data, metric }) {
       </div>
       <div className="flex gap-[3px] mt-1.5">
         {data.map((d, i) => (
-          <div
-            key={i}
-            className="flex-1 text-center truncate text-notion-secondary"
-            style={{ fontSize: '9px' }}
-          >
+          <div key={i} className="flex-1 text-center truncate text-muted" style={{ fontSize: '9px' }}>
             {d.label}
           </div>
         ))}
@@ -350,24 +344,23 @@ function BarChart({ data, metric }) {
 
 function WeeklyMatrixView({ clients, entries, onSaveBatch, onReload }) {
   const [currentMonday, setCurrentMonday] = useState(() => {
-    const d = new Date();
+    const d   = new Date();
     const day = d.getDay();
     const diff = d.getDate() - day + (day === 0 ? -6 : 1);
     return new Date(d.setDate(diff));
   });
 
-  const [matrixRows, setMatrixRows] = useState([]);
+  const [matrixRows, setMatrixRows]         = useState([]);
   const [selectedClient, setSelectedClient] = useState('');
-  const [projectsList, setProjectsList] = useState([]);
+  const [projectsList, setProjectsList]     = useState([]);
   const [selectedProject, setSelectedProject] = useState('');
 
-  // 7 days of current week
   const weekDays = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(currentMonday);
     d.setDate(currentMonday.getDate() + i);
-    const iso = d.toISOString().slice(0, 10);
+    const iso  = d.toISOString().slice(0, 10);
     const name = d.toLocaleDateString('en-US', { weekday: 'short' });
-    const num = d.getDate();
+    const num  = d.getDate();
     return { date: d, iso, name, num };
   });
 
@@ -377,12 +370,10 @@ function WeeklyMatrixView({ clients, entries, onSaveBatch, onReload }) {
     } else setProjectsList([]);
   }, [selectedClient]);
 
-  // Load week entries into matrix rows
   useEffect(() => {
-    const weekIsos = new Set(weekDays.map(w => w.iso));
+    const weekIsos   = new Set(weekDays.map(w => w.iso));
     const weekEntries = entries.filter(e => weekIsos.has(e.date));
-
-    const grouped = {};
+    const grouped    = {};
     weekEntries.forEach(e => {
       const key = `${e.client_id || 'none'}-${e.project_id || e.project || 'General'}`;
       if (!grouped[key]) {
@@ -396,7 +387,6 @@ function WeeklyMatrixView({ clients, entries, onSaveBatch, onReload }) {
       }
       grouped[key].days[e.date] = (grouped[key].days[e.date] || 0) + (e.hours || 0);
     });
-
     setMatrixRows(Object.values(grouped));
   }, [currentMonday, entries]);
 
@@ -404,26 +394,22 @@ function WeeklyMatrixView({ clients, entries, onSaveBatch, onReload }) {
     const val = parseFloat(value) || 0;
     setMatrixRows(prev => {
       const copy = [...prev];
-      copy[rowIndex] = {
-        ...copy[rowIndex],
-        days: { ...copy[rowIndex].days, [iso]: val },
-      };
+      copy[rowIndex] = { ...copy[rowIndex], days: { ...copy[rowIndex].days, [iso]: val } };
       return copy;
     });
   }
 
   function handleAddRow() {
     if (!selectedClient) return;
-    const client = clients.find(c => String(c.id) === String(selectedClient));
+    const client     = clients.find(c => String(c.id) === String(selectedClient));
     const projectObj = projectsList.find(p => String(p.id) === String(selectedProject));
-    const newRow = {
+    setMatrixRows(prev => [...prev, {
       client_id: selectedClient,
       client_name: client?.name || 'Client',
       project_id: selectedProject || null,
       project: projectObj?.name || 'General',
       days: {},
-    };
-    setMatrixRows(prev => [...prev, newRow]);
+    }]);
     setSelectedClient('');
     setSelectedProject('');
   }
@@ -433,15 +419,13 @@ function WeeklyMatrixView({ clients, entries, onSaveBatch, onReload }) {
     d.setDate(d.getDate() - 7);
     setCurrentMonday(d);
   }
-
   function nextWeek() {
     const d = new Date(currentMonday);
     d.setDate(d.getDate() + 7);
     setCurrentMonday(d);
   }
-
   function thisWeek() {
-    const d = new Date();
+    const d   = new Date();
     const day = d.getDay();
     const diff = d.getDate() - day + (day === 0 ? -6 : 1);
     setCurrentMonday(new Date(d.setDate(diff)));
@@ -473,43 +457,48 @@ function WeeklyMatrixView({ clients, entries, onSaveBatch, onReload }) {
   }
 
   const startDateStr = weekDays[0].date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  const endDateStr = weekDays[6].date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const endDateStr   = weekDays[6].date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between bg-notion-sidebar border border-notion-border rounded-2xl p-4 shadow-sm">
-        <div className="flex items-center gap-2">
-          <button onClick={prevWeek} className="btn-ghost text-xs px-3 py-1.5">← Prev Week</button>
-          <button onClick={thisWeek} className="btn-ghost text-xs px-3 py-1.5 font-bold">Today</button>
-          <button onClick={nextWeek} className="btn-ghost text-xs px-3 py-1.5">Next Week →</button>
+    <div className="space-y-3">
+      {/* Week nav bar */}
+      <div className="flex items-center justify-between bg-surface border border-border rounded-lg p-3">
+        <div className="flex items-center gap-1">
+          <button onClick={prevWeek} className="btn btn-ghost btn-sm">← Prev</button>
+          <button onClick={thisWeek} className="btn btn-ghost btn-sm font-semibold">Today</button>
+          <button onClick={nextWeek} className="btn btn-ghost btn-sm">Next →</button>
         </div>
-        <div className="text-center">
-          <p className="font-serif font-bold text-notion-text text-base">
-            Week of {startDateStr} – {endDateStr}
-          </p>
-        </div>
-        <button onClick={handleSaveMatrix} className="btn-primary text-xs py-2 px-4 shadow-sm">
-          Save Weekly Timesheet
+        <p className="font-serif font-semibold text-ink text-sm">
+          {startDateStr} – {endDateStr}
+        </p>
+        <button onClick={handleSaveMatrix} className="btn btn-primary btn-sm">
+          Save timesheet
         </button>
       </div>
 
-      <div className="bg-notion-sidebar border border-notion-border rounded-2xl overflow-hidden shadow-sm overflow-x-auto">
+      {/* Matrix grid */}
+      <div className="bg-surface border border-border rounded-lg overflow-hidden overflow-x-auto">
         <table className="w-full text-sm border-collapse min-w-[700px]">
           <thead>
-            <tr className="bg-notion-bg/60 border-b border-notion-border text-left">
-              <th className="px-4 py-3 text-xs font-bold text-notion-secondary uppercase tracking-wider w-56">Client & Project</th>
-              {weekDays.map((w, idx) => (
-                <th key={w.iso} className={`px-2 py-3 text-center text-xs font-bold uppercase tracking-wider ${idx >= 5 ? 'text-orange-600 dark:text-orange-400 bg-orange-500/5' : 'text-notion-secondary'}`}>
-                  {w.name} <span className="block font-mono text-[11px] font-normal">{w.num}</span>
+            <tr className="bg-surface2 border-b border-border text-left">
+              <th className="px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider w-56">
+                Client & Project
+              </th>
+              {weekDays.map((w) => (
+                <th key={w.iso} className="px-2 py-3 text-center text-xs font-semibold text-muted uppercase tracking-wider">
+                  {w.name}
+                  <span className="block font-mono text-[11px] font-normal">{w.num}</span>
                 </th>
               ))}
-              <th className="px-4 py-3 text-right text-xs font-bold text-notion-secondary uppercase tracking-wider w-24">Total</th>
+              <th className="px-4 py-3 text-right text-xs font-semibold text-muted uppercase tracking-wider w-24">
+                Total
+              </th>
             </tr>
           </thead>
           <tbody>
             {matrixRows.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-4 py-8 text-center text-notion-secondary text-xs">
+                <td colSpan={9} className="px-4 py-8 text-center text-muted text-xs">
                   No project rows for this week. Select a client below to add a row.
                 </td>
               </tr>
@@ -517,10 +506,10 @@ function WeeklyMatrixView({ clients, entries, onSaveBatch, onReload }) {
               matrixRows.map((row, rIdx) => {
                 const rowTotal = weekDays.reduce((sum, w) => sum + (row.days[w.iso] || 0), 0);
                 return (
-                  <tr key={rIdx} className="border-b last:border-0 border-notion-border hover:bg-notion-hover/50 transition-colors">
+                  <tr key={rIdx} className="border-b last:border-0 border-border hover:bg-surface2/50 transition-colors">
                     <td className="px-4 py-3">
-                      <p className="font-bold text-notion-text text-xs truncate">{row.client_name}</p>
-                      <p className="text-[11px] text-notion-secondary truncate">{row.project}</p>
+                      <p className="font-semibold text-ink text-xs truncate">{row.client_name}</p>
+                      <p className="text-[11px] text-muted truncate">{row.project}</p>
                     </td>
                     {weekDays.map((w) => (
                       <td key={w.iso} className="px-1.5 py-2 text-center">
@@ -532,11 +521,11 @@ function WeeklyMatrixView({ clients, entries, onSaveBatch, onReload }) {
                           placeholder="0"
                           value={row.days[w.iso] || ''}
                           onChange={e => handleCellChange(rIdx, w.iso, e.target.value)}
-                          className="w-14 text-center px-1 py-1 text-xs font-mono border border-notion-border rounded-lg bg-notion-bg text-notion-text focus:outline-none focus:border-orange-500"
+                          className="w-14 text-center px-1 py-1 text-xs font-mono border border-border rounded-sm bg-canvas text-ink focus:outline-none focus:border-accent transition-colors"
                         />
                       </td>
                     ))}
-                    <td className="px-4 py-3 text-right font-mono font-bold text-notion-text text-xs">
+                    <td className="px-4 py-3 text-right font-mono font-semibold text-ink text-xs">
                       {rowTotal.toFixed(2)}h
                     </td>
                   </tr>
@@ -546,18 +535,18 @@ function WeeklyMatrixView({ clients, entries, onSaveBatch, onReload }) {
           </tbody>
         </table>
 
-        <div className="p-3 bg-notion-bg/40 border-t border-notion-border flex items-center gap-2 flex-wrap">
-          <select value={selectedClient} onChange={e => setSelectedClient(e.target.value)} className="text-xs px-3 py-1.5 border border-notion-border rounded-xl bg-notion-bg text-notion-text">
+        <div className="p-3 bg-canvas/40 border-t border-border flex items-center gap-2 flex-wrap">
+          <Select size="sm" className="w-auto" value={selectedClient} onChange={e => setSelectedClient(e.target.value)}>
             <option value="">Select client to add row…</option>
             {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          </Select>
           {projectsList.length > 0 && (
-            <select value={selectedProject} onChange={e => setSelectedProject(e.target.value)} className="text-xs px-3 py-1.5 border border-notion-border rounded-xl bg-notion-bg text-notion-text">
+            <Select size="sm" className="w-auto" value={selectedProject} onChange={e => setSelectedProject(e.target.value)}>
               <option value="">All Projects</option>
               {projectsList.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            </Select>
           )}
-          <button onClick={handleAddRow} disabled={!selectedClient} className="btn-ghost text-xs py-1.5 px-3 disabled:opacity-40">
+          <button onClick={handleAddRow} disabled={!selectedClient} className="btn btn-ghost btn-sm disabled:opacity-40">
             + Add Row
           </button>
         </div>
@@ -567,31 +556,31 @@ function WeeklyMatrixView({ clients, entries, onSaveBatch, onReload }) {
 }
 
 export default function TimeLog() {
-  const [entries, setEntries] = useState([]);
-  const [clients, setClients] = useState([]);
-  const [totals, setTotals] = useState({ total_hours: 0, total_amount: 0 });
-  const [loading, setLoading] = useState(true);
+  const [entries, setEntries]   = useState([]);
+  const [clients, setClients]   = useState([]);
+  const [totals, setTotals]     = useState({ total_hours: 0, total_amount: 0 });
+  const [loading, setLoading]   = useState(true);
   const [showModal, setShowModal] = useState(false);
-  const [editing, setEditing] = useState(null);
+  const [editing, setEditing]   = useState(null);
   const [viewMode, setViewMode] = useState('table');
   const [selected, setSelected] = useState(new Set());
-  const [filters, setFilters] = useState({ client_id: '', date_from: '', date_to: '', status: '' });
-  const [sort, setSort] = useState({ key: 'date', dir: 'desc' });
+  const [filters, setFilters]   = useState({ client_id: '', date_from: '', date_to: '', status: '' });
+  const [sort, setSort]         = useState({ key: 'date', dir: 'desc' });
   const [slashMenu, setSlashMenu] = useState(false);
-  const [chartPeriod, setChartPeriod] = useState('week');
-  const [chartMetric, setChartMetric] = useState('hours');
+  const [chartPeriod, setChartPeriod]   = useState('week');
+  const [chartMetric, setChartMetric]   = useState('hours');
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   });
 
   const [timerActive, setTimerActive] = useState(false);
-  const [timerStart, setTimerStart] = useState(null);
-  const [elapsed, setElapsed] = useState(0);
-  const toast = useToast();
+  const [timerStart, setTimerStart]   = useState(null);
+  const [elapsed, setElapsed]         = useState(0);
+  const toast    = useToast();
   const { auth } = useAuth();
   const isViewer = auth?.role === 'viewer';
-  const isAdmin = auth?.role === 'admin';
+  const isAdmin  = auth?.role === 'admin';
 
   useEffect(() => {
     let interval;
@@ -618,13 +607,8 @@ export default function TimeLog() {
   function handleStopTimer() {
     setTimerActive(false);
     const end = new Date();
-    const formatTimeInput = (d) => d.toTimeString().slice(0, 5);
-    const decimalHours = (elapsed / 3600).toFixed(2);
-    setEditing({
-      start_time: formatTimeInput(timerStart),
-      end_time: formatTimeInput(end),
-      hours: decimalHours,
-    });
+    const fmt = (d) => d.toTimeString().slice(0, 5);
+    setEditing({ start_time: fmt(timerStart), end_time: fmt(end), hours: (elapsed / 3600).toFixed(2) });
     setShowModal(true);
     setTimerStart(null);
     setElapsed(0);
@@ -664,7 +648,7 @@ export default function TimeLog() {
     try {
       const updated = await timeEntries.update(id, { [field]: value });
       setEntries(e => e.map(x => x.id === updated.id ? updated : x));
-    } catch (err) {
+    } catch {
       toast('Error updating field', 'error');
     }
   }
@@ -698,10 +682,10 @@ export default function TimeLog() {
     setSort(s => s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' });
   }
 
+  // SortTh relies on data-table's thead th rules — only adds sort-specific behaviour
   function SortTh({ k, label }) {
     return (
-      <th className="py-2 px-3 text-left text-xs font-medium text-notion-secondary uppercase tracking-wider border-b border-notion-border bg-notion-sidebar cursor-pointer select-none hover:text-notion-text"
-        onClick={() => toggleSort(k)}>
+      <th onClick={() => toggleSort(k)} className="cursor-pointer select-none hover:text-ink whitespace-nowrap">
         {label} {sort.key === k ? (sort.dir === 'asc' ? '↑' : '↓') : ''}
       </th>
     );
@@ -716,18 +700,18 @@ export default function TimeLog() {
   }
 
   const slashCommands = [
-    { icon: <Plus size={14} />, label: 'New time entry', action: () => { setEditing(null); setShowModal(true); } },
+    { icon: <Plus size={14} />, label: 'New time entry',          action: () => { setEditing(null); setShowModal(true); } },
     { icon: <Check size={14} />, label: 'Mark selected as Invoiced', action: () => handleBulkStatus('Invoiced') },
-    { icon: <Download size={14} />, label: 'Export CSV', action: () => timeEntries.exportCSV() },
-    { icon: <Printer size={14} />, label: 'Export PDF', action: handleExportPDF },
+    { icon: <Download size={14} />, label: 'Export CSV',           action: () => timeEntries.exportCSV() },
+    { icon: <Printer size={14} />, label: 'Export PDF',            action: handleExportPDF },
   ];
 
-  // ── Chart data ──────────────────────────────────────────────────────────────
-  const chartBuckets = getChartBuckets(entries, chartPeriod, selectedMonth);
-  const periodEntries = getPeriodEntries(entries, chartPeriod, selectedMonth);
-  const periodHours = periodEntries.reduce((s, e) => s + (e.hours || 0), 0);
-  const periodAmount = periodEntries.reduce((s, e) => s + (e.amount || 0), 0);
-  const periodLabel = chartPeriod === 'month'
+  // ── Chart data ────────────────────────────────────────────────────────────
+  const chartBuckets   = getChartBuckets(entries, chartPeriod, selectedMonth);
+  const periodEntries  = getPeriodEntries(entries, chartPeriod, selectedMonth);
+  const periodHours    = periodEntries.reduce((s, e) => s + (e.hours  || 0), 0);
+  const periodAmount   = periodEntries.reduce((s, e) => s + (e.amount || 0), 0);
+  const periodLabel    = chartPeriod === 'month'
     ? formatMonthLabel(selectedMonth)
     : { week: 'this week', year: 'this year', all: 'all time' }[chartPeriod];
   const availableMonths = getAvailableMonths(entries);
@@ -741,48 +725,54 @@ export default function TimeLog() {
   return (
     <div>
       <Breadcrumb items={[{ label: 'Time Log' }]} />
+
+      {/* ── Page header ─────────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-2">
         <div className="flex items-center gap-3">
           <h1 className="page-title">Time Log</h1>
-          <div className="flex bg-surface2 p-0.5 border border-border rounded">
-            <button
-              onClick={() => setViewMode('table')}
-              className={`px-3 py-1 text-xs font-semibold rounded transition-colors ${
-                viewMode === 'table' ? 'bg-surface text-ink shadow-card border border-border' : 'text-muted hover:text-ink'
-              }`}
-            >
-              List view
-            </button>
-            <button
-              onClick={() => setViewMode('matrix')}
-              className={`px-3 py-1 text-xs font-semibold rounded transition-colors ${
-                viewMode === 'matrix' ? 'bg-surface text-ink shadow-card border border-border' : 'text-muted hover:text-ink'
-              }`}
-            >
-              Weekly timesheet
-            </button>
+          {/* View toggle */}
+          <div className="flex bg-surface2 p-0.5 border border-border rounded-sm">
+            {[['table', 'List view'], ['matrix', 'Weekly timesheet']].map(([mode, lbl]) => (
+              <button
+                key={mode}
+                onClick={() => setViewMode(mode)}
+                className={`px-3 py-1 text-xs font-semibold rounded-sm transition-colors ${
+                  viewMode === mode
+                    ? 'bg-surface text-ink shadow-card border border-border'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
           </div>
         </div>
+
+        {/* Actions */}
         <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => timeEntries.exportCSV()} className="btn-ghost text-xs"><Download size={14} /> CSV</button>
-          <button onClick={handleExportPDF} className="btn-ghost text-xs" title={selected.size > 0 ? `Export ${selected.size} selected as PDF` : 'Export all as PDF'}>
+          <button onClick={() => timeEntries.exportCSV()} className="btn btn-ghost btn-sm">
+            <Download size={14} /> CSV
+          </button>
+          <button onClick={handleExportPDF} className="btn btn-ghost btn-sm" title={selected.size > 0 ? `Export ${selected.size} selected as PDF` : 'Export all as PDF'}>
             <Printer size={14} /> PDF{selected.size > 0 ? ` (${selected.size})` : ''}
           </button>
           {!isViewer && selected.size > 0 && (
-            <button onClick={() => handleBulkStatus('Invoiced')} className="btn-ghost text-xs">
+            <button onClick={() => handleBulkStatus('Invoiced')} className="btn btn-ghost btn-sm">
               Mark {selected.size} as Invoiced
             </button>
           )}
           {isAdmin && selected.size > 0 && (
-            <button onClick={handleBulkApprove} className="btn-ghost text-xs text-emerald-600 dark:text-emerald-400">
+            <button onClick={handleBulkApprove} className="btn btn-ghost btn-sm text-success">
               Approve {selected.size}
             </button>
           )}
+
+          {/* Timer */}
           {!isViewer && (timerActive ? (
-            <div className="flex items-center gap-2 bg-red-50 dark:bg-red-900/20 text-red-600 rounded-md px-3 py-1.5 text-sm font-medium border border-red-200 dark:border-red-900/50">
-              <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-              <span className="font-mono min-w-[60px] inline-block text-center">{formatElapsed(elapsed)}</span>
-              <button onClick={handleStopTimer} className="ml-2 hover:text-red-800 transition-colors">
+            <div className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium border border-danger/30 text-danger bg-danger/5 rounded-md">
+              <span className="w-2 h-2 rounded-full bg-danger animate-pulse" />
+              <span className="font-mono min-w-[60px] text-center">{formatElapsed(elapsed)}</span>
+              <button onClick={handleStopTimer} className="ml-1 hover:opacity-70 transition-opacity font-semibold">
                 Clock Out
               </button>
             </div>
@@ -791,17 +781,20 @@ export default function TimeLog() {
               <Play size={14} /> Start Timer
             </button>
           ))}
+
           {!isViewer && (
             <>
-              <div className="relative border-l border-notion-border pl-2 ml-1">
-                <button onClick={() => setSlashMenu(s => !s)} className="btn-ghost text-xs" title="Commands">/</button>
+              <div className="relative border-l border-border pl-2 ml-1">
+                <button onClick={() => setSlashMenu(s => !s)} className="btn btn-ghost btn-sm" title="Commands">/</button>
                 {slashMenu && (
                   <div className="absolute right-0 top-8 z-50">
                     <SlashMenu commands={slashCommands} onClose={() => setSlashMenu(false)} />
                   </div>
                 )}
               </div>
-              <button onClick={() => { setEditing(null); setShowModal(true); }} className="btn-primary"><Plus size={14} /> New entry</button>
+              <button onClick={() => { setEditing(null); setShowModal(true); }} className="btn btn-primary">
+                <Plus size={14} /> New entry
+              </button>
             </>
           )}
         </div>
@@ -816,227 +809,224 @@ export default function TimeLog() {
         />
       ) : (
         <>
-
-      {/* Filters */}
-      <div className="filter-bar mb-4">
-        <select value={filters.client_id} onChange={e => setFilters(f => ({ ...f, client_id: e.target.value }))}
-          className="input input-sm" style={{ width: 'auto', minWidth: '140px' }}>
-          <option value="">All clients</option>
-          {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        <input type="date" value={filters.date_from} onChange={e => setFilters(f => ({ ...f, date_from: e.target.value }))}
-          className="input input-sm" style={{ width: 'auto' }} />
-        <input type="date" value={filters.date_to} onChange={e => setFilters(f => ({ ...f, date_to: e.target.value }))}
-          className="input input-sm" style={{ width: 'auto' }} />
-        <select value={filters.status} onChange={e => setFilters(f => ({ ...f, status: e.target.value }))}
-          className="input input-sm" style={{ width: 'auto' }}>
-          <option value="">All statuses</option>
-          {STATUS_OPTIONS.map(s => <option key={s}>{s}</option>)}
-        </select>
-        {Object.values(filters).some(Boolean) && (
-          <button onClick={() => setFilters({ client_id: '', date_from: '', date_to: '', status: '' })}
-            className="btn btn-ghost btn-sm flex items-center gap-1"><X size={12} /> Clear</button>
-        )}
-      </div>
-
-      {/* Chart */}
-      <div className="mb-6 border border-border rounded-lg p-4 bg-surface">
-        <div className="flex items-center justify-between mb-4">
-          {/* Period selector */}
-          <div className="flex gap-0.5 bg-surface2 border border-border rounded p-0.5">
-            {CHART_PERIODS.map(p => (
-              <button
-                key={p}
-                onClick={() => setChartPeriod(p)}
-                className={`text-xs px-2.5 py-0.5 rounded transition-colors capitalize ${
-                  chartPeriod === p
-                    ? 'bg-surface text-ink font-medium border border-border'
-                    : 'text-muted hover:text-ink'
-                }`}
-              >
-                {p}
+          {/* ── Filters ──────────────────────────────────────────────── */}
+          <div className="filter-bar mb-4">
+            <Select size="sm" className="w-auto min-w-[140px]" value={filters.client_id} onChange={e => setFilters(f => ({ ...f, client_id: e.target.value }))}>
+              <option value="">All clients</option>
+              {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </Select>
+            <Input size="sm" type="date" className="w-auto" value={filters.date_from} onChange={e => setFilters(f => ({ ...f, date_from: e.target.value }))} />
+            <Input size="sm" type="date" className="w-auto" value={filters.date_to}   onChange={e => setFilters(f => ({ ...f, date_to:   e.target.value }))} />
+            <Select size="sm" className="w-auto" value={filters.status} onChange={e => setFilters(f => ({ ...f, status: e.target.value }))}>
+              <option value="">All statuses</option>
+              {STATUS_OPTIONS.map(s => <option key={s}>{s}</option>)}
+            </Select>
+            {Object.values(filters).some(Boolean) && (
+              <button onClick={() => setFilters({ client_id: '', date_from: '', date_to: '', status: '' })}
+                className="btn btn-ghost btn-sm flex items-center gap-1">
+                <X size={12} /> Clear
               </button>
-            ))}
+            )}
           </div>
-          {chartPeriod === 'month' && (
-            <select
-              value={selectedMonth}
-              onChange={e => setSelectedMonth(e.target.value)}
-              className="text-xs px-2 py-1 border border-notion-border rounded bg-notion-bg text-notion-text"
-            >
-              {availableMonths.map(m => (
-                <option key={m} value={m}>{formatMonthLabel(m)}</option>
-              ))}
-            </select>
-          )}
-          {/* Metric toggle */}
-          <div className="flex gap-1 p-0.5 bg-notion-sidebar rounded-lg border border-notion-border">
-            {[['hours', 'Hours'], ['amount', 'Earnings']].map(([val, lbl]) => (
-              <button
-                key={val}
-                onClick={() => setChartMetric(val)}
-                className={`text-xs px-3 py-1 rounded-md transition-colors ${
-                  chartMetric === val
-                    ? 'bg-notion-bg text-notion-text shadow-sm font-medium'
-                    : 'text-notion-secondary hover:text-notion-text'
-                }`}
-              >
-                {lbl}
-              </button>
-            ))}
-          </div>
-        </div>
 
-        {/* Period totals */}
-        <div className="flex gap-6 mb-4">
-          <div>
-            <div className="text-xs text-notion-secondary mb-0.5">Hours · {periodLabel}</div>
-            <div className="text-2xl font-semibold text-notion-text tabular-nums">
-              {formatHours(periodHours)}
-            </div>
-          </div>
-          <div className="w-px bg-notion-border" />
-          <div>
-            <div className="text-xs text-notion-secondary mb-0.5">Entries · {periodLabel}</div>
-            <div className="text-2xl font-semibold text-notion-text tabular-nums">
-              {periodEntries.length}
-            </div>
-          </div>
-          <div className="w-px bg-notion-border" />
-          <div>
-            <div className="text-xs text-notion-secondary mb-0.5">Earned · {periodLabel}</div>
-            <div className="text-2xl font-semibold text-notion-text tabular-nums">
-              {formatCurrency(periodAmount)}
-            </div>
-          </div>
-        </div>
+          {/* ── Chart panel ──────────────────────────────────────────── */}
+          <div className="mb-6 border border-border rounded-lg p-4 bg-surface">
+            <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
+              {/* Period selector */}
+              <div className="flex gap-0.5 bg-surface2 border border-border rounded-sm p-0.5">
+                {CHART_PERIODS.map(p => (
+                  <button
+                    key={p}
+                    onClick={() => setChartPeriod(p)}
+                    className={`text-xs px-2.5 py-0.5 rounded-sm transition-colors capitalize ${
+                      chartPeriod === p
+                        ? 'bg-surface text-ink font-semibold border border-border'
+                        : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
 
-        {/* Bars */}
-        {loading
-          ? <div className="h-28 flex items-center justify-center text-sm text-notion-secondary">Loading…</div>
-          : <BarChart data={chartBuckets} metric={chartMetric} />
-        }
-      </div>
-
-      {/* Table */}
-      <div className="border border-border rounded-lg overflow-x-auto">
-        <table className="data-table">
-          <thead>
-            <tr>
-              {!isViewer && (
-                <th className="py-2 px-3 border-b border-notion-border bg-notion-sidebar w-8">
-                  <input type="checkbox"
-                    checked={selected.size === periodEntries.length && periodEntries.length > 0}
-                    onChange={e => setSelected(e.target.checked ? new Set(periodEntries.map(x => x.id)) : new Set())}
-                    className="rounded" />
-                </th>
+              {chartPeriod === 'month' && (
+                <Select size="sm" className="w-auto" value={selectedMonth} onChange={e => setSelectedMonth(e.target.value)}>
+                  {availableMonths.map(m => <option key={m} value={m}>{formatMonthLabel(m)}</option>)}
+                </Select>
               )}
-              <SortTh k="date" label="Date" />
-              <SortTh k="client_name" label="Client" />
-              <SortTh k="project" label="Project" />
-              <th className="py-2 px-3 text-left text-xs font-medium text-notion-secondary uppercase tracking-wider border-b border-notion-border bg-notion-sidebar">Task</th>
-              <th className="py-2 px-3 text-left text-xs font-medium text-notion-secondary uppercase tracking-wider border-b border-notion-border bg-notion-sidebar">Start / End</th>
-              <SortTh k="hours" label="Hours" />
-              <SortTh k="amount" label="Amount" />
-              <SortTh k="status" label="Status" />
-              {!isViewer && <th className="py-2 px-3 border-b border-notion-border bg-notion-sidebar w-16"></th>}
-            </tr>
-          </thead>
-          <tbody>
-            {loading && (
-              <tr><td colSpan={isViewer ? 8 : 10} className="text-center py-8 text-notion-secondary">Loading…</td></tr>
-            )}
-            {!loading && sorted.length === 0 && (
-              <tr><td colSpan={isViewer ? 8 : 10} className="text-center py-8 text-notion-secondary">No entries found.</td></tr>
-            )}
-            {sorted.map(entry => (
-              <tr key={entry.id} className="group">
-                {!isViewer && (
-                  <td className="py-2 px-3 border-b border-notion-border">
-                    <input type="checkbox"
-                      checked={selected.has(entry.id)}
-                      onChange={e => setSelected(s => { const n = new Set(s); e.target.checked ? n.add(entry.id) : n.delete(entry.id); return n; })}
-                      className="rounded" />
-                  </td>
+
+              {/* Metric toggle */}
+              <div className="flex gap-0.5 bg-surface2 border border-border rounded-sm p-0.5">
+                {[['hours', 'Hours'], ['amount', 'Earnings']].map(([val, lbl]) => (
+                  <button
+                    key={val}
+                    onClick={() => setChartMetric(val)}
+                    className={`text-xs px-3 py-0.5 rounded-sm transition-colors ${
+                      chartMetric === val
+                        ? 'bg-surface text-ink font-semibold border border-border'
+                        : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Period totals */}
+            <div className="flex gap-6 mb-4">
+              <div>
+                <div className="text-xs text-muted mb-0.5">Hours · {periodLabel}</div>
+                <div className="text-2xl font-semibold text-ink tabular-nums font-mono">{formatHours(periodHours)}</div>
+              </div>
+              <div className="w-px bg-border" />
+              <div>
+                <div className="text-xs text-muted mb-0.5">Entries · {periodLabel}</div>
+                <div className="text-2xl font-semibold text-ink tabular-nums font-mono">{periodEntries.length}</div>
+              </div>
+              <div className="w-px bg-border" />
+              <div>
+                <div className="text-xs text-muted mb-0.5">Earned · {periodLabel}</div>
+                <div className="text-2xl font-semibold text-ink tabular-nums font-mono">{formatCurrency(periodAmount)}</div>
+              </div>
+            </div>
+
+            {loading
+              ? <div className="h-28 flex items-center justify-center text-sm text-muted">Loading…</div>
+              : <BarChart data={chartBuckets} metric={chartMetric} />
+            }
+          </div>
+
+          {/* ── Table ────────────────────────────────────────────────── */}
+          <div className="border border-border rounded-lg overflow-x-auto">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  {!isViewer && (
+                    <th className="w-8">
+                      <input
+                        type="checkbox"
+                        className="rounded-sm"
+                        checked={selected.size === periodEntries.length && periodEntries.length > 0}
+                        onChange={e => setSelected(e.target.checked ? new Set(periodEntries.map(x => x.id)) : new Set())}
+                      />
+                    </th>
+                  )}
+                  <SortTh k="date"        label="Date"    />
+                  <SortTh k="client_name" label="Client"  />
+                  <SortTh k="project"     label="Project" />
+                  <th>Task</th>
+                  <th>Start / End</th>
+                  <SortTh k="hours"  label="Hours"  />
+                  <SortTh k="amount" label="Amount" />
+                  <SortTh k="status" label="Status" />
+                  {!isViewer && <th className="w-16" />}
+                </tr>
+              </thead>
+              <tbody>
+                {loading && (
+                  <tr><td colSpan={isViewer ? 8 : 10} className="text-center py-8 text-muted">Loading…</td></tr>
                 )}
-                <td className="py-2 px-3 border-b border-notion-border whitespace-nowrap text-sm">
-                  {isViewer
-                    ? entry.date
-                    : <InlineEdit value={entry.date} type="date" onChange={v => handleInlineUpdate(entry.id, 'date', v)} />}
-                </td>
-                <td className="py-2 px-3 border-b border-notion-border text-sm">
-                  {entry.client_name || <span className="text-notion-secondary">—</span>}
-                </td>
-                <td className="py-2 px-3 border-b border-notion-border text-sm">
-                  {isViewer
-                    ? (entry.project || <span className="text-notion-secondary">—</span>)
-                    : <InlineEdit value={entry.project} onChange={v => handleInlineUpdate(entry.id, 'project', v)} placeholder="—" />}
-                </td>
-                <td className="py-2 px-3 border-b border-notion-border text-sm max-w-[180px]">
-                  {isViewer
-                    ? (entry.task || <span className="text-notion-secondary">—</span>)
-                    : <InlineEdit value={entry.task} onChange={v => handleInlineUpdate(entry.id, 'task', v)} placeholder="—" />}
-                </td>
-                <td className="py-2 px-3 border-b border-notion-border text-xs text-notion-secondary whitespace-nowrap">
-                  {entry.start_time || '—'} {entry.end_time ? `→ ${entry.end_time}` : ''}
-                </td>
-                <td className="py-2 px-3 border-b border-notion-border text-sm font-medium">
-                  {formatHours(entry.hours)}
-                </td>
-                <td className="py-2 px-3 border-b border-notion-border text-sm font-medium">
-                  {formatCurrency(entry.amount)}
-                </td>
-                <td className="py-2 px-3 border-b border-notion-border">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {isViewer
-                      ? <span className="text-xs">{entry.status}</span>
-                      : <InlineEdit
-                          value={entry.status}
-                          onChange={v => handleInlineUpdate(entry.id, 'status', v)}
-                          options={STATUS_OPTIONS.map(s => ({ value: s, label: s }))}
-                          className="text-xs"
-                        />}
-                    {entry.approval_status === 'pending' && (
-                      <span className="text-xs font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 whitespace-nowrap">
-                        Pending
-                      </span>
-                    )}
-                    {entry.approval_status === 'rejected' && (
-                      <span className="text-xs font-semibold px-1.5 py-0.5 rounded-full bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 whitespace-nowrap" title={entry.rejection_reason || 'Rejected'}>
-                        Rejected{entry.rejection_reason ? ` – ${entry.rejection_reason}` : ''}
-                      </span>
-                    )}
-                  </div>
-                </td>
-                {!isViewer && (
-                  <td className="py-2 px-3 border-b border-notion-border">
-                    <div className="row-actions flex gap-1">
-                      <button onClick={() => { setEditing(entry); setShowModal(true); }}
-                        className="p-1 text-xs text-notion-secondary hover:text-notion-accent" title="Edit"><Pencil size={14} /></button>
-                      <button onClick={() => handleDelete(entry.id)}
-                        className="p-1 text-xs text-notion-secondary hover:text-red-500" title="Delete"><X size={14} /></button>
-                    </div>
-                  </td>
+                {!loading && sorted.length === 0 && (
+                  <tr><td colSpan={isViewer ? 8 : 10} className="text-center py-8 text-muted">No entries found.</td></tr>
                 )}
-              </tr>
-            ))}
-          </tbody>
-          {!loading && periodEntries.length > 0 && (
-            <tfoot>
-              <tr className="bg-notion-sidebar">
-                <td colSpan={isViewer ? 5 : 6} className="py-2 px-3 text-xs font-medium text-notion-secondary text-right border-t border-notion-border">Totals · {periodLabel}</td>
-                <td className="py-2 px-3 text-sm font-semibold border-t border-notion-border">{formatHours(periodHours)}</td>
-                <td className="py-2 px-3 text-sm font-semibold border-t border-notion-border">{formatCurrency(periodAmount)}</td>
-                <td colSpan={isViewer ? 1 : 2} className="border-t border-notion-border"></td>
-              </tr>
-            </tfoot>
-          )}
-        </table>
-      </div>
-      </>
+                {sorted.map(entry => (
+                  <tr key={entry.id}>
+                    {!isViewer && (
+                      <td>
+                        <input
+                          type="checkbox"
+                          className="rounded-sm"
+                          checked={selected.has(entry.id)}
+                          onChange={e => setSelected(s => {
+                            const n = new Set(s);
+                            e.target.checked ? n.add(entry.id) : n.delete(entry.id);
+                            return n;
+                          })}
+                        />
+                      </td>
+                    )}
+                    <td className="whitespace-nowrap">
+                      {isViewer
+                        ? entry.date
+                        : <InlineEdit value={entry.date} type="date" onChange={v => handleInlineUpdate(entry.id, 'date', v)} />}
+                    </td>
+                    <td>{entry.client_name || <span className="text-muted">—</span>}</td>
+                    <td>
+                      {isViewer
+                        ? (entry.project || <span className="text-muted">—</span>)
+                        : <InlineEdit value={entry.project} onChange={v => handleInlineUpdate(entry.id, 'project', v)} placeholder="—" />}
+                    </td>
+                    <td className="max-w-[180px]">
+                      {isViewer
+                        ? (entry.task || <span className="text-muted">—</span>)
+                        : <InlineEdit value={entry.task} onChange={v => handleInlineUpdate(entry.id, 'task', v)} placeholder="—" />}
+                    </td>
+                    <td className="col-muted whitespace-nowrap">
+                      {entry.start_time || '—'}{entry.end_time ? ` → ${entry.end_time}` : ''}
+                    </td>
+                    <td className="font-medium">{formatHours(entry.hours)}</td>
+                    <td className="font-medium">{formatCurrency(entry.amount)}</td>
+                    <td>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {isViewer
+                          ? <span className="text-xs">{entry.status}</span>
+                          : <InlineEdit
+                              value={entry.status}
+                              onChange={v => handleInlineUpdate(entry.id, 'status', v)}
+                              options={STATUS_OPTIONS.map(s => ({ value: s, label: s }))}
+                              className="text-xs"
+                            />}
+                        {entry.approval_status === 'pending' && (
+                          <Badge variant="pending">Pending</Badge>
+                        )}
+                        {entry.approval_status === 'rejected' && (
+                          <Badge variant="overdue" title={entry.rejection_reason || 'Rejected'}>
+                            Rejected{entry.rejection_reason ? ` – ${entry.rejection_reason}` : ''}
+                          </Badge>
+                        )}
+                      </div>
+                    </td>
+                    {!isViewer && (
+                      <td>
+                        <div className="row-actions flex gap-1">
+                          <button onClick={() => { setEditing(entry); setShowModal(true); }}
+                            className="p-1 text-muted hover:text-accent transition-colors" title="Edit">
+                            <Pencil size={14} />
+                          </button>
+                          <button onClick={() => handleDelete(entry.id)}
+                            className="p-1 text-muted hover:text-danger transition-colors" title="Delete">
+                            <X size={14} />
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+              {!loading && periodEntries.length > 0 && (
+                <tfoot>
+                  <tr>
+                    <td colSpan={isViewer ? 5 : 6} className="py-2 px-3 text-xs font-medium text-muted text-right">
+                      Totals · {periodLabel}
+                    </td>
+                    <td className="py-2 px-3 text-sm font-semibold">{formatHours(periodHours)}</td>
+                    <td className="py-2 px-3 text-sm font-semibold">{formatCurrency(periodAmount)}</td>
+                    <td colSpan={isViewer ? 1 : 2} />
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+        </>
       )}
 
-      <Modal open={showModal} onClose={() => { setShowModal(false); setEditing(null); }} title={editing?.id ? 'Edit Time Entry' : 'New Time Entry'} size="lg">
+      <Modal
+        open={showModal}
+        onClose={() => { setShowModal(false); setEditing(null); }}
+        title={editing?.id ? 'Edit Time Entry' : 'New Time Entry'}
+        size="lg"
+      >
         <EntryForm
           initial={editing || {}}
           clients={clients}

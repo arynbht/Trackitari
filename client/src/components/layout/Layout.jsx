@@ -1,11 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import Sidebar from './Sidebar.jsx';
 import Header from './Header.jsx';
 import CommandPalette from '../ui/CommandPalette.jsx';
 import { ToastProvider } from '../ui/Toast.jsx';
-import { pageTransition } from '../../utils/motion.js';
 
 export default function Layout({ children }) {
   const [collapsed, setCollapsed] = useState(false);

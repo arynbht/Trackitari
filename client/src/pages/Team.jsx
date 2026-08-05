@@ -8,6 +8,9 @@ import {
   UserPlus, Users, CheckCircle2, XCircle, Key,
   Copy, Check, Mail, AlertCircle, Shield, Upload, Pencil
 } from 'lucide-react';
+import { Badge } from '../components/ui/Badge.jsx';
+import { Input } from '../components/ui/Input.jsx';
+import { Select } from '../components/ui/Select.jsx';
 
 function initials(name, email) {
   const n = (name || email || '?').trim();
@@ -18,25 +21,23 @@ function initials(name, email) {
 }
 
 function StatusBadge({ active }) {
-  return active
-    ? <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"><CheckCircle2 size={11} /> Active</span>
-    : <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20"><XCircle size={11} /> Inactive</span>;
+  return (
+    <Badge variant={active ? 'active' : 'inactive'}>
+      {active
+        ? <><CheckCircle2 size={11} className="inline mr-1" />Active</>
+        : <><XCircle size={11} className="inline mr-1" />Inactive</>}
+    </Badge>
+  );
 }
 
 function RoleBadge({ role }) {
   const badges = {
-    admin: 'bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20',
+    admin: 'bg-accent/10 text-accent border-accent/20',
     manager: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
-    accountant: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+    accountant: 'bg-success/10 text-success border-success/20',
     member: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
   };
-  const labels = {
-    admin: 'Admin',
-    manager: 'Manager',
-    accountant: 'Accountant',
-    member: 'Member',
-  };
-
+  const labels = { admin: 'Admin', manager: 'Manager', accountant: 'Accountant', member: 'Member' };
   return (
     <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full border capitalize ${badges[role] || badges.member}`}>
       {role === 'admin' && <Shield size={11} />}
@@ -54,8 +55,8 @@ function CopyButton({ text }) {
     });
   }
   return (
-    <button onClick={copy} className="ml-2 p-1 rounded hover:bg-notion-hover text-notion-secondary hover:text-notion-text transition-colors" title="Copy">
-      {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
+    <button onClick={copy} className="ml-2 p-1 rounded-sm hover:bg-surface2 text-muted hover:text-ink transition-colors" title="Copy">
+      {copied ? <Check size={14} className="text-success" /> : <Copy size={14} />}
     </button>
   );
 }
@@ -172,10 +173,8 @@ export default function Team() {
     }
   }
 
-  const inputCls = 'w-full px-3 py-2 text-sm border border-notion-border rounded bg-surface text-ink focus:outline-none focus:border-accent transition-colors';
-
   if (loading) return (
-    <div className="flex items-center justify-center h-full min-h-[50vh] text-notion-secondary animate-pulse">
+    <div className="flex items-center justify-center h-full min-h-[50vh] text-muted animate-pulse">
       Loading team…
     </div>
   );
@@ -186,22 +185,22 @@ export default function Team() {
 
       <motion.div variants={fadeUp} className="flex items-end justify-between mb-8 mt-2 gap-4 flex-wrap">
         <div>
-          <h1 className="text-3xl font-serif font-bold text-notion-text">Team & Permissions</h1>
-          <p className="text-sm text-notion-secondary mt-1">Manage team members, roles (Admin, Manager, Accountant, Member), and capacity.</p>
+          <h1 className="text-3xl font-serif font-bold text-ink">Team & Permissions</h1>
+          <p className="text-sm text-muted mt-1">Manage team members, roles (Admin, Manager, Accountant, Member), and capacity.</p>
         </div>
         <div className="flex items-center gap-2">
-          <label className={`btn-ghost flex items-center gap-2 cursor-pointer ${bulkImporting ? 'opacity-50 pointer-events-none' : ''}`} title="Bulk invite via CSV (columns: name, email, role?, employee_type?, weekly_capacity_hours?, timezone?)">
+          <label className={`btn btn-ghost flex items-center gap-2 cursor-pointer ${bulkImporting ? 'opacity-50 pointer-events-none' : ''}`} title="Bulk invite via CSV (columns: name, email, role?, employee_type?, weekly_capacity_hours?, timezone?)">
             <Upload size={15} /> {bulkImporting ? 'Importing…' : 'Bulk CSV'}
             <input ref={csvRef} type="file" accept=".csv,text/csv" className="hidden" onChange={handleBulkCSV} disabled={bulkImporting} />
           </label>
-          <button onClick={() => { setEditingMember(null); setInviteForm(EMPTY_FORM); setShowInvite(true); setInviteResult(null); setError(''); }} className="btn-primary">
+          <button onClick={() => { setEditingMember(null); setInviteForm(EMPTY_FORM); setShowInvite(true); setInviteResult(null); setError(''); }} className="btn btn-primary">
             <UserPlus size={16} /> Invite Member
           </button>
         </div>
       </motion.div>
 
       {error && (
-        <motion.div variants={fadeUp} className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/40 rounded-xl flex items-center gap-2 text-sm text-red-600 dark:text-red-400">
+        <motion.div variants={fadeUp} className="mb-4 p-3 bg-danger/5 border border-danger/30 rounded-lg flex items-center gap-2 text-sm text-danger">
           <AlertCircle size={16} /> {error}
         </motion.div>
       )}
@@ -209,18 +208,18 @@ export default function Team() {
       {/* Bulk import results */}
       <AnimatePresence>
         {bulkResults && (
-          <motion.div variants={fadeUp} className="mb-6 p-4 bg-notion-sidebar border border-notion-border rounded-2xl">
+          <motion.div variants={fadeUp} className="mb-6 p-4 bg-surface border border-border rounded-lg">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-semibold text-notion-text text-sm">Bulk import results</h3>
-              <button onClick={() => setBulkResults(null)} className="text-xs text-notion-secondary hover:text-notion-text">Dismiss</button>
+              <h3 className="font-semibold text-ink text-sm">Bulk import results</h3>
+              <button onClick={() => setBulkResults(null)} className="text-xs text-muted hover:text-ink">Dismiss</button>
             </div>
             <div className="space-y-1 max-h-48 overflow-y-auto">
               {bulkResults.map((r, i) => (
                 <div key={i} className="flex items-center gap-2 text-xs">
-                  {r.status === 'invited' ? <CheckCircle2 size={12} className="text-emerald-500 flex-shrink-0" /> : <AlertCircle size={12} className="text-amber-500 flex-shrink-0" />}
-                  <span className="font-mono text-notion-secondary">{r.email}</span>
-                  <span className={r.status === 'invited' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}>{r.status === 'invited' ? `invited (${r.role || 'member'})` : `skipped – ${r.reason}`}</span>
-                  {r.tempPassword && <span className="ml-auto font-mono text-notion-text">{r.tempPassword} <CopyButton text={r.tempPassword} /></span>}
+                  {r.status === 'invited' ? <CheckCircle2 size={12} className="text-success flex-shrink-0" /> : <AlertCircle size={12} className="text-warning flex-shrink-0" />}
+                  <span className="font-mono text-muted">{r.email}</span>
+                  <span className={r.status === 'invited' ? 'text-success' : 'text-warning'}>{r.status === 'invited' ? `invited (${r.role || 'member'})` : `skipped – ${r.reason}`}</span>
+                  {r.tempPassword && <span className="ml-auto font-mono text-ink">{r.tempPassword} <CopyButton text={r.tempPassword} /></span>}
                 </div>
               ))}
             </div>
@@ -238,70 +237,70 @@ export default function Team() {
           >
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-notion-sidebar border border-notion-border rounded-2xl p-6 w-full max-w-md shadow-2xl"
+              className="bg-surface border border-border rounded-lg p-6 w-full max-w-md shadow-modal"
             >
               {inviteResult ? (
                 <div>
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="p-2 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-xl">
+                    <div className="p-2 bg-success/10 text-success rounded-md">
                       <CheckCircle2 size={22} />
                     </div>
                     <div>
-                      <h2 className="font-serif font-bold text-notion-text">Member invited</h2>
-                      <p className="text-xs text-notion-secondary">{inviteResult.name} · {inviteResult.email}</p>
+                      <h2 className="font-serif font-bold text-ink">Member invited</h2>
+                      <p className="text-xs text-muted">{inviteResult.name} · {inviteResult.email}</p>
                     </div>
                   </div>
-                  <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl mb-5">
-                    <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 mb-2 flex items-center gap-1.5">
+                  <div className="p-4 bg-warning/10 border border-warning/20 rounded-lg mb-5">
+                    <p className="text-xs font-semibold text-warning mb-2 flex items-center gap-1.5">
                       <Key size={13} /> Temporary password — share this with {inviteResult.name.split(' ')[0]}
                     </p>
-                    <div className="flex items-center gap-2 bg-notion-bg border border-amber-500/30 rounded-lg px-3 py-2">
-                      <code className="text-sm font-mono text-notion-text flex-1 select-all">{inviteResult.tempPassword}</code>
+                    <div className="flex items-center gap-2 bg-canvas border border-warning/30 rounded-md px-3 py-2">
+                      <code className="text-sm font-mono text-ink flex-1 select-all">{inviteResult.tempPassword}</code>
                       <CopyButton text={inviteResult.tempPassword} />
                     </div>
-                    <p className="text-xs text-amber-600 dark:text-amber-400 mt-2">Shown once. They can change it after logging in.</p>
+                    <p className="text-xs text-warning mt-2">Shown once. They can change it after logging in.</p>
                   </div>
-                  <button onClick={() => { setShowInvite(false); setInviteResult(null); setEditingMember(null); }} className="w-full btn-primary">Done</button>
+                  <button onClick={() => { setShowInvite(false); setInviteResult(null); setEditingMember(null); }} className="w-full btn btn-primary">Done</button>
                 </div>
               ) : (
                 <form onSubmit={handleInvite}>
-                  <h2 className="font-serif font-bold text-notion-text text-lg mb-4">{editingMember ? 'Edit Member Permissions' : 'Invite a team member'}</h2>
+                  <h2 className="font-serif font-bold text-ink text-lg mb-4">{editingMember ? 'Edit Member Permissions' : 'Invite a team member'}</h2>
                   <div className="space-y-3 mb-5">
-                    <input type="text" placeholder="Full name" required value={inviteForm.name} onChange={e => setInviteForm(f => ({ ...f, name: e.target.value }))} className={inputCls} />
-                    <input type="email" placeholder="Email address" required disabled={!!editingMember} value={inviteForm.email} onChange={e => setInviteForm(f => ({ ...f, email: e.target.value }))} className={inputCls + (editingMember ? ' opacity-60 cursor-not-allowed' : '')} />
+                    <Input type="text" placeholder="Full name" required value={inviteForm.name} onChange={e => setInviteForm(f => ({ ...f, name: e.target.value }))} />
+                    <Input type="email" placeholder="Email address" required disabled={!!editingMember} value={inviteForm.email} onChange={e => setInviteForm(f => ({ ...f, email: e.target.value }))} className={editingMember ? 'opacity-60 cursor-not-allowed' : ''} />
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="text-xs font-semibold text-notion-secondary mb-1 block">Role & Permissions</label>
-                        <select value={inviteForm.role} onChange={e => setInviteForm(f => ({ ...f, role: e.target.value }))} className={inputCls}>
+                        <label className="text-xs font-semibold text-muted mb-1 block">Role & Permissions</label>
+                        <Select value={inviteForm.role} onChange={e => setInviteForm(f => ({ ...f, role: e.target.value }))}>
                           <option value="member">Member (Time & Reports)</option>
                           <option value="manager">Manager (Approve & Projects)</option>
                           <option value="accountant">Accountant (Invoices & Billing)</option>
                           <option value="admin">Admin (Full Control)</option>
-                        </select>
+                        </Select>
                       </div>
                       <div>
-                        <label className="text-xs font-semibold text-notion-secondary mb-1 block">Type</label>
-                        <select value={inviteForm.employee_type} onChange={e => setInviteForm(f => ({ ...f, employee_type: e.target.value }))} className={inputCls}>
+                        <label className="text-xs font-semibold text-muted mb-1 block">Type</label>
+                        <Select value={inviteForm.employee_type} onChange={e => setInviteForm(f => ({ ...f, employee_type: e.target.value }))}>
                           <option value="employee">Employee</option>
                           <option value="contractor">Contractor</option>
-                        </select>
+                        </Select>
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="text-xs font-semibold text-notion-secondary mb-1 block">Weekly hours capacity</label>
-                        <input type="number" min="0" max="168" step="0.5" value={inviteForm.weekly_capacity_hours} onChange={e => setInviteForm(f => ({ ...f, weekly_capacity_hours: e.target.value }))} className={inputCls} />
+                        <label className="text-xs font-semibold text-muted mb-1 block">Weekly hours capacity</label>
+                        <Input type="number" min="0" max="168" step="0.5" value={inviteForm.weekly_capacity_hours} onChange={e => setInviteForm(f => ({ ...f, weekly_capacity_hours: e.target.value }))} />
                       </div>
                       <div>
-                        <label className="text-xs font-semibold text-notion-secondary mb-1 block">Timezone</label>
-                        <input type="text" placeholder="UTC" value={inviteForm.timezone} onChange={e => setInviteForm(f => ({ ...f, timezone: e.target.value }))} className={inputCls} />
+                        <label className="text-xs font-semibold text-muted mb-1 block">Timezone</label>
+                        <Input type="text" placeholder="UTC" value={inviteForm.timezone} onChange={e => setInviteForm(f => ({ ...f, timezone: e.target.value }))} />
                       </div>
                     </div>
                   </div>
-                  {error && <p className="text-xs text-red-500 mb-3">{error}</p>}
+                  {error && <p className="text-xs text-danger mb-3">{error}</p>}
                   <div className="flex gap-2">
-                    <button type="button" onClick={() => { setShowInvite(false); setEditingMember(null); }} className="btn-ghost flex-1">Cancel</button>
-                    <button type="submit" disabled={inviting} className="btn-primary flex-1 disabled:opacity-50">
+                    <button type="button" onClick={() => { setShowInvite(false); setEditingMember(null); }} className="btn btn-ghost flex-1">Cancel</button>
+                    <button type="submit" disabled={inviting} className="btn btn-primary flex-1 disabled:opacity-50">
                       {inviting ? 'Saving…' : editingMember ? 'Save Changes' : 'Send Invite'}
                     </button>
                   </div>
@@ -322,23 +321,23 @@ export default function Team() {
           >
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-notion-sidebar border border-notion-border rounded-2xl p-6 w-full max-w-sm shadow-2xl"
+              className="bg-surface border border-border rounded-lg p-6 w-full max-w-sm shadow-modal"
             >
-              <h2 className="font-serif font-bold text-notion-text mb-3">New temporary password</h2>
-              <div className="flex items-center gap-2 bg-notion-bg border border-notion-border rounded-lg px-3 py-2 mb-4">
-                <code className="text-sm font-mono text-notion-text flex-1 select-all">{resetResult.tempPassword}</code>
+              <h2 className="font-serif font-bold text-ink mb-3">New temporary password</h2>
+              <div className="flex items-center gap-2 bg-canvas border border-border rounded-md px-3 py-2 mb-4">
+                <code className="text-sm font-mono text-ink flex-1 select-all">{resetResult.tempPassword}</code>
                 <CopyButton text={resetResult.tempPassword} />
               </div>
-              <button onClick={() => setResetResult(null)} className="w-full btn-primary">Done</button>
+              <button onClick={() => setResetResult(null)} className="w-full btn btn-primary">Done</button>
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
 
       {/* Team table */}
-      <motion.div variants={fadeUp} className="bg-notion-sidebar border border-notion-border rounded-2xl overflow-hidden shadow-sm overflow-x-auto">
+      <motion.div variants={fadeUp} className="bg-surface border border-border rounded-lg overflow-hidden shadow-card overflow-x-auto">
         {members.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-notion-secondary">
+          <div className="flex flex-col items-center justify-center py-16 text-muted">
             <Users size={40} className="mb-3 opacity-20" />
             <p className="text-sm font-medium">No team members yet.</p>
             <p className="text-xs mt-1">Invite someone to get started.</p>
@@ -346,13 +345,13 @@ export default function Team() {
         ) : (
           <table className="w-full text-sm min-w-[640px]">
             <thead>
-              <tr className="border-b border-notion-border bg-notion-bg/40 text-left">
-                <th className="px-4 py-3 text-xs font-bold text-notion-secondary uppercase tracking-wider">Member</th>
-                <th className="px-4 py-3 text-xs font-bold text-notion-secondary uppercase tracking-wider">Role & Permissions</th>
-                <th className="px-4 py-3 text-xs font-bold text-notion-secondary uppercase tracking-wider">Type</th>
-                <th className="px-4 py-3 text-xs font-bold text-notion-secondary uppercase tracking-wider">Capacity</th>
-                <th className="px-4 py-3 text-xs font-bold text-notion-secondary uppercase tracking-wider">Timezone</th>
-                <th className="px-4 py-3 text-xs font-bold text-notion-secondary uppercase tracking-wider">Status</th>
+              <tr className="border-b border-border bg-canvas/40 text-left">
+                <th className="px-4 py-3 text-xs font-bold text-muted uppercase tracking-wider">Member</th>
+                <th className="px-4 py-3 text-xs font-bold text-muted uppercase tracking-wider">Role & Permissions</th>
+                <th className="px-4 py-3 text-xs font-bold text-muted uppercase tracking-wider">Type</th>
+                <th className="px-4 py-3 text-xs font-bold text-muted uppercase tracking-wider">Capacity</th>
+                <th className="px-4 py-3 text-xs font-bold text-muted uppercase tracking-wider">Timezone</th>
+                <th className="px-4 py-3 text-xs font-bold text-muted uppercase tracking-wider">Status</th>
                 <th className="px-4 py-3" />
               </tr>
             </thead>
@@ -360,37 +359,35 @@ export default function Team() {
               {members.map((m) => {
                 const isMe = m.id === auth?.user_id;
                 return (
-                  <tr key={m.id} className={`border-b last:border-0 border-notion-border hover:bg-notion-hover transition-colors ${!m.is_active ? 'opacity-50' : ''}`}>
+                  <tr key={m.id} className={`border-b last:border-0 border-border hover:bg-surface2 transition-colors ${!m.is_active ? 'opacity-50' : ''}`}>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-orange-500/10 text-orange-600 dark:text-orange-400 font-bold text-xs flex items-center justify-center flex-shrink-0 border border-orange-500/20">
+                        <div className="w-9 h-9 rounded-lg bg-accent/10 text-accent font-bold text-xs flex items-center justify-center flex-shrink-0 border border-accent/20">
                           {initials(m.name, m.email)}
                         </div>
                         <div>
-                          <p className="font-bold text-notion-text">{m.name || '—'} {isMe && <span className="text-xs text-notion-secondary font-normal">(you)</span>}</p>
-                          <p className="text-xs text-notion-secondary flex items-center gap-1"><Mail size={11} /> {m.email}</p>
+                          <p className="font-bold text-ink">{m.name || '—'} {isMe && <span className="text-xs text-muted font-normal">(you)</span>}</p>
+                          <p className="text-xs text-muted flex items-center gap-1"><Mail size={11} /> {m.email}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3">
-                      <RoleBadge role={m.role || 'member'} />
-                    </td>
-                    <td className="px-4 py-3 text-xs text-notion-secondary capitalize font-medium">{m.employee_type || 'employee'}</td>
-                    <td className="px-4 py-3 text-xs text-notion-secondary font-mono">{m.weekly_capacity_hours ?? 40}h/wk</td>
-                    <td className="px-4 py-3 text-xs text-notion-secondary">{m.timezone || 'UTC'}</td>
+                    <td className="px-4 py-3"><RoleBadge role={m.role || 'member'} /></td>
+                    <td className="px-4 py-3 text-xs text-muted capitalize font-medium">{m.employee_type || 'employee'}</td>
+                    <td className="px-4 py-3 text-xs text-muted font-mono">{m.weekly_capacity_hours ?? 40}h/wk</td>
+                    <td className="px-4 py-3 text-xs text-muted">{m.timezone || 'UTC'}</td>
                     <td className="px-4 py-3"><StatusBadge active={m.is_active} /></td>
                     <td className="px-4 py-3">
                       {!isMe && (
                         <div className="flex items-center gap-1 justify-end">
-                          <button onClick={() => handleEditClick(m)} className="p-1.5 rounded-lg hover:bg-notion-hover text-notion-secondary hover:text-notion-text transition-colors" title="Edit permissions">
+                          <button onClick={() => handleEditClick(m)} className="p-1.5 rounded-md hover:bg-surface2 text-muted hover:text-ink transition-colors" title="Edit permissions">
                             <Pencil size={14} />
                           </button>
-                          <button onClick={() => handleResetPassword(m.id)} className="p-1.5 rounded-lg hover:bg-notion-hover text-notion-secondary hover:text-notion-text transition-colors" title="Reset password">
+                          <button onClick={() => handleResetPassword(m.id)} className="p-1.5 rounded-md hover:bg-surface2 text-muted hover:text-ink transition-colors" title="Reset password">
                             <Key size={14} />
                           </button>
                           <button
                             onClick={() => handleToggle(m.id, m.is_active)}
-                            className={`p-1.5 rounded-lg hover:bg-notion-hover transition-colors ${m.is_active ? 'text-red-500 hover:text-red-600' : 'text-emerald-500 hover:text-emerald-600'}`}
+                            className={`p-1.5 rounded-md hover:bg-surface2 transition-colors ${m.is_active ? 'text-danger hover:text-danger' : 'text-success hover:text-success'}`}
                             title={m.is_active ? 'Deactivate' : 'Reactivate'}
                           >
                             {m.is_active ? <XCircle size={14} /> : <CheckCircle2 size={14} />}

@@ -8,6 +8,8 @@ import Breadcrumb from '../components/layout/Breadcrumb.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { fadeUp, staggerContainer } from '../utils/motion.js';
+import { Input, Label, Textarea } from '../components/ui/Input.jsx';
+import { Select } from '../components/ui/Select.jsx';
 
 function ReportEditor({ report, clients, onSave, onClose }) {
   const [form, setForm] = useState({
@@ -57,77 +59,76 @@ function ReportEditor({ report, clients, onSave, onClose }) {
     onSave({ ...form, total_hours: totalHours, tasks, client_id: form.client_id || null });
   }
 
-  const baseInputCls = 'px-3 py-2 text-sm border border-notion-border rounded bg-surface text-ink focus:outline-none focus:border-accent transition-colors';
-  const inputCls = 'w-full ' + baseInputCls;
-  const textareaCls = inputCls + ' resize-none';
-
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label htmlFor="report-date" className="block text-xs text-notion-secondary mb-1">Date *</label>
-          <input id="report-date" type="date" value={form.date} onChange={e => set('date', e.target.value)} required className={inputCls} disabled={!!report?.id} />
+          <Label htmlFor="report-date">Date *</Label>
+          <Input id="report-date" type="date" value={form.date} onChange={e => set('date', e.target.value)} required disabled={!!report?.id} />
         </div>
         <div>
-          <label htmlFor="report-client" className="block text-xs text-notion-secondary mb-1">Client</label>
-          <select id="report-client" value={form.client_id} onChange={e => set('client_id', e.target.value)} className={inputCls}>
+          <Label htmlFor="report-client">Client</Label>
+          <Select id="report-client" value={form.client_id} onChange={e => set('client_id', e.target.value)}>
             <option value="">No client (internal project)</option>
             {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          </Select>
         </div>
       </div>
 
-      {/* Tasks */}
       <div>
-        <div className="flex items-center justify-between mb-2">
-          <label className="text-xs font-medium text-notion-secondary">Tasks</label>
-          <span className="text-xs text-notion-secondary">Total: {totalHours.toFixed(2)} hrs</span>
+        <div className="flex items-center justify-between mb-1.5">
+          <Label className="mb-0">Tasks</Label>
+          <span className="text-xs text-muted">Total: {totalHours.toFixed(2)} hrs</span>
         </div>
         <div className="space-y-1">
           {form.tasks.map((task, i) => (
             <div key={i} className="flex gap-2 items-center">
-              <input
+              <Input
                 value={task.description}
                 onChange={e => updateTask(i, 'description', e.target.value)}
                 placeholder="Task description"
-                className={baseInputCls + ' flex-1'}
+                className="flex-1"
               />
-              <input
+              <Input
                 type="number" step="0.25" min="0"
                 value={task.hours}
                 onChange={e => updateTask(i, 'hours', e.target.value)}
                 placeholder="hrs"
-                className={baseInputCls + ' w-20'}
+                className="w-20"
               />
               {form.tasks.length > 1 && (
                 <button type="button" onClick={() => removeTask(i)}
-                  className="p-1 text-notion-secondary hover:text-red-500"><X size={14} /></button>
+                  className="p-1 text-muted hover:text-danger transition-colors">
+                  <X size={14} />
+                </button>
               )}
             </div>
           ))}
         </div>
-        <button type="button" onClick={addTask} className="mt-2 text-xs text-notion-accent hover:underline">+ Add task</button>
+        <button type="button" onClick={addTask} className="mt-2 text-xs text-accent hover:underline">
+          + Add task
+        </button>
       </div>
 
       <div>
-        <label htmlFor="report-summary" className="block text-xs text-notion-secondary mb-1">End-of-day summary</label>
-        <textarea id="report-summary" value={form.summary} onChange={e => set('summary', e.target.value)} rows={3} className={textareaCls} placeholder="What did you accomplish today?" />
+        <Label htmlFor="report-summary">End-of-day summary</Label>
+        <Textarea id="report-summary" value={form.summary} onChange={e => set('summary', e.target.value)} rows={3} placeholder="What did you accomplish today?" />
       </div>
 
       <div>
-        <label htmlFor="report-blockers" className="block text-xs text-notion-secondary mb-1">Blockers</label>
-        <textarea id="report-blockers" value={form.blockers} onChange={e => set('blockers', e.target.value)} rows={2} className={textareaCls} placeholder="Any blockers or issues?" />
+        <Label htmlFor="report-blockers">Blockers</Label>
+        <Textarea id="report-blockers" value={form.blockers} onChange={e => set('blockers', e.target.value)} rows={2} placeholder="Any blockers or issues?" />
       </div>
 
       {report?.id && (
         <div>
-          <label className="block text-xs text-notion-secondary mb-1">Attachments</label>
+          <Label>Attachments</Label>
           {(report.attachments || []).map(a => (
-            <div key={a.id} className="text-xs text-notion-accent mb-1">
+            <div key={a.id} className="text-xs text-accent mb-1">
               <a href={`/${a.filepath}`} target="_blank" rel="noreferrer" className="hover:underline">{a.filename}</a>
             </div>
           ))}
-          <label className={`btn-ghost text-xs cursor-pointer ${uploading ? 'opacity-50' : ''}`}>
+          <label className={`btn btn-ghost btn-sm cursor-pointer ${uploading ? 'opacity-50' : ''}`}>
             {uploading ? 'Uploading…' : '+ Attach file'}
             <input type="file" className="hidden" onChange={handleUpload} disabled={uploading} />
           </label>
@@ -135,22 +136,22 @@ function ReportEditor({ report, clients, onSave, onClose }) {
       )}
 
       <div className="flex justify-end gap-2 pt-2">
-        <button type="button" onClick={onClose} className="btn-ghost">Cancel</button>
-        <button type="submit" className="btn-primary">Save</button>
+        <button type="button" onClick={onClose} className="btn btn-ghost">Cancel</button>
+        <button type="submit" className="btn btn-primary">Save</button>
       </div>
     </form>
   );
 }
 
 export default function DailyReports() {
-  const [reports, setReports] = useState([]);
-  const [clients, setClients] = useState([]);
+  const [reports, setReports]   = useState([]);
+  const [clients, setClients]   = useState([]);
   const [selected, setSelected] = useState(null);
   const [showModal, setShowModal] = useState(false);
-  const [editing, setEditing] = useState(null);
-  const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
-  const toast = useToast();
+  const [editing, setEditing]   = useState(null);
+  const [search, setSearch]     = useState('');
+  const [loading, setLoading]   = useState(true);
+  const toast    = useToast();
   const { auth } = useAuth();
   const isViewer = auth?.role === 'viewer';
 
@@ -216,18 +217,20 @@ export default function DailyReports() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-2">
         <h1 className="page-title">Daily Reports</h1>
         {!isViewer && (
-          <button onClick={() => { setEditing(null); setShowModal(true); }} className="btn-primary">+ New report</button>
+          <button onClick={() => { setEditing(null); setShowModal(true); }} className="btn btn-primary">
+            + New report
+          </button>
         )}
       </div>
 
       <div className="flex flex-col md:flex-row gap-4 h-auto md:h-[calc(100vh-160px)]">
         {/* Sidebar list */}
         <div className="w-full md:w-56 flex-shrink-0 flex flex-col gap-2 h-64 md:h-auto">
-          <input
+          <Input
             value={search}
             onChange={handleSearch}
             placeholder="Search reports…"
-            className="w-full px-2 py-1.5 text-sm border border-notion-border rounded-md bg-notion-bg text-notion-text focus:outline-none focus:border-notion-accent"
+            size="sm"
           />
           <motion.div
             className="overflow-y-auto flex-1 space-y-0.5"
@@ -235,9 +238,9 @@ export default function DailyReports() {
             animate="visible"
             variants={staggerContainer}
           >
-            {loading && <div className="text-xs text-notion-secondary px-2 py-2">Loading…</div>}
+            {loading && <div className="text-xs text-muted px-2 py-2">Loading…</div>}
             {!loading && reports.length === 0 && (
-              <div className="text-xs text-notion-secondary px-2 py-2">No reports yet.</div>
+              <div className="text-xs text-muted px-2 py-2">No reports yet.</div>
             )}
             {reports.map((r, i) => (
               <motion.div
@@ -245,11 +248,11 @@ export default function DailyReports() {
                 custom={i}
                 variants={fadeUp}
                 onClick={() => openReport(r)}
-                className={`px-2 py-2 rounded cursor-pointer text-sm transition-colors
-                  ${selected?.id === r.id
-                    ? 'bg-notion-hover font-medium text-notion-text'
-                    : 'text-notion-secondary hover:bg-notion-hover'
-                  }`}
+                className={`px-2 py-2 rounded-sm cursor-pointer text-sm transition-colors ${
+                  selected?.id === r.id
+                    ? 'bg-surface2 font-medium text-ink'
+                    : 'text-muted hover:bg-surface2'
+                }`}
               >
                 <p className="font-medium text-xs">{formatDate(r.date)}</p>
                 {r.client_name && <p className="text-xs opacity-70 truncate">{r.client_name}</p>}
@@ -260,9 +263,9 @@ export default function DailyReports() {
         </div>
 
         {/* Detail panel */}
-        <div className="flex-1 border border-notion-border rounded-lg overflow-y-auto p-4 md:p-6 min-h-[300px] md:min-h-0">
+        <div className="flex-1 border border-border rounded-lg overflow-y-auto p-4 md:p-6 min-h-[300px] md:min-h-0">
           {!selected && (
-            <div className="flex flex-col items-center justify-center h-full text-notion-secondary">
+            <div className="flex flex-col items-center justify-center h-full text-muted">
               <ClipboardList size={36} className="mb-2 opacity-60" />
               <p className="text-sm">Select a report to view</p>
             </div>
@@ -271,33 +274,32 @@ export default function DailyReports() {
             <div>
               <div className="flex items-start justify-between mb-4">
                 <div>
-                  <h2 className="text-2xl font-bold text-notion-text">{formatDate(selected.date)}</h2>
+                  <h2 className="font-serif font-semibold text-ink text-2xl">{formatDate(selected.date)}</h2>
                   {selected.client_name && (
-                    <p className="text-sm text-notion-secondary mt-0.5">{selected.client_name}</p>
+                    <p className="text-sm text-muted mt-0.5">{selected.client_name}</p>
                   )}
                 </div>
                 {!isViewer && (
                   <div className="flex gap-2">
-                    <button onClick={() => { setEditing(selected); setShowModal(true); }} className="btn-ghost text-xs">Edit</button>
-                    <button onClick={() => handleDelete(selected.id)} className="btn-danger text-xs">Delete</button>
+                    <button onClick={() => { setEditing(selected); setShowModal(true); }} className="btn btn-ghost btn-sm">Edit</button>
+                    <button onClick={() => handleDelete(selected.id)} className="btn btn-danger btn-sm">Delete</button>
                   </div>
                 )}
               </div>
 
-              {/* Tasks */}
               {selected.tasks?.length > 0 && (
                 <div className="mb-4">
-                  <h3 className="text-xs font-medium text-notion-secondary uppercase tracking-wider mb-2">Tasks</h3>
-                  <div className="space-y-1">
+                  <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-2">Tasks</h3>
+                  <div className="space-y-0">
                     {selected.tasks.map(t => (
-                      <div key={t.id} className="flex items-center justify-between py-1 border-b border-notion-border">
-                        <span className="text-sm text-notion-text">{t.description}</span>
-                        <span className="text-sm text-notion-secondary">{parseFloat(t.hours).toFixed(2)} hrs</span>
+                      <div key={t.id} className="flex items-center justify-between py-1.5 border-b border-border">
+                        <span className="text-sm text-ink">{t.description}</span>
+                        <span className="text-sm text-muted font-mono">{parseFloat(t.hours).toFixed(2)} hrs</span>
                       </div>
                     ))}
-                    <div className="flex items-center justify-between py-1 font-medium">
+                    <div className="flex items-center justify-between py-1.5 font-semibold">
                       <span className="text-sm">Total</span>
-                      <span className="text-sm">{selected.total_hours?.toFixed(2)} hrs</span>
+                      <span className="text-sm font-mono">{selected.total_hours?.toFixed(2)} hrs</span>
                     </div>
                   </div>
                 </div>
@@ -305,24 +307,24 @@ export default function DailyReports() {
 
               {selected.summary && (
                 <div className="mb-4">
-                  <h3 className="text-xs font-medium text-notion-secondary uppercase tracking-wider mb-2">Summary</h3>
-                  <p className="text-sm text-notion-text whitespace-pre-wrap">{selected.summary}</p>
+                  <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-2">Summary</h3>
+                  <p className="text-sm text-ink whitespace-pre-wrap">{selected.summary}</p>
                 </div>
               )}
 
               {selected.blockers && (
                 <div className="mb-4">
-                  <h3 className="text-xs font-medium text-notion-secondary uppercase tracking-wider mb-2">Blockers</h3>
-                  <p className="text-sm text-notion-text whitespace-pre-wrap">{selected.blockers}</p>
+                  <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-2">Blockers</h3>
+                  <p className="text-sm text-ink whitespace-pre-wrap">{selected.blockers}</p>
                 </div>
               )}
 
               {selected.attachments?.length > 0 && (
                 <div>
-                  <h3 className="text-xs font-medium text-notion-secondary uppercase tracking-wider mb-2">Attachments</h3>
+                  <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-2">Attachments</h3>
                   {selected.attachments.map(a => (
                     <a key={a.id} href={`/${a.filepath}`} target="_blank" rel="noreferrer"
-                      className="flex items-center gap-1.5 text-sm text-notion-accent hover:underline mb-1">
+                      className="flex items-center gap-1.5 text-sm text-accent hover:underline mb-1">
                       <Paperclip size={14} /> {a.filename}
                     </a>
                   ))}
@@ -333,7 +335,12 @@ export default function DailyReports() {
         </div>
       </div>
 
-      <Modal open={showModal} onClose={() => { setShowModal(false); setEditing(null); }} title={editing ? 'Edit Report' : 'New Daily Report'} size="lg">
+      <Modal
+        open={showModal}
+        onClose={() => { setShowModal(false); setEditing(null); }}
+        title={editing ? 'Edit Report' : 'New Daily Report'}
+        size="lg"
+      >
         <ReportEditor
           report={editing}
           clients={clients}

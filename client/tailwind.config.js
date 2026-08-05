@@ -24,6 +24,10 @@ export default {
         // Accent
         accent:   'var(--color-accent)',
         caramel:  'var(--color-caramel)',
+        // Semantic state — functional only
+        success:  'var(--color-success)',
+        warning:  'var(--color-warning)',
+        danger:   'var(--color-danger)',
         // Legacy aliases — keep so existing pages don't break
         notion: {
           bg:              'var(--color-canvas)',
