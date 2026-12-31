@@ -1,0 +1,149 @@
+.report {
+  padding: 16px var(--gutter) 32px;
+  background: var(--paper);
+}
+
+.choose {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-bottom: 16px;
+}
+
+.choose nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.choose a {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.choose a[aria-current] {
+  background: var(--deep);
+  color: #fff;
+  font-weight: 650;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 190px 96px 128px 136px;
+  grid-template-areas: "who track hours rate invoiced earned";
+  gap: 4px 14px;
+  align-items: center;
+  min-height: 52px;
+  padding: 6px 0;
+  border-top: 1px solid var(--band);
+  font-variant-numeric: tabular-nums;
+}
+
+.who {
+  grid-area: who;
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.who b {
+  font-weight: 650;
+}
+
+.who small {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.track {
+  grid-area: track;
+  height: 22px;
+}
+
+.track i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+}
+
+.hours,
+.rate,
+.invoiced,
+.earned {
+  color: var(--sub);
+  text-align: right;
+}
+
+.hours {
+  grid-area: hours;
+}
+
+.rate {
+  grid-area: rate;
+}
+
+.invoiced {
+  grid-area: invoiced;
+}
+
+.earned {
+  grid-area: earned;
+}
+
+.earned b {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  font-weight: 650;
+}
+
+@media (hover: hover) {
+  .choose a:not([aria-current]):hover {
+    background: var(--band);
+  }
+}
+
+@media (max-width: 1120px) {
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .who {
+    flex: 1 1 0;
+  }
+
+  .earned {
+    order: 1;
+  }
+
+  .track {
+    order: 2;
+    flex-basis: 100%;
+    height: 12px;
+  }
+
+  .hours,
+  .rate,
+  .invoiced {
+    order: 3;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 760px) {
+  .choose a {
+    min-height: 44px;
+  }
+}
