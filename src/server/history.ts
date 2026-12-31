@@ -1,14 +1,14 @@
 import "server-only";
-import { and, asc, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { auditLog, profiles } from "@/db/schema";
+import { auditLog, payments, profiles } from "@/db/schema";
 import type { HistoryRow } from "@/domain/history";
 import { localDate } from "@/domain/time";
 import type { Member } from "./member";
 
 function nameOf(actorId: string | null, person: { name: string | null; email: string | null }): string {
   if (!actorId) return "The app";
-  // The database hides the profile of someone who is no longer a teammate.
+  // The database hides someone who left, unless they logged time here.
   return person.name || person.email || "Someone who has left";
 }
 
@@ -35,7 +35,11 @@ export async function historyOf(tx: Db, member: Member, invoiceId: string): Prom
           and(eq(auditLog.tableName, "invoices"), eq(auditLog.rowId, invoiceId)),
           and(
             eq(auditLog.tableName, "payments"),
-            sql`coalesce(${auditLog.after}, ${auditLog.before}) ->> 'invoice_id' = ${invoiceId}`,
+            // People can't delete a payment, so every one that was ever made is still here to be found by.
+            inArray(
+              auditLog.rowId,
+              tx.select({ id: payments.id }).from(payments).where(eq(payments.invoiceId, invoiceId)),
+            ),
           ),
         ),
       ),

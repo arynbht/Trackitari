@@ -65,3 +65,18 @@ test("an automation shows what it would do before it can be switched on @phone",
   await page.getByRole("button", { name: "Switch it on" }).click();
   await expect(page.getByRole("switch", { name: /1 day late/ })).toBeChecked();
 });
+
+test("a paid invoice shows its history, and a draft has none @phone", async ({ page }) => {
+  await page.goto("/money");
+  await page
+    .getByRole("link", { name: /INV-0039/ })
+    .first()
+    .click();
+  const history = page.locator("section", { has: page.getByRole("heading", { name: "History" }) });
+  await expect(history).toContainText("Nov 30, Jordan Pike sent it as INV-0039");
+  await expect(history).toContainText("Dec 7, Jordan Pike recorded $1,320 received");
+  await page.goto("/money");
+  await page.getByRole("button", { name: "Draft an invoice for Calloway Architects" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("for Calloway Architects");
+  await expect(page.getByRole("heading", { name: "History" })).toHaveCount(0);
+});
