@@ -11,6 +11,13 @@
   margin-bottom: 8px;
 }
 
+.adds {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .row {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr) 180px 220px;

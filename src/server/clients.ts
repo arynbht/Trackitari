@@ -77,6 +77,9 @@ export type ClientInput = {
   rateCents: number | null;
   /** Null uses the workspace's payment days. */
   paymentTermsDays: number | null;
+  /** Null follows the workspace, and one minute is never rounded. Left as it is when not given. */
+  roundMinutes?: number | null;
+  noteRequired?: boolean;
   /** Only read for a new client. Empty means "General". */
   firstProject: string;
 };

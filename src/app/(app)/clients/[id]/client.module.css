@@ -1,182 +1,187 @@
-.sheet {
-  padding: 18px var(--gutter) 32px;
-  background: var(--paper);
-}
-
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin-bottom: 8px;
-}
-
-.headActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.row {
+.project,
+.bill {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 160px 150px;
-  gap: 4px 24px;
+  gap: 0 16px;
   align-items: center;
-  min-height: 64px;
-  padding: 10px 0;
   border-top: 1px solid var(--band);
 }
 
+.project {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.35fr) 112px 92px;
+  min-height: 62px;
+  padding: 9px 0;
+}
+
+.project.own {
+  grid-template-columns: minmax(0, 1fr) 190px;
+}
+
 .who {
-  display: grid;
   overflow-wrap: anywhere;
 }
 
-.who b {
+.who a {
   font-weight: 650;
 }
 
-.who small {
+.project small {
+  display: block;
   font-size: 13px;
   color: var(--sub);
 }
 
-.budget {
-  display: grid;
-  gap: 4px;
+.project small.late {
+  color: var(--late);
+  font-weight: 650;
 }
 
-.track {
+.project b,
+.bill b {
+  font-weight: 650;
+}
+
+.meter {
   height: 22px;
-  border-radius: 3px;
+  overflow: hidden;
+  border-radius: 4px;
   background: var(--band);
 }
 
-.track i {
+.meter i {
   display: block;
   height: 100%;
-  border-radius: 3px;
+  background: var(--colour);
 }
 
-.budget em {
-  color: var(--late);
-  font-style: normal;
-  font-weight: 650;
+.meter[data-over] i {
+  background: var(--coral);
 }
 
-.unbilled {
-  text-align: right;
+.words {
   color: var(--sub);
-}
-
-.unbilled b {
-  color: var(--ink);
-  font-weight: 650;
-}
-
-.actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 16px;
-  grid-column: 4;
-}
-
-.actions button {
-  min-height: 44px;
-}
-
-.bills {
-  padding: 22px var(--gutter) 28px;
-}
-
-.bills h2 {
-  margin-bottom: 8px;
-}
-
-.none {
-  padding: 16px 0;
-}
-
-.toggle {
-  min-height: 44px;
-  margin-top: 8px;
-}
-
-.form {
-  display: grid;
-  gap: 16px;
-}
-
-.pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.aside {
-  margin-top: -8px;
   font-size: 13px;
-  color: var(--sub);
 }
 
-.check {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.right {
+  text-align: right;
+}
+
+.bill {
+  grid-template-columns: 84px minmax(0, 1fr) 150px 96px 44px;
   min-height: 44px;
+}
+
+.bill > a:first-child {
   font-weight: 650;
 }
 
-.check input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--solid);
+.bill > span {
+  color: var(--sub);
+  font-size: 13px;
 }
 
-.repos {
-  display: grid;
-  gap: 12px;
-  margin-top: 28px;
+.bill > span[data-status="sent"] {
+  color: var(--ink);
 }
 
-.repos h3 {
-  font-size: 17px;
+.bill > span[data-status="overdue"] {
+  color: var(--late);
   font-weight: 650;
 }
 
-.repos li {
+.bill > :last-child {
+  text-align: right;
+}
+
+.contact {
+  padding: 8px 0;
+  border-top: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+}
+
+.contact > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  min-height: 44px;
-  overflow-wrap: anywhere;
-  border-bottom: 1px solid var(--edge);
+  gap: 12px;
 }
 
-@media (max-width: 1000px) {
-  .row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
+.contact b {
+  font-weight: 650;
+}
 
-  .unbilled {
-    text-align: left;
-  }
+.contact button {
+  min-height: 32px;
+  font-size: 13px;
+}
 
-  .actions {
-    grid-column: 2;
-  }
+.contact p {
+  color: var(--sub);
+}
+
+.contact a {
+  display: table;
 }
 
 @media (max-width: 760px) {
-  .row {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 6px;
+  .project,
+  .project.own {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .actions {
-    grid-column: 1;
-    justify-content: flex-start;
+  .project .middle {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: 6px;
+  }
+
+  .project .money {
+    display: none;
+  }
+
+  .who a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .meter {
+    height: 14px;
+  }
+
+  .bill {
+    grid-template-columns: 84px minmax(0, 1fr) auto 32px;
+    padding-bottom: 8px;
+  }
+
+  .bill a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .bill > :nth-child(3) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .bill > :nth-child(4) {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .bill > :last-child {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  .contact button {
+    min-height: 44px;
+  }
+
+  .contact a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
   }
 }

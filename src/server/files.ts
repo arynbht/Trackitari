@@ -9,7 +9,14 @@ import type { Member } from "./member";
 /** A little under what the host lets one request carry. */
 export const MOST_BYTES = 4 * 1024 * 1024;
 
-export type FileRow = { id: string; name: string; sizeBytes: number; createdAt: Date; projectId: string | null };
+export type FileRow = {
+  id: string;
+  name: string;
+  sizeBytes: number;
+  createdAt: Date;
+  projectId: string | null;
+  uploadedBy: string | null;
+};
 
 /** Who a file is for: a client, one of their projects, or nobody, which makes it a receipt. */
 export type FileFor = { clientId: string; projectId?: string | null } | null;
@@ -50,9 +57,9 @@ export async function filesOf(
   member: Member,
   { clientId, projectId }: { clientId: string; projectId?: string },
 ): Promise<FileRow[]> {
-  const { id, name, sizeBytes, createdAt } = files;
+  const { id, name, sizeBytes, createdAt, uploadedBy } = files;
   return tx
-    .select({ id, name, sizeBytes, createdAt, projectId: files.projectId })
+    .select({ id, name, sizeBytes, createdAt, projectId: files.projectId, uploadedBy })
     .from(files)
     .where(
       and(
