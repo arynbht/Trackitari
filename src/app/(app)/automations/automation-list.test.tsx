@@ -57,6 +57,11 @@ const BUDGET = "When a project has used 80% of its budget, tell me.";
 const show = (rules: AutomationRow[]) => render(<AutomationList rules={rules} currency="USD" />);
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
 const press = (name: string | RegExp) => fireEvent.click(button(name));
+/** For a button that is busy until the server has answered. */
+async function pressWhenReady(name: string): Promise<void> {
+  await vi.waitFor(() => expect(button(name).disabled).toBe(false));
+  press(name);
+}
 const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const valueOf = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
 const offered = (label: string) =>
@@ -92,9 +97,7 @@ describe("the rows", () => {
     fireEvent.click(screen.getByRole("switch", { name: BUDGET }));
     expect(setAutomation).toHaveBeenCalledTimes(1);
     press("Show what it would do");
-    const switchOn = await screen.findByRole("button", { name: "Switch it on" });
-    await vi.waitFor(() => expect((switchOn as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(switchOn);
+    await pressWhenReady("Switch it on");
     await vi.waitFor(() =>
       expect(saveAutomation).toHaveBeenCalledWith(expect.objectContaining({ id: "a2", switchOn: true })),
     );
@@ -146,7 +149,7 @@ describe("adding and changing one", () => {
     press("Show what it would do");
     expect(saveAutomation).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(button("Switch it on").disabled).toBe(false));
-    press("Switch it on");
+    await pressWhenReady("Switch it on");
     await vi.waitFor(() => expect(saveAutomation).toHaveBeenCalledWith({ ...terms, switchOn: true }));
   });
 
@@ -170,7 +173,7 @@ describe("adding and changing one", () => {
     const nothing = "Right now there is nothing for it to do. It will act when something matches.";
     expect(await screen.findByText(nothing)).toBeTruthy();
 
-    press("Save it switched off");
+    await pressWhenReady("Save it switched off");
     await vi.waitFor(() => expect(saveAutomation).toHaveBeenCalledWith(expect.objectContaining({ switchOn: false })));
   });
 
@@ -203,7 +206,7 @@ describe("adding and changing one", () => {
     expect(valueOf("Then")).toBe("notify_me");
 
     press("Show what it would do");
-    fireEvent.click(await screen.findByRole("button", { name: "Save changes" }));
+    await pressWhenReady("Save changes");
 
     await vi.waitFor(() =>
       expect(saveAutomation).toHaveBeenCalledWith({
