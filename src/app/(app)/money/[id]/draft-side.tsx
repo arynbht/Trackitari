@@ -5,12 +5,13 @@ import { useState } from "react";
 import { formatMoney, parseMoney } from "@/domain/money";
 import { daysBetween } from "@/domain/time";
 import type { InvoiceDocument } from "@/server/document";
+import type { Price } from "@/server/invoices-prices";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
 import { TextField } from "@/ui/field";
 import { Problem } from "@/ui/notice";
 import { useAction } from "@/ui/use-action";
-import { deleteDraft, draft, saveTerms } from "../actions";
+import { deleteDraft, draft, draftPrice, saveTerms } from "../actions";
 import styles from "./invoice.module.css";
 
 const plain = (cents: number) => (cents ? formatMoney(cents).replace("$", "") : "");
@@ -18,7 +19,15 @@ const plain = (cents: number) => (cents ? formatMoney(cents).replace("$", "") : 
 const read = (text: string) => (text.trim() ? Number(text) : 0);
 
 /** What applies to the whole draft: when it's due, a discount, tax and a note. */
-export function DraftSide({ invoice, clientId }: { invoice: InvoiceDocument; clientId: string }) {
+export function DraftSide({
+  invoice,
+  clientId,
+  prices,
+}: {
+  invoice: InvoiceDocument;
+  clientId: string;
+  prices: Price[];
+}) {
   const [days, setDays] = useState(String(daysBetween(invoice.issueDate, invoice.dueDate)));
   const [discount, setDiscount] = useState(plain(invoice.discountCents));
   const [tax, setTax] = useState(invoice.taxBasisPoints ? String(invoice.taxBasisPoints / 100) : "");
@@ -70,9 +79,25 @@ export function DraftSide({ invoice, clientId }: { invoice: InvoiceDocument; cli
           {saved ? "Saved" : "Save"}
         </Button>
       </form>
+      {prices.map((price) => (
+        <AddPrice key={price.projectId} price={price} currency={invoice.currency} />
+      ))}
       <BringIn clientId={clientId} />
       <DeleteDraft invoice={invoice} />
     </>
+  );
+}
+
+/** A fixed price goes on when someone says it is due, not by itself. */
+function AddPrice({ price, currency }: { price: Price; currency: string }) {
+  const { run, busy, error } = useAction();
+  return (
+    <div>
+      <Button look="text" disabled={busy} onClick={() => run(() => draftPrice(price.projectId))}>
+        Add {formatMoney(price.cents, currency)} for {price.projectName}
+      </Button>
+      <Problem>{error}</Problem>
+    </div>
   );
 }
 

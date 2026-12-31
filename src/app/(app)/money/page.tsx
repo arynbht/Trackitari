@@ -4,7 +4,9 @@ import { asUser } from "@/db/client";
 import { formatMoney } from "@/domain/money";
 import { formatMinutes, localDate } from "@/domain/time";
 import { now } from "@/server/clock";
+import { listClients } from "@/server/clients";
 import { listInvoices } from "@/server/invoices";
+import { pricesToBill } from "@/server/invoices-prices";
 import { requireMember } from "@/server/member";
 import { unbilledByClient, type Unbilled } from "@/server/unbilled";
 import { Empty } from "@/ui/notice";
@@ -14,6 +16,8 @@ import { DuePicture } from "./due-picture";
 import { InvoiceRows } from "./invoice-rows";
 import { MoneyLinks } from "./money-links";
 import styles from "./money.module.css";
+import { NewInvoice } from "./new-invoice";
+import { PriceRows } from "./price-rows";
 import { owedHeadline } from "./words";
 
 export const metadata: Metadata = { title: "Money" };
@@ -24,10 +28,15 @@ export default async function MoneyPage() {
     return <PageTop here="/money" title="Only owners and managers can see invoices." />;
   }
   const today = localDate(now(), member.timezone);
-  const { invoices, unbilled } = await asUser(member.userId, async (tx) => ({
+  const { invoices, unbilled, prices, clients } = await asUser(member.userId, async (tx) => ({
     invoices: await listInvoices(tx, member),
     unbilled: await unbilledByClient(tx, member.workspaceId),
+    prices: await pricesToBill(tx, member),
+    clients: await listClients(tx, member),
   }));
+  const toBill = clients
+    .filter((client) => !client.archived)
+    .map(({ id, name, unbilledCents }) => ({ id, name, cents: unbilledCents }));
   const open = invoices.filter((i) => i.status === "sent" || i.status === "overdue");
   return (
     <main>
@@ -47,9 +56,13 @@ export default async function MoneyPage() {
           <span>{formatMoney(total(unbilled), member.currency)}</span>
         </h2>
         <Ready rows={unbilled} currency={member.currency} />
+        {prices.length ? <PriceRows prices={prices} currency={member.currency} /> : null}
       </section>
       <section className={styles.all}>
-        <h2 className={styles.heading}>Invoices</h2>
+        <div className={styles.heading}>
+          <h2>Invoices</h2>
+          <NewInvoice clients={toBill} currency={member.currency} />
+        </div>
         {invoices.length ? (
           <InvoiceRows invoices={invoices} today={today} />
         ) : (

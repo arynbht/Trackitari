@@ -8,13 +8,14 @@ import { Dialog } from "@/ui/dialog";
 import { SelectField, TextField } from "@/ui/field";
 import { Problem } from "@/ui/notice";
 import { useAction } from "@/ui/use-action";
-import { pay, send, type Sent } from "../actions";
+import { giveBack, pay, send, type Sent } from "../actions";
 import { CopyLink } from "@/ui/copy-link";
+import { paidTooMuch } from "../words";
 import styles from "./invoice.module.css";
 
 type Props = { invoice: InvoiceDocument; clientEmail: string; today: string };
 
-/** The one thing to do next: send a draft, or record money that came in. */
+/** The one thing to do next: send a draft, or record money that came in or has to go back. */
 export function MainAction({ invoice, clientEmail, today }: Props) {
   // Kept here, because the page turns from draft to sent under the open window.
   const [sent, setSent] = useState<Sent | null>(null);
@@ -24,25 +25,26 @@ export function MainAction({ invoice, clientEmail, today }: Props) {
     setSent(null);
   };
   const draft = invoice.status === "draft";
-  if (!draft && !sent && invoice.balanceCents <= 0) return null;
-  if (invoice.status === "void") return null;
+  const back = paidTooMuch(invoice);
+  if (!draft && !sent && !back && (invoice.balanceCents <= 0 || invoice.status === "void")) return null;
   const sending = draft || sent !== null;
+  const record = back ? "Record money given back" : "Record a payment";
   return (
     <>
       <Button look="main" onClick={() => setOpen(true)}>
-        {draft ? "Send invoice" : "Record a payment"}
+        {draft ? "Send invoice" : record}
       </Button>
       <Dialog
         open={open}
         onClose={close}
-        title={sent ? `${sent.number} is ready` : sending ? `Send this to ${invoice.to.name}?` : "Record a payment"}
+        title={sent ? `${sent.number} is ready` : sending ? `Send this to ${invoice.to.name}?` : record}
       >
         {sent ? (
           <Outcome sent={sent} email={clientEmail} />
         ) : sending ? (
           <SendForm invoice={invoice} email={clientEmail} onSent={setSent} />
         ) : (
-          <PaymentForm invoice={invoice} today={today} onDone={close} />
+          <PaymentForm invoice={invoice} back={back} today={today} onDone={close} />
         )}
       </Dialog>
     </>
@@ -99,8 +101,11 @@ const METHODS = [
   ["other", "Something else"],
 ] as const;
 
-function PaymentForm({ invoice, today, onDone }: { invoice: InvoiceDocument; today: string; onDone: () => void }) {
-  const [amount, setAmount] = useState(formatMoney(invoice.balanceCents, invoice.currency).replace(/^\D+/, ""));
+type PaymentProps = { invoice: InvoiceDocument; back: number; today: string; onDone: () => void };
+
+/** Money that came in, or that goes back when `back` was paid too much. */
+function PaymentForm({ invoice, back, today, onDone }: PaymentProps) {
+  const [amount, setAmount] = useState(formatMoney(back || invoice.balanceCents, invoice.currency).replace(/^\D+/, ""));
   const [method, setMethod] = useState<(typeof METHODS)[number][0]>("bank");
   const [receivedOn, setReceivedOn] = useState(today);
   const [note, setNote] = useState("");
@@ -111,7 +116,7 @@ function PaymentForm({ invoice, today, onDone }: { invoice: InvoiceDocument; tod
       onSubmit={(event) => {
         event.preventDefault();
         const amountCents = parseMoney(amount) ?? NaN;
-        run(() => pay({ id: invoice.id, amountCents, method, receivedOn, note }), onDone);
+        run(() => (back ? giveBack : pay)({ id: invoice.id, amountCents, method, receivedOn, note }), onDone);
       }}
     >
       <div className={styles.pair}>
@@ -123,7 +128,7 @@ function PaymentForm({ invoice, today, onDone }: { invoice: InvoiceDocument; tod
           autoFocus
         />
         <TextField
-          label="Received on"
+          label={back ? "Given back on" : "Received on"}
           type="date"
           max={today}
           value={receivedOn}
@@ -131,7 +136,8 @@ function PaymentForm({ invoice, today, onDone }: { invoice: InvoiceDocument; tod
         />
       </div>
       <SelectField
-        label="How it came"
+        label={back ? "How it went" : "How it came"}
+        hint={back && method === "card" ? "A refund made in Stripe is written down by itself." : undefined}
         value={method}
         onChange={(event) => setMethod(event.target.value as typeof method)}
       >
@@ -149,7 +155,7 @@ function PaymentForm({ invoice, today, onDone }: { invoice: InvoiceDocument; tod
       />
       <Problem>{error}</Problem>
       <Button look="main" type="submit" disabled={busy}>
-        Record the payment
+        {back ? "Record it" : "Record the payment"}
       </Button>
     </form>
   );

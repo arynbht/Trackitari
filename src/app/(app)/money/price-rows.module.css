@@ -1,0 +1,50 @@
+.prices {
+  margin-top: 22px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px auto;
+  gap: 4px 18px;
+  align-items: center;
+  min-height: 58px;
+  border-top: 1px solid var(--band);
+}
+
+.row:first-child {
+  margin-top: 8px;
+}
+
+.what {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.what b,
+.amount {
+  font-weight: 600;
+}
+
+.what span {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.amount {
+  text-align: right;
+}
+
+.row [role="alert"] {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 760px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 10px 0;
+  }
+
+  .row button {
+    grid-column: 1 / -1;
+  }
+}

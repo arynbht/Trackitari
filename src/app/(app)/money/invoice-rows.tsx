@@ -5,7 +5,7 @@ import type { InvoiceRow } from "@/server/invoices";
 import styles from "./invoice-rows.module.css";
 import { standing } from "./words";
 
-/** Invoices as rows that open. `named` is off where every invoice is the same client's. */
+/** Invoices and credits as rows that open. `named` is off where every invoice is the same client's. */
 export function InvoiceRows({
   invoices,
   today,
@@ -35,7 +35,7 @@ function Invoice({ invoice, today, named }: { invoice: InvoiceRow; today: string
         <span className={styles.number}>{named ? (invoice.number ?? "Draft") : ""}</span>
         <span className={styles.standing}>{standing(invoice, today)}</span>
         <span className={styles.left}>{partly ? `${formatMoney(balanceCents, currency)} left` : ""}</span>
-        <b>{formatMoney(totalCents, currency)}</b>
+        <b>{formatMoney(status === "credit" ? -totalCents : totalCents, currency)}</b>
       </Link>
     </li>
   );

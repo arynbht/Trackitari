@@ -15,11 +15,15 @@ type Props = {
   children?: ReactNode;
 };
 
-/** An invoice as it reads on paper, for the app and for the client's own page. */
+const titleOf = ({ kind, number }: InvoiceDocument) =>
+  number ? `${kind === "credit" ? "Credit" : "Invoice"} ${number}` : "Draft invoice";
+
+/** An invoice or a credit as it reads on paper, for the app and for the client's own page. */
 export function InvoiceSheet({ invoice, color = "deep", lineAction, children }: Props) {
   const money = (cents: number) => formatMoney(cents, invoice.currency);
+  const credit = invoice.kind === "credit";
   return (
-    <article className={styles.sheet} aria-label={invoice.number ? `Invoice ${invoice.number}` : "Draft invoice"}>
+    <article className={styles.sheet} aria-label={titleOf(invoice)}>
       <header className={styles.head}>
         <address>
           <b>{invoice.from.name}</b>
@@ -30,20 +34,24 @@ export function InvoiceSheet({ invoice, color = "deep", lineAction, children }: 
           {invoice.to.address}
         </address>
         <dl>
-          <Fact name="Invoice">{invoice.number ?? "None until it's sent"}</Fact>
+          <Fact name={credit ? "Credit" : "Invoice"}>{invoice.number ?? "None until it's sent"}</Fact>
           <Fact name="Dated">{invoice.number ? formatDate(invoice.issueDate, "full") : "The day it's sent"}</Fact>
-          <Fact name="Due">
-            {invoice.number
-              ? formatDate(invoice.dueDate, "full")
-              : terms(daysBetween(invoice.issueDate, invoice.dueDate))}
-          </Fact>
+          {credit ? (
+            <Fact name="For invoice">{invoice.creditFor?.number}</Fact>
+          ) : (
+            <Fact name="Due">
+              {invoice.number
+                ? formatDate(invoice.dueDate, "full")
+                : terms(daysBetween(invoice.issueDate, invoice.dueDate))}
+            </Fact>
+          )}
         </dl>
       </header>
       <DaysWorked lines={invoice.lines} color={color} />
       {[...groups(invoice.lines)].map(([heading, lines]) => (
         <section key={heading} className={styles.group}>
           <h3>
-            <span>{heading || "Also"}</span>
+            <span>{heading || (credit ? "Taken off" : "Also")}</span>
             <span>{money(lines.reduce((sum, l) => sum + l.amountCents, 0))}</span>
           </h3>
           <ul>
@@ -114,22 +122,27 @@ function DaysWorked({ lines, color }: { lines: Line[]; color: string }) {
 
 function Totals({ invoice, money }: { invoice: InvoiceDocument; money: (cents: number) => string }) {
   const plain = !invoice.discountCents && !invoice.taxCents;
-  const paid = invoice.payments.length > 0;
+  const moved = invoice.payments.length + invoice.credits.length > 0;
   return (
     <dl className={styles.totals}>
       {plain ? null : <Fact name="Subtotal">{money(invoice.subtotalCents)}</Fact>}
       {invoice.discountCents ? <Fact name="Discount">{money(-invoice.discountCents)}</Fact> : null}
       {invoice.taxCents ? <Fact name={`Tax, ${invoice.taxBasisPoints / 100}%`}>{money(invoice.taxCents)}</Fact> : null}
-      <div className={paid ? undefined : styles.last}>
-        <dt>Total</dt>
+      <div className={moved ? undefined : styles.last}>
+        <dt>{invoice.kind === "credit" ? "Total credit" : "Total"}</dt>
         <dd>{money(invoice.totalCents)}</dd>
       </div>
+      {invoice.credits.map((credit) => (
+        <Fact key={credit.id} name={`Credit ${credit.number}`}>
+          {money(-credit.totalCents)}
+        </Fact>
+      ))}
       {invoice.payments.map((p) => (
         <Fact key={p.id} name={`${p.amountCents < 0 ? "Refunded" : "Paid"} ${formatDate(p.receivedOn)}`}>
           {money(-p.amountCents)}
         </Fact>
       ))}
-      {paid ? (
+      {moved ? (
         <div className={styles.last}>
           <dt>{invoice.balanceCents < 0 ? "Overpaid" : "Left to pay"}</dt>
           <dd>{money(Math.abs(invoice.balanceCents))}</dd>

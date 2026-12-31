@@ -1,15 +1,18 @@
 import "server-only";
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { rowsOf, type Db } from "@/db/client";
-import { clients, invoiceLines, invoices, payments } from "@/db/schema";
+import { clients, invoiceLines, invoices, invoiceTotals, payments } from "@/db/schema";
 import { sender, totalsOf, type InvoiceStatus } from "./invoices";
 import type { Member } from "./member";
 
 type Party = { name: string; address: string };
 
-/** An invoice as it reads on paper. The app, the PDF and the client's page all show this. */
+/** An invoice or a credit as it reads on paper. The app, the PDF and the client's page all show this. */
 export type InvoiceDocument = {
   id: string;
+  kind: "invoice" | "credit";
+  /** The invoice a credit is for. Null for an invoice. */
+  creditFor: { id: string; number: string | null } | null;
   number: string | null;
   status: InvoiceStatus;
   currency: string;
@@ -37,7 +40,11 @@ export type InvoiceDocument = {
   taxCents: number;
   totalCents: number;
   paidCents: number;
+  creditedCents: number;
+  /** Below zero when more was paid than is owed. Always zero for a credit. */
   balanceCents: number;
+  /** The credits that stand against it. */
+  credits: { id: string; number: string | null; issueDate: string; totalCents: number }[];
   payments: { id: string; amountCents: number; method: string; receivedOn: string; note: string }[];
 };
 
@@ -67,6 +74,8 @@ async function documentOf(tx: Db, id: string, parties: Parties): Promise<Invoice
     .orderBy(asc(payments.receivedOn), asc(payments.createdAt));
   return {
     id,
+    kind: invoice.kind,
+    creditFor: invoice.creditsInvoiceId ? await numberOf(tx, invoice.creditsInvoiceId) : null,
     number: invoice.number,
     status: totals.status as InvoiceStatus,
     currency: invoice.currency,
@@ -84,10 +93,38 @@ async function documentOf(tx: Db, id: string, parties: Parties): Promise<Invoice
     taxCents: totals.taxCents,
     totalCents: totals.totalCents,
     paidCents: totals.paidCents,
+    creditedCents: totals.creditedCents,
     balanceCents: totals.balanceCents,
+    credits: totals.creditedCents ? await creditsOn(tx, id) : [],
     payments: paid,
   };
 }
+
+async function numberOf(tx: Db, id: string) {
+  const [found] = await tx
+    .select({ id: invoices.id, number: invoices.number })
+    .from(invoices)
+    .where(eq(invoices.id, id));
+  return found ?? null;
+}
+
+const creditsOn = (tx: Db, invoiceId: string) =>
+  tx
+    .select({
+      id: invoiceTotals.invoiceId,
+      number: invoiceTotals.number,
+      issueDate: invoiceTotals.issueDate,
+      totalCents: invoiceTotals.totalCents,
+    })
+    .from(invoiceTotals)
+    .where(
+      and(
+        eq(invoiceTotals.creditsInvoiceId, invoiceId),
+        isNotNull(invoiceTotals.sentAt),
+        isNull(invoiceTotals.voidedAt),
+      ),
+    )
+    .orderBy(asc(invoiceTotals.sentAt), asc(invoiceTotals.number));
 
 /** For someone in the workspace. Null when it isn't theirs to see. */
 export async function invoiceForMember(tx: Db, member: Member, id: string) {

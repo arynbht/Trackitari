@@ -8,8 +8,10 @@ import { newClientLink, turnOffClientLinks } from "@/server/client-links";
 import { now } from "@/server/clock";
 import { invoiceForMember } from "@/server/document";
 import * as billing from "@/server/invoices";
+import { creditInvoice } from "@/server/invoices-credits";
+import { billPrice } from "@/server/invoices-prices";
 import { sendMail, type Mail } from "@/server/mail";
-import { recordPayment } from "@/server/payments";
+import { recordGivenBack, recordPayment } from "@/server/payments";
 import { logFailure } from "@/server/log";
 import { closeCheckouts } from "@/server/stripe";
 
@@ -18,6 +20,13 @@ const cents = z.number("Enter an amount, such as 250 or 99.50.").int().min(0).ma
 const text = z.string().trim().max(2000, "That is too long.");
 
 export const draft = memberAction(id, (tx, member, clientId) => billing.draftInvoice(tx, member, clientId, now()));
+
+/** From New: a client with nothing to bill yet gets an empty draft to write on. */
+export const start = memberAction(z.uuid("Choose a client."), (tx, member, clientId) =>
+  billing.draftInvoice(tx, member, clientId, now(), { emptyIsFine: true }),
+);
+
+export const draftPrice = memberAction(id, (tx, member, projectId) => billPrice(tx, member, projectId, now()));
 
 const terms = z.object({
   id,
@@ -102,12 +111,36 @@ const voided = memberAction(
 export async function cancel(input: { id: string; reason: string }): Promise<Result> {
   const done = await voided(input);
   if (!done.ok) return done;
+  await closePages(input.id, done.data);
+  return { ok: true, data: undefined };
+}
+
+async function closePages(invoiceId: string, workspaceId: string): Promise<void> {
   try {
-    await closeCheckouts(input.id, done.data);
+    await closeCheckouts(invoiceId, workspaceId);
   } catch (error) {
     logFailure("Closing a payment page failed", error);
   }
-  return { ok: true, data: undefined };
+}
+
+const credited = memberAction(
+  z.object({
+    id,
+    netCents: cents.min(1, "Enter an amount, such as 250 or 99.50.").nullable(),
+    reason: text.min(1, "Say what it is for. Your client reads this."),
+  }),
+  async (tx, member, { id, ...input }) => ({
+    creditId: await creditInvoice(tx, member, id, input, now()),
+    workspaceId: member.workspaceId,
+  }),
+);
+
+/** Credits an invoice, then closes payment pages that still ask for the amount from before. Gives the credit's id. */
+export async function credit(input: { id: string; netCents: number | null; reason: string }): Promise<Result<string>> {
+  const done = await credited(input);
+  if (!done.ok) return done;
+  await closePages(input.id, done.data.workspaceId);
+  return { ok: true, data: done.data.creditId };
 }
 
 const payment = z.object({
@@ -118,6 +151,10 @@ const payment = z.object({
   note: text,
 });
 export const pay = memberAction(payment, (tx, member, { id, ...input }) => recordPayment(tx, member, id, input, now()));
+
+export const giveBack = memberAction(payment, (tx, member, { id, ...input }) =>
+  recordGivenBack(tx, member, id, input, now()),
+);
 
 export const clientLink = memberAction(id, (tx, member, clientId) => newClientLink(tx, member, clientId, now()));
 

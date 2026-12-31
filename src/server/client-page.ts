@@ -6,12 +6,13 @@ import { invoiceForClient, linkOwner, type InvoiceDocument, type LinkOwner } fro
 import type { InvoiceStatus } from "./invoices";
 import { hashToken } from "./tokens";
 
-/** What a client sees at their link: who sent it and every invoice they were sent. Null for a dead link. */
+/** What a client sees at their link: who sent it and every invoice and credit they were sent. Null for a dead link. */
 export async function clientOverview(token: string) {
   return asClientLink(hashToken(token), async (tx) => {
     const owner = await linkOwner(tx);
     if (!owner) return null;
-    const { invoiceId, number, dueDate, totalCents, balanceCents, status, currency, issueDate } = invoiceTotals;
+    const { invoiceId, number, dueDate, totalCents, creditedCents, balanceCents, status, currency, issueDate } =
+      invoiceTotals;
     const invoices = await tx
       .select({
         id: invoiceId,
@@ -19,12 +20,16 @@ export async function clientOverview(token: string) {
         issueDate,
         dueDate,
         totalCents,
+        creditedCents,
         balanceCents,
+        /** The invoice a credit is for. */
+        creditFor: sql<string | null>`(select i.number from public.invoices i
+          where i.id = ${invoiceTotals.creditsInvoiceId})`,
         currency,
         status: sql<InvoiceStatus>`${status}`,
       })
       .from(invoiceTotals)
-      .orderBy(sql`${status} in ('paid', 'void')`, asc(dueDate), desc(number));
+      .orderBy(sql`${status} in ('paid', 'void', 'credit')`, asc(dueDate), desc(number));
     return { owner, currency: owner.currency, invoices, estimates: await estimatesAtLink(tx) };
   });
 }

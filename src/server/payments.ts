@@ -47,6 +47,42 @@ export async function recordPayment(
   });
 }
 
+/**
+ * Money given back to a client who paid more than they owe, because of a credit, a second payment or a
+ * void. It is written down as a payment below zero, so what came in and what went out both stay.
+ */
+export async function recordGivenBack(
+  tx: Db,
+  member: Member,
+  invoiceId: string,
+  { amountCents, ...input }: PaymentInput,
+  now: Date,
+): Promise<void> {
+  const [invoice] = await tx
+    .select({ voidedAt: invoices.voidedAt })
+    .from(invoices)
+    .where(and(eq(invoices.id, invoiceId), eq(invoices.workspaceId, member.workspaceId)))
+    .for("update");
+  if (!invoice) throw new Refusal("That invoice isn't there any more. Reload the page.");
+  const { balanceCents, paidCents, currency } = await totalsOf(tx, invoiceId);
+  const tooMuch = invoice.voidedAt ? paidCents : -balanceCents;
+  if (tooMuch <= 0) throw new Refusal("Nothing was paid here that has to go back.");
+  if (amountCents <= 0) throw new Refusal("Enter an amount, such as 250 or 99.50.");
+  if (amountCents > tooMuch) {
+    throw new Refusal(`Only ${formatMoney(tooMuch, currency)} was paid that has to go back.`);
+  }
+  if (input.receivedOn > localDate(now, member.timezone)) {
+    throw new Refusal("That date is in the future. Write it down when you have given it back.");
+  }
+  await tx.insert(payments).values({
+    workspaceId: member.workspaceId,
+    invoiceId,
+    recordedBy: member.userId,
+    ...input,
+    amountCents: -amountCents,
+  });
+}
+
 export type StripeMoney = {
   /** Stripe's id for the payment or refund. The same one twice changes nothing. */
   externalId: string;

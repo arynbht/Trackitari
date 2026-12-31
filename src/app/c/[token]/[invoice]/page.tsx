@@ -37,7 +37,7 @@ export default async function ClientInvoicePage({ params, searchParams }: PagePr
   const canPay = open(invoice) && takesCards(owner.workspaceId);
   return (
     <main>
-      <ClientTop from={owner.workspaceName} to={owner.clientName} {...headline(invoice)}>
+      <ClientTop from={owner.workspaceName} to={owner.clientName} {...headline(invoice, owner.workspaceName)}>
         {canPay ? (
           <form className={styles.pay} action={payInvoice.bind(null, token, id)}>
             <PayButton>Pay {formatMoney(invoice.balanceCents, invoice.currency)}</PayButton>
@@ -56,6 +56,14 @@ export default async function ClientInvoicePage({ params, searchParams }: PagePr
         <InvoiceSheet invoice={invoice} />
         <nav className={styles.links}>
           <Link href={`/c/${token}` as Route}>All your invoices</Link>
+          {invoice.creditFor ? (
+            <Link href={`/c/${token}/${invoice.creditFor.id}` as Route}>See {invoice.creditFor.number}</Link>
+          ) : null}
+          {invoice.credits.map(({ id, number }) => (
+            <Link key={id} href={`/c/${token}/${id}` as Route}>
+              See credit {number}
+            </Link>
+          ))}
           <a href={`/c/${token}/${id}/pdf`} download>
             Download the PDF
           </a>
@@ -67,10 +75,25 @@ export default async function ClientInvoicePage({ params, searchParams }: PagePr
 
 const open = ({ status }: InvoiceDocument) => status === "sent" || status === "overdue";
 
-function headline(invoice: InvoiceDocument) {
-  const { status, number, balanceCents, currency, dueDate, totalCents } = invoice;
-  if (status === "void") return { title: `${number} was canceled. You don't owe it.` };
-  if (status === "paid") return { title: `${number} is paid, ${formatMoney(totalCents, currency)} in all.` };
+/** Nothing is left to pay, or there never was. Null for an invoice that is still open. */
+function closed(invoice: InvoiceDocument, from: string): { title: string; attention?: string } | null {
+  const { status, kind, number, balanceCents, creditedCents, totalCents } = invoice;
+  const money = (cents: number) => formatMoney(cents, invoice.currency);
+  if (status === "credit") return { title: `${from} took ${money(totalCents)} off ${invoice.creditFor?.number}.` };
+  if (status === "void") {
+    return { title: kind === "credit" ? `${number} was canceled.` : `${number} was canceled. You don't owe it.` };
+  }
+  if (status !== "paid") return null;
+  if (balanceCents < 0)
+    return { title: `${number} is paid,`, attention: `and ${from} owes you ${money(-balanceCents)} back.` };
+  if (creditedCents === totalCents) return { title: `${number} was credited in full. You don't owe it.` };
+  return { title: `${number} is paid, ${money(totalCents - creditedCents)} in all.` };
+}
+
+function headline(invoice: InvoiceDocument, from: string) {
+  const done = closed(invoice, from);
+  if (done) return done;
+  const { balanceCents, currency, dueDate } = invoice;
   const title = `${formatMoney(balanceCents, currency)} is due ${formatDate(dueDate, "long")}`;
   const late = daysBetween(dueDate, localDate(now(), "UTC"));
   if (late <= 0) return { title: `${title}.` };

@@ -64,9 +64,10 @@ export const pdfResponse = async (invoice: InvoiceDocument): Promise<Response> =
 function Pdf({ invoice }: { invoice: InvoiceDocument }) {
   const money = (cents: number) => formatMoney(cents, invoice.currency);
   const headings = [...new Set(invoice.lines.map((l) => l.heading))];
-  const paid = invoice.payments.length > 0;
+  const credit = invoice.kind === "credit";
+  const title = credit ? "Credit" : "Invoice";
   return (
-    <Document title={`Invoice ${invoice.number}`} author={invoice.from.name}>
+    <Document title={`${title} ${invoice.number}`} author={invoice.from.name}>
       <Page size="LETTER" style={s.page}>
         <View style={s.head}>
           <View style={s.party}>
@@ -78,9 +79,13 @@ function Pdf({ invoice }: { invoice: InvoiceDocument }) {
             <Text>{invoice.to.address}</Text>
           </View>
           <View style={s.facts}>
-            <Row name="Invoice" value={invoice.number ?? "Draft"} />
+            <Row name={title} value={invoice.number ?? "Draft"} />
             <Row name="Dated" value={formatDate(invoice.issueDate, "full")} />
-            <Row name="Due" value={formatDate(invoice.dueDate, "full")} />
+            {credit ? (
+              <Row name="For invoice" value={invoice.creditFor?.number ?? ""} />
+            ) : (
+              <Row name="Due" value={formatDate(invoice.dueDate, "full")} />
+            )}
             {invoice.status === "void" ? <Row name="Status" value="Void" /> : null}
           </View>
         </View>
@@ -89,7 +94,7 @@ function Pdf({ invoice }: { invoice: InvoiceDocument }) {
           return (
             <View key={heading} style={{ marginBottom: 10 }}>
               <View style={[s.between, s.heading]} minPresenceAhead={30}>
-                <Text>{heading || "Also"}</Text>
+                <Text>{heading || (credit ? "Taken off" : "Also")}</Text>
                 <Text>{money(lines.reduce((sum, l) => sum + l.amountCents, 0))}</Text>
               </View>
               {lines.map((line) => (
@@ -105,27 +110,7 @@ function Pdf({ invoice }: { invoice: InvoiceDocument }) {
             </View>
           );
         })}
-        <View style={s.totals} wrap={false}>
-          {invoice.discountCents || invoice.taxCents ? (
-            <Row name="Subtotal" value={money(invoice.subtotalCents)} />
-          ) : null}
-          {invoice.discountCents ? <Row name="Discount" value={money(-invoice.discountCents)} /> : null}
-          {invoice.taxCents ? (
-            <Row name={`Tax, ${invoice.taxBasisPoints / 100}%`} value={money(invoice.taxCents)} />
-          ) : null}
-          {paid ? <Row name="Total" value={money(invoice.totalCents)} /> : null}
-          {invoice.payments.map((p) => (
-            <Row
-              key={p.id}
-              name={`${p.amountCents < 0 ? "Refunded" : "Paid"} ${formatDate(p.receivedOn)}`}
-              value={money(-p.amountCents)}
-            />
-          ))}
-          <View style={[s.between, s.last]}>
-            <Text style={s.bold}>{paid ? "Left to pay" : "Total"}</Text>
-            <Text style={s.big}>{money(paid ? invoice.balanceCents : invoice.totalCents)}</Text>
-          </View>
-        </View>
+        <Totals invoice={invoice} money={money} />
         {invoice.note ? <Text style={s.words}>{invoice.note}</Text> : null}
         {invoice.footer ? <Text style={s.words}>{invoice.footer}</Text> : null}
         <Text
@@ -137,5 +122,32 @@ function Pdf({ invoice }: { invoice: InvoiceDocument }) {
         />
       </Page>
     </Document>
+  );
+}
+
+function Totals({ invoice, money }: { invoice: InvoiceDocument; money: (cents: number) => string }) {
+  const moved = invoice.payments.length + invoice.credits.length > 0;
+  const left = invoice.balanceCents < 0 ? "Overpaid" : "Left to pay";
+  return (
+    <View style={s.totals} wrap={false}>
+      {invoice.discountCents || invoice.taxCents ? <Row name="Subtotal" value={money(invoice.subtotalCents)} /> : null}
+      {invoice.discountCents ? <Row name="Discount" value={money(-invoice.discountCents)} /> : null}
+      {invoice.taxCents ? <Row name={`Tax, ${invoice.taxBasisPoints / 100}%`} value={money(invoice.taxCents)} /> : null}
+      {moved ? <Row name="Total" value={money(invoice.totalCents)} /> : null}
+      {invoice.credits.map((credit) => (
+        <Row key={credit.id} name={`Credit ${credit.number}`} value={money(-credit.totalCents)} />
+      ))}
+      {invoice.payments.map((p) => (
+        <Row
+          key={p.id}
+          name={`${p.amountCents < 0 ? "Refunded" : "Paid"} ${formatDate(p.receivedOn)}`}
+          value={money(-p.amountCents)}
+        />
+      ))}
+      <View style={[s.between, s.last]}>
+        <Text style={s.bold}>{moved ? left : invoice.kind === "credit" ? "Total credit" : "Total"}</Text>
+        <Text style={s.big}>{money(moved ? Math.abs(invoice.balanceCents) : invoice.totalCents)}</Text>
+      </View>
+    </View>
   );
 }
