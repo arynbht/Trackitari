@@ -67,7 +67,9 @@ test("another day opens from the week", async ({ page }) => {
 });
 
 test("no page scrolls sideways @phone", async ({ page }) => {
-  for (const path of ["/today", "/time", "/clients", "/money", "/reports"]) {
+  const money = ["/money", "/money/close", "/money/estimates", "/money/repeating", "/money/expenses"];
+  const rest = ["/settings", "/connections", "/team", "/import", "/automations"];
+  for (const path of ["/today", "/time", "/clients", "/reports", ...money, ...rest]) {
     await page.goto(path);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(over, path).toBeLessThanOrEqual(0);
