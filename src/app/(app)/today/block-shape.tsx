@@ -16,7 +16,7 @@ export function BlockShape({ block, currency, commits, style, onOpen }: Props) {
       ))}
     </>
   );
-  const className = `${styles.block} ${styles[block.kind]}`;
+  const className = `${styles.block} ${styles[block.kind] ?? ""}`;
   if (block.kind === "missing" || block.kind === "planned") {
     return (
       <div className={className} style={style} data-block={block.id}>

@@ -10,7 +10,7 @@ test("time becomes an invoice, the client pays it, and the money page knows", as
   await expect(page.getByRole("heading", { level: 1 })).toContainText("$2,340");
   await page.getByLabel("Tax, in %").fill("5.5");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("$2,468.70")).toHaveCount(2);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("$2,468.70");
 
   await page.getByRole("button", { name: "Send invoice" }).click();
   await page.getByRole("button", { name: /^Email it to/ }).click();

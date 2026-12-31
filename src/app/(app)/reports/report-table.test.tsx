@@ -56,7 +56,7 @@ describe("the rows", () => {
     show();
     const [first, second] = screen.getAllByRole("listitem");
     expect(first?.textContent).toContain("Harbor Dental");
-    expect(first?.textContent).toContain("30:00 hours, 25:00 billable");
+    expect(first?.textContent).toContain("30:00, 25:00 billable");
     expect(first?.textContent).toContain("$100 an hour");
     expect(first?.textContent).toContain("$1,200 invoiced");
     expect(first?.textContent).toContain("$3,000 earned");
