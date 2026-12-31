@@ -16,7 +16,7 @@
 }
 
 .add input::placeholder {
-  color: #56696f;
+  color: var(--sub);
   opacity: 1;
 }
 
@@ -40,8 +40,8 @@
   left: 0;
   padding: 10px 14px;
   border-radius: 10px;
-  background: #fbe3dc;
-  color: #7c1f0c;
+  background: var(--problem);
+  color: var(--on-problem);
   font-size: 14px;
   font-weight: 550;
 }

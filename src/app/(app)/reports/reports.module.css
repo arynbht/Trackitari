@@ -28,8 +28,8 @@
 }
 
 .choose a[aria-current] {
-  background: var(--deep);
-  color: #fff;
+  background: var(--solid);
+  color: var(--on-solid);
   font-weight: 650;
 }
 

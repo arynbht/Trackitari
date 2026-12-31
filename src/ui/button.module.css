@@ -21,8 +21,8 @@
 }
 
 .main {
-  background: var(--deep);
-  color: #fff;
+  background: var(--solid);
+  color: var(--on-solid);
 }
 
 .second {
@@ -37,18 +37,18 @@
 
 :global(.field) .main {
   background: var(--sun);
-  color: var(--ink);
+  color: var(--on-colour);
 }
 
 /* A window opened from the dark field is white again. */
 :global(.field) dialog .main {
-  background: var(--deep);
-  color: #fff;
+  background: var(--solid);
+  color: var(--on-solid);
 }
 
 @media (hover: hover) {
   .main:hover:not(:disabled) {
-    background: var(--deep-2);
+    background: var(--solid-2);
   }
 
   .second:hover:not(:disabled) {
@@ -64,7 +64,7 @@
   }
 
   :global(.field) dialog .main:hover:not(:disabled) {
-    background: var(--deep-2);
+    background: var(--solid-2);
   }
 
   :global(.field) dialog .second:hover:not(:disabled) {

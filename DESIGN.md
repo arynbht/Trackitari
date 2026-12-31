@@ -13,7 +13,10 @@ Tokens are in `src/app/globals.css`. Use the token, never a hex value in a compo
 
 | Token | Means |
 | --- | --- |
-| `--deep` | The dark field at the top of every page, main buttons, focus rings |
+| `--deep` | The dark field at the top of every page, by day and by night |
+| `--solid`, `--on-solid` | Off the field: main buttons, the chosen one of a few, and the text on them |
+| `--rule` | Off the field: strong lines and focus rings |
+| `--on-colour` | Text on a client's colour. Always dark, because the colours don't change at night |
 | `--deep-2`, `--grid`, `--pale` | On the dark field: raised parts, rules, quiet text |
 | `--paper`, `--band` | White for what you read, pale green-grey for the ground below it |
 | `--ink`, `--sub` | Text and quiet text on light |
@@ -22,7 +25,10 @@ Tokens are in `src/app/globals.css`. Use the token, never a hex value in a compo
 | `--coral`, `--sky`, `--mint`, `--lilac`, `--sand` | Client colours. A client keeps one everywhere |
 | `--late` | Overdue, and errors on light. Nothing else is red |
 
-A client's colour is a fill with `--ink` on it, never coloured text.
+A client's colour is a fill with `--on-colour` on it, never coloured text.
+
+Every page works by day and by night: the tokens change, the client colours and the dark field
+don't. A colour that isn't a token breaks one of the two. An invoice is paper, so it stays white.
 
 ## Type
 

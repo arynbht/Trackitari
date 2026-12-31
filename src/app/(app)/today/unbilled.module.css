@@ -28,7 +28,7 @@
 
 .late {
   margin-top: 6px;
-  color: #1d3a42;
+  color: var(--ink);
   font-size: 14px;
 }
 

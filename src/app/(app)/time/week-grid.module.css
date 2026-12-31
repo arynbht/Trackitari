@@ -28,7 +28,7 @@
 
 .table thead th {
   padding-block: 8px;
-  border-bottom: 1.5px solid var(--deep);
+  border-bottom: 1.5px solid var(--rule);
   color: var(--sub);
   font-size: 13px;
   font-weight: 500;
@@ -51,7 +51,7 @@
 .table tfoot th,
 .table tfoot td {
   padding-block: 12px;
-  border-top: 1.5px solid var(--deep);
+  border-top: 1.5px solid var(--rule);
   font-weight: 650;
 }
 
@@ -203,7 +203,7 @@ button.row:active {
     display: flex;
     justify-content: space-between;
     padding-bottom: 6px;
-    border-bottom: 1.5px solid var(--deep);
+    border-bottom: 1.5px solid var(--rule);
   }
 
   .row {

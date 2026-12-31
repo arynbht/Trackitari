@@ -97,7 +97,7 @@ function Row({ row, share, currency, showMoney }: RowProps) {
         <i
           style={{
             width: `${share * 100}%`,
-            background: `var(--${row.color ?? "deep"})`,
+            background: `var(--${row.color ?? "rule"})`,
           }}
         />
       </span>

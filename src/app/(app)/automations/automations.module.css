@@ -60,7 +60,7 @@
 }
 
 .switch[aria-checked="true"] i {
-  background: var(--deep);
+  background: var(--solid);
 }
 
 .switch[aria-checked="true"] i::before {

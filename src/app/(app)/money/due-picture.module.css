@@ -52,7 +52,7 @@
   overflow: hidden;
   flex-basis: 56px;
   padding: 9px 12px;
-  color: var(--ink);
+  color: var(--on-colour);
   text-decoration: none;
   line-height: 1.25;
   transition: transform var(--press);

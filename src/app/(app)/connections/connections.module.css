@@ -100,8 +100,8 @@
   min-height: 44px;
   padding: 0 16px;
   border-radius: 10px;
-  background: var(--deep);
-  color: #fff;
+  background: var(--solid);
+  color: var(--on-solid);
   font-weight: 650;
   text-decoration: none;
 }

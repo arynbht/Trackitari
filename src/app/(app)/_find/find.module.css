@@ -73,7 +73,7 @@
 }
 
 .menu :focus-visible {
-  outline-color: var(--deep);
+  outline-color: var(--rule);
 }
 
 .finder input {

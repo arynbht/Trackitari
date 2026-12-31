@@ -25,7 +25,7 @@
 }
 
 .field input::placeholder {
-  color: #56696f;
+  color: var(--sub);
   opacity: 1;
 }
 

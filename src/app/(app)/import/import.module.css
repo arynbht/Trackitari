@@ -66,7 +66,7 @@
   padding: 0 15px;
   border: 0;
   border-radius: 10px;
-  background: var(--deep);
+  background: var(--solid);
   color: var(--paper);
   font: inherit;
   font-weight: 650;
@@ -113,7 +113,7 @@
 .again input {
   width: 18px;
   height: 18px;
-  accent-color: var(--ink);
+  accent-color: var(--solid);
 }
 
 .past ul {

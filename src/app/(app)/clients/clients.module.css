@@ -120,7 +120,7 @@
 }
 
 .colors input {
-  accent-color: var(--ink);
+  accent-color: var(--on-colour);
 }
 
 .pair {

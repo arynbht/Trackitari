@@ -1,8 +1,8 @@
 .problem {
   padding: 10px 14px;
   border-radius: 10px;
-  background: #fbe3dc;
-  color: #7c1f0c;
+  background: var(--problem);
+  color: var(--on-problem);
   font-weight: 550;
 }
 

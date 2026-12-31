@@ -15,7 +15,7 @@
   min-height: 74px;
   padding: 9px 12px;
   border-radius: 5px 5px 0 0;
-  color: var(--ink);
+  color: var(--on-colour);
   line-height: 1.25;
   text-decoration: none;
   overflow-wrap: anywhere;

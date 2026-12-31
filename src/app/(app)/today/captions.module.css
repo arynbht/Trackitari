@@ -20,7 +20,7 @@
 
 .lines path {
   fill: none;
-  stroke: var(--deep);
+  stroke: var(--rule);
   stroke-width: 1.5;
 }
 
@@ -51,7 +51,7 @@
 }
 
 .caption p {
-  color: #1d3a42;
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 
