@@ -68,12 +68,6 @@
   margin-top: 18px;
 }
 
-/* The link in the "Ready to bill" heading on the Money page. */
-.everyone {
-  margin-left: 18px;
-  font-size: 15px;
-}
-
 @media (max-width: 760px) {
   .looks {
     padding-left: 0;
@@ -83,10 +77,5 @@
     display: flex;
     align-items: center;
     min-height: 44px;
-  }
-
-  .everyone {
-    display: inline-block;
-    padding: 11px 0;
   }
 }

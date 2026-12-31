@@ -5,6 +5,7 @@ import { clients, invoiceTotals, projects } from "@/db/schema";
 import { Refusal } from "./action";
 import type { Member } from "./member";
 import { unbilledByClient } from "./unbilled";
+import { priceUnpriced } from "./rates";
 
 type ClientColor = "sun" | "coral" | "sky" | "mint" | "lilac" | "sand";
 
@@ -105,12 +106,14 @@ async function refuseSameName(tx: Db, member: Member, { id, name }: ClientInput)
 type Details = Omit<ClientInput, "id" | "firstProject">;
 
 async function changeClient(tx: Db, member: Member, id: string, details: Details): Promise<string> {
+  const [before] = await tx.select({ rateCents: clients.rateCents }).from(clients).where(eq(clients.id, id));
   const changed = await tx
     .update(clients)
     .set(details)
     .where(and(eq(clients.id, id), eq(clients.workspaceId, member.workspaceId)))
     .returning({ id: clients.id });
   if (!changed.length) throw new Refusal("That client can't be changed. Reload the page.");
+  await priceUnpriced(tx, member.workspaceId, before?.rateCents, details.rateCents);
   return id;
 }
 

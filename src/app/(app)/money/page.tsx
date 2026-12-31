@@ -9,7 +9,6 @@ import { requireMember } from "@/server/member";
 import { unbilledByClient, type Unbilled } from "@/server/unbilled";
 import { Empty } from "@/ui/notice";
 import { PageTop } from "@/ui/page-top";
-import close from "./close/close.module.css";
 import { DraftButton } from "./draft-button";
 import { DuePicture } from "./due-picture";
 import { InvoiceRows } from "./invoice-rows";
@@ -40,7 +39,7 @@ export default async function MoneyPage() {
           <span>
             Ready to bill
             {unbilled.filter((row) => row.cents > 0).length >= 2 ? (
-              <Link href="/money/close" className={close.everyone}>
+              <Link href="/money/close" className={styles.everyone}>
                 Bill everyone
               </Link>
             ) : null}
