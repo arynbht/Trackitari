@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { hourlyAmount } from "@/domain/money";
 import { addDays, instantAt } from "@/domain/time";
 import type { Db } from "../client";
@@ -93,9 +93,13 @@ const one = <T>(rows: T[]): T => {
 
 export async function fillSample(db: Db): Promise<void> {
   const ws = DEMO_WORKSPACE_ID;
-  await db.execute(`insert into auth.users (id, email, raw_user_meta_data) values
-    ('${DEMO_USER_ID}', 'jordan@example.com', '{"name":"Jordan Pike"}'),
-    ('${TEAMMATE_ID}', 'sam@example.com', '{"name":"Sam Whitlow"}')`);
+  for (const [id, email, name] of [
+    [DEMO_USER_ID, "jordan@example.com", "Jordan Pike"],
+    [TEAMMATE_ID, "sam@example.com", "Sam Whitlow"],
+  ]) {
+    await db.execute(sql`insert into auth.users (id, email, raw_user_meta_data)
+      values (${id}, ${email}, ${JSON.stringify({ name })}::jsonb)`);
+  }
   await db.update(t.profiles).set({ timezone: TZ });
   await db.insert(t.workspaces).values({
     id: ws,
@@ -134,6 +138,7 @@ export async function fillSample(db: Db): Promise<void> {
     projectIds.set(key, row.id);
   }
   const project = (key: string) => projectIds.get(key) ?? "";
+  const projectNames = new Map(Object.entries(PROJECTS).map(([key, { name }]) => [project(key), name]));
 
   const entry = ([day, from, to, key, note, source, sourceLabel]: Row, userId = DEMO_USER_ID) => ({
     workspaceId: ws,
@@ -194,6 +199,8 @@ export async function fillSample(db: Db): Promise<void> {
         workspaceId: ws,
         invoiceId: invoice.id,
         position: i + 1,
+        heading: projectNames.get(e.projectId) ?? "",
+        workDate: e.workDate,
         description: e.note,
         minutes: e.minutes,
         rateCents: e.rateCents,

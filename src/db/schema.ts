@@ -301,6 +301,8 @@ export const invoiceLines = pgTable("invoice_lines", {
   workspaceId: uuid("workspace_id").notNull(),
   invoiceId: uuid("invoice_id").notNull(),
   position: integer().notNull(),
+  heading: text().default("").notNull(),
+  workDate: date("work_date"),
   description: text().notNull(),
   minutes: integer(),
   rateCents: bigint("rate_cents", { mode: "number" }),

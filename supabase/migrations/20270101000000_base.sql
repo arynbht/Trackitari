@@ -288,6 +288,9 @@ create table public.invoice_lines (
   workspace_id uuid not null,
   invoice_id uuid not null,
   position integer not null,
+  -- The project and day, copied here so the invoice reads the same whatever happens to them.
+  heading text not null default '',
+  work_date date,
   description text not null check (length(description) <= 2000),
   minutes integer check (minutes > 0),
   rate_cents bigint check (rate_cents >= 0),
@@ -851,9 +854,10 @@ create policy "lines of their estimates" on public.estimate_lines for select to 
   using (exists (select 1 from public.estimates e where e.id = estimate_id));
 
 create function public.client_page() returns table (
-  client_id uuid, client_name text, workspace_id uuid, workspace_name text, workspace_address text, currency text
+  client_id uuid, client_name text, client_address text, workspace_id uuid, workspace_name text,
+  workspace_address text, invoice_footer text
 ) language sql stable security definer set search_path = '' as $$
-  select c.id, c.name, w.id, w.name, w.address, w.currency::text
+  select c.id, c.name, c.address, w.id, w.name, w.address, w.invoice_footer
   from public.clients c join public.workspaces w on w.id = c.workspace_id
   where c.id = private.link_client()
 $$;

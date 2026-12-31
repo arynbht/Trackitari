@@ -1,0 +1,111 @@
+.picture {
+  position: relative;
+  height: 300px;
+}
+
+.days span,
+.days b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 0 0 0 8px;
+  border-left: 1px solid var(--grid);
+  color: var(--pale);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.days b {
+  z-index: 1;
+  border-left: 3px solid #fff;
+  background: linear-gradient(var(--deep), var(--deep)) 3px 0 / 52px 22px no-repeat;
+  color: #fff;
+  font-weight: 650;
+}
+
+.stacks li {
+  position: absolute;
+  bottom: 0;
+  left: var(--left);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: calc(var(--width) - 4px);
+  height: calc(110px + 150px * var(--tall));
+}
+
+.due,
+.late {
+  padding-bottom: 4px;
+  color: var(--pale);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.late {
+  color: var(--sun);
+}
+
+.block {
+  display: block;
+  overflow: hidden;
+  flex-basis: 56px;
+  padding: 9px 12px;
+  color: var(--ink);
+  text-decoration: none;
+  line-height: 1.25;
+  transition: transform var(--press);
+}
+
+.block:first-of-type {
+  border-radius: 5px 5px 0 0;
+}
+
+.block span {
+  display: block;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.block b {
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+
+@media (hover: hover) {
+  .block:hover span {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+@media (max-width: 760px) {
+  .picture {
+    height: auto;
+    margin: 0 calc(-1 * var(--gutter));
+  }
+
+  .days {
+    display: none;
+  }
+
+  .stacks li {
+    position: static;
+    gap: 3px;
+    width: auto;
+    height: auto;
+    padding: 0 var(--gutter) 14px;
+  }
+
+  .block,
+  .block:first-of-type {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 54px;
+    border-radius: 5px;
+  }
+}

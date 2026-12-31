@@ -1,36 +1,51 @@
 import "server-only";
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { billedTime, clients, invoiceTotals, projects, timeEntries } from "@/db/schema";
+import { billedExpenses, billedTime, clients, expenses, invoiceTotals, projects, timeEntries } from "@/db/schema";
 import { daysBetween } from "@/domain/time";
 
 export type Unbilled = { clientId: string; clientName: string; color: string; minutes: number; cents: number };
 
-/** Finished, billable time that is on no live invoice, by client. The largest first. */
+/** Finished billable time and billable expenses that are on no live invoice, by client. The largest first. */
 export async function unbilledByClient(tx: Db, workspaceId: string): Promise<Unbilled[]> {
-  const cents = sql<number>`sum(round(${timeEntries.minutes}::numeric * ${timeEntries.rateCents} / 60))`.mapWith(
-    Number,
-  );
-  return tx
+  const time = tx
     .select({
-      clientId: clients.id,
-      clientName: clients.name,
-      color: clients.color,
-      minutes: sql<number>`sum(${timeEntries.minutes})`.mapWith(Number),
-      cents,
+      projectId: timeEntries.projectId,
+      minutes: timeEntries.minutes,
+      cents: sql<number>`round(${timeEntries.minutes}::numeric * ${timeEntries.rateCents} / 60)`.as("cents"),
     })
     .from(timeEntries)
-    .innerJoin(projects, eq(projects.id, timeEntries.projectId))
-    .innerJoin(clients, eq(clients.id, projects.clientId))
     .leftJoin(billedTime, and(eq(billedTime.timeEntryId, timeEntries.id), isNull(billedTime.releasedAt)))
     .where(
       and(
         eq(timeEntries.workspaceId, workspaceId),
         eq(timeEntries.billable, true),
-        sql`${timeEntries.minutes} is not null`,
-        isNull(billedTime.timeEntryId),
+        isNotNull(timeEntries.minutes),
+        isNull(billedTime.id),
       ),
-    )
+    );
+  const spent = tx
+    .select({
+      projectId: expenses.projectId,
+      minutes: sql<number>`0`,
+      cents: sql<number>`${expenses.amountCents}::numeric`,
+    })
+    .from(expenses)
+    .leftJoin(billedExpenses, and(eq(billedExpenses.expenseId, expenses.id), isNull(billedExpenses.releasedAt)))
+    .where(and(eq(expenses.workspaceId, workspaceId), eq(expenses.billable, true), isNull(billedExpenses.id)));
+  const work = time.unionAll(spent).as("work");
+  const cents = sql<number>`sum(${work.cents})`.mapWith(Number);
+  return tx
+    .select({
+      clientId: clients.id,
+      clientName: clients.name,
+      color: clients.color,
+      minutes: sql<number>`sum(${work.minutes})`.mapWith(Number),
+      cents,
+    })
+    .from(work)
+    .innerJoin(projects, eq(projects.id, work.projectId))
+    .innerJoin(clients, eq(clients.id, projects.clientId))
     .groupBy(clients.id)
     .orderBy(desc(cents), asc(clients.name));
 }

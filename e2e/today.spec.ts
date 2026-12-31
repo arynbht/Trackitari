@@ -47,14 +47,14 @@ test("the timer stops, and the next one starts @phone", async ({ page }) => {
 
 test("logged time can be changed and deleted", async ({ page }) => {
   await page.goto("/today");
-  await page.getByRole("button", { name: /Northline Freight/ }).click();
+  await page.getByRole("button", { name: /^Northline Freight/ }).click();
   const window = page.getByRole("dialog", { name: "Change this time" });
   await expect(window.getByLabel("Started")).toHaveValue("10:15");
   await window.getByLabel("Length").fill("1:00");
   await window.getByRole("button", { name: "Save" }).click();
   await expect(page.locator(headline)).toContainText("$423.50 earned today");
 
-  await page.getByRole("button", { name: /Northline Freight/ }).click();
+  await page.getByRole("button", { name: /^Northline Freight/ }).click();
   await window.getByRole("button", { name: "Delete this time" }).click();
   await expect(page.locator(headline)).toContainText("$328.50 earned today");
 });

@@ -28,7 +28,8 @@ A client's colour is a fill with `--ink` on it, never coloured text.
 
 Schibsted Grotesk only. The page headline is a plain sentence with the page's one number in it,
 56% weight and tight (`PageTop` sets it). Section headings are 17px and 650. Body is 15px, small is
-13px, and nothing is smaller. Amounts are heavier than their labels. Sentence case everywhere.
+13px, and nothing is smaller. Amounts are heavier than their labels. Sentence case everywhere. Never `tabular-nums`: this font's table
+figures leave gaps around colons and commas ("$2 , 385").
 
 ## Shape and space
 

@@ -26,7 +26,6 @@
   min-height: 64px;
   padding: 10px 0;
   border-top: 1px solid var(--band);
-  font-variant-numeric: tabular-nums;
 }
 
 .who {
@@ -85,6 +84,14 @@
 
 .actions button {
   min-height: 44px;
+}
+
+.bills {
+  padding: 22px var(--gutter) 28px;
+}
+
+.bills h2 {
+  margin-bottom: 8px;
 }
 
 .none {

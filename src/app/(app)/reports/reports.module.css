@@ -42,7 +42,6 @@
   min-height: 52px;
   padding: 6px 0;
   border-top: 1px solid var(--band);
-  font-variant-numeric: tabular-nums;
 }
 
 .who {

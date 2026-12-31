@@ -24,9 +24,24 @@ export const env = {
     return need("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
   },
   get appUrl() {
-    return demo ? "http://localhost:3000" : need("APP_URL");
+    return demo ? `http://localhost:${process.env.PORT ?? 3000}` : need("APP_URL");
   },
   get cronSecret() {
     return need("CRON_SECRET");
+  },
+  get resendKey() {
+    return need("RESEND_API_KEY");
+  },
+  get mailFrom() {
+    return need("MAIL_FROM");
+  },
+  /** Null until card payments are set up. The app works without them. */
+  get stripe() {
+    if (!process.env.STRIPE_SECRET_KEY) return null;
+    return {
+      secretKey: process.env.STRIPE_SECRET_KEY,
+      webhookSecret: need("STRIPE_WEBHOOK_SECRET"),
+      workspaceId: need("STRIPE_WORKSPACE_ID"),
+    };
   },
 };
