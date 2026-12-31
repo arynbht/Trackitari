@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { asUser } from "@/db/client";
+import { localDate } from "@/domain/time";
 import { listEstimates } from "@/server/estimates";
 import { requireMember } from "@/server/member";
 import { PageTop } from "@/ui/page-top";
@@ -13,7 +14,11 @@ export default async function EstimatesPage() {
   if (!member.canManage) {
     return <PageTop here="/money" title="Only owners and managers can see invoices." />;
   }
-  const estimates = await asUser(member.userId, (tx) => listEstimates(tx, member));
+  const listed = await asUser(member.userId, (tx) => listEstimates(tx, member));
+  const estimates = listed.map(({ sentAt, ...estimate }) => ({
+    ...estimate,
+    sentOn: sentAt && localDate(sentAt, member.timezone),
+  }));
 
   return (
     <main>

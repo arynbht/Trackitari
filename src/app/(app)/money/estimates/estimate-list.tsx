@@ -15,7 +15,7 @@ import { useAction } from "@/ui/use-action";
 import { startProject } from "./actions";
 import styles from "./estimates.module.css";
 
-export type EstimateListRow = Awaited<ReturnType<typeof listEstimates>>[number] & {
+export type EstimateListRow = Omit<Awaited<ReturnType<typeof listEstimates>>[number], "sentAt"> & {
   /** The day it was sent, when that is known. */
   sentOn?: string | null;
 };
