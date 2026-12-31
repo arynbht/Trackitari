@@ -2,6 +2,7 @@
   "name": "trackitari",
   "version": "0.1.0",
   "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
   "description": "Time tracking and invoicing for people who bill by the hour: every hour worked gets billed, and every bill gets paid.",
   "packageManager": "pnpm@10.32.1",
   "author": "Aryan Bhatia",
