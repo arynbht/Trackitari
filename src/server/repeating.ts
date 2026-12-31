@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, isNull, max, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { clients, invoiceLines, invoices, recurringInvoices, workspaces } from "@/db/schema";
+import { clients, invoiceLines, invoices, recurringInvoices } from "@/db/schema";
 import { formatMoney } from "@/domain/money";
 import { addDays, localDate } from "@/domain/time";
 import { Refusal } from "./action";
@@ -138,13 +138,10 @@ async function draftFor(tx: Db, { workspaceId, clientId }: Repeating, today: str
   if (open) return open.id;
   const terms = sql<string>`${today}::date + (select coalesce(c.payment_terms_days, w.payment_terms_days)
     from public.clients c join public.workspaces w on w.id = c.workspace_id where c.id = ${clientId})`;
-  const [workspace] = await tx
-    .select({ currency: workspaces.currency })
-    .from(workspaces)
-    .where(eq(workspaces.id, workspaceId));
+  const currency = sql<string>`(select currency from public.workspaces where id = ${workspaceId})`;
   const [made] = await tx
     .insert(invoices)
-    .values({ workspaceId, clientId, currency: workspace?.currency, issueDate: today, dueDate: terms })
+    .values({ workspaceId, clientId, currency, issueDate: today, dueDate: terms })
     .returning({ id: invoices.id });
   if (!made) throw new Error("The draft was not made");
   return made.id;
