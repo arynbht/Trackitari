@@ -503,7 +503,7 @@ create table public.audit_log (
   action text not null,
   before jsonb,
   after jsonb,
-  at timestamptz not null default now()
+  at timestamptz not null default private.now()
 );
 create index audit_log_row on public.audit_log (table_name, row_id, at);
 

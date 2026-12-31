@@ -176,10 +176,15 @@ export async function fillSample(db: Db): Promise<void> {
     .insert(t.timeEntries)
     .values(NOVEMBER.map((row) => entry(row)))
     .returning();
+  /** From here on, Jordan does things at this moment, so each invoice has a history that makes sense. */
+  const on = (moment: Date) =>
+    db.execute(sql`select set_config('app.now', ${moment.toISOString()}, false),
+      set_config('request.jwt.claims', ${JSON.stringify({ sub: DEMO_USER_ID })}, false)`);
   const bill = async (key: "marsh" | "harbor" | "northline", number: string, issued: string, due: string) => {
     const mine = old.filter((e) =>
       Object.entries(PROJECTS).some(([p, v]) => v.client === key && project(p) === e.projectId),
     );
+    await on(instantAt(issued, 990, TZ));
     const invoice = one(
       await db
         .insert(t.invoices)
@@ -211,6 +216,7 @@ export async function fillSample(db: Db): Promise<void> {
     await db
       .insert(t.billedTime)
       .values(mine.map((e) => ({ workspaceId: ws, invoiceId: invoice.id, timeEntryId: e.id })));
+    await on(instantAt(issued, 1020, TZ));
     await db
       .update(t.invoices)
       .set({ sentAt: instantAt(issued, 1020, TZ) })
@@ -220,6 +226,7 @@ export async function fillSample(db: Db): Promise<void> {
   const late = await bill("marsh", "INV-0038", "2026-10-31", "2026-11-30");
   const paid = await bill("harbor", "INV-0039", "2026-11-30", "2026-12-30");
   await bill("northline", "INV-0040", "2026-11-30", "2026-12-30");
+  await on(instantAt(addDays(DEMO_TODAY, -2), 610, TZ));
   await db.insert(t.payments).values({
     workspaceId: ws,
     invoiceId: paid,
@@ -228,6 +235,8 @@ export async function fillSample(db: Db): Promise<void> {
     receivedOn: addDays(DEMO_TODAY, -2),
     recordedBy: DEMO_USER_ID,
   });
+  await on(DEMO_NOW);
+  await db.execute(sql`select set_config('request.jwt.claims', '', false)`);
 
   await db.insert(t.repos).values([
     { workspaceId: ws, projectId: project("booking"), fullName: "pike-software/harbor-booking" },
