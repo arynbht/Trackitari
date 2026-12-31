@@ -15,6 +15,7 @@ import { MoneyLinks } from "../money-links";
 import { saveDraft, send } from "./actions";
 import { ClientLink, sentence, StartProject, Words } from "./estimate-list";
 import styles from "./estimates.module.css";
+import { DeleteDraft, LinkAgain } from "./sent-link";
 import {
   asInput,
   blankLine,
@@ -84,6 +85,7 @@ export function EstimateEditor({ estimate, clients, currency, today, justSaved =
         ) : (
           <>
             {link ? <ClientLink url={link} name={clientName} /> : null}
+            {!link && estimate ? <LinkAgain id={estimate.id} clientName={estimate.clientName} /> : null}
             <Words
               title={fields.title}
               clientName={clientName}
@@ -218,6 +220,7 @@ function DraftForm({ id, fields, onChange, clients, currency, today, total, onSe
         >
           Send estimate
         </Button>
+        {id ? <DeleteDraft id={id} title={fields.title} /> : null}
         <span role="status">{saved ? "Saved." : ""}</span>
       </div>
       <Dialog open={asking} onClose={() => setAsking(false)} title={`Send this to ${clientName}?`}>

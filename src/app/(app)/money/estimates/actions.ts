@@ -35,4 +35,8 @@ export const send = memberAction(estimate, async (tx, member, input) => {
   return { id, url };
 });
 
+export const linkAgain = memberAction(z.uuid(), (tx, member, id) => estimates.linkAgain(tx, member, id, now()));
+
+export const deleteDraft = memberAction(z.uuid(), (tx, member, id) => estimates.deleteEstimate(tx, member, id));
+
 export const startProject = memberAction(z.uuid(), (tx, member, id) => estimates.startProject(tx, member, id));

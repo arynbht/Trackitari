@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
-import { saveDraft, send } from "./actions";
+import { deleteDraft, linkAgain, saveDraft, send } from "./actions";
 import { EstimateEditor } from "./estimate-editor";
 import { readHours, type EditedEstimate } from "./typed-estimate";
 
@@ -12,6 +12,8 @@ vi.mock("./actions", () => ({
   saveDraft: vi.fn(async () => ({ ok: true, data: "e1" })),
   send: vi.fn(async () => ({ ok: true, data: { id: "e1", url: "https://app.test/c/token" } })),
   startProject: vi.fn(),
+  linkAgain: vi.fn(async () => ({ ok: true, data: "https://app.test/c/another" })),
+  deleteDraft: vi.fn(async () => ({ ok: true, data: undefined })),
 }));
 
 beforeAll(() => {
@@ -194,5 +196,29 @@ describe("saving and sending", () => {
   test("an accepted one can start the project", () => {
     show({ ...saved, status: "accepted" });
     expect(screen.getByRole("button", { name: /Start the project/ })).toBeTruthy();
+  });
+});
+
+describe("an estimate that is there", () => {
+  test("a sent one gives a new link and says the old one still works", async () => {
+    show({ ...saved, status: "sent" });
+    press("Get the link again");
+    expect(((await screen.findByLabelText("Link")) as HTMLInputElement).value).toBe("https://app.test/c/another");
+    expect(linkAgain).toHaveBeenCalledWith("e1");
+    expect(screen.getByRole("dialog").textContent).toContain("One you sent before keeps working");
+    expect(screen.queryByRole("button", { name: "Delete draft" })).toBeNull();
+  });
+
+  test("a draft is deleted once that is confirmed, and one never saved has nothing to delete", async () => {
+    show(saved);
+    expect(screen.queryByRole("button", { name: "Get the link again" })).toBeNull();
+    press("Delete draft");
+    expect(deleteDraft).not.toHaveBeenCalled();
+    press("Delete it");
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/money/estimates"));
+    expect(deleteDraft).toHaveBeenCalledWith("e1");
+    cleanup();
+    show();
+    expect(screen.queryByRole("button", { name: "Delete draft" })).toBeNull();
   });
 });
