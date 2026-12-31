@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCsv } from "./csv";
+import { parseCsv, plainAmount, writeCsv } from "./csv";
 
 describe("reading a spreadsheet file", () => {
   it("splits lines into cells", () => {
@@ -64,5 +64,28 @@ describe("reading a spreadsheet file", () => {
 
   it("refuses a quoted cell with more text after its closing quote", () => {
     expect(() => parseCsv('"a,1\n"b",2')).toThrow("line 1");
+  });
+});
+
+describe("writing a spreadsheet file", () => {
+  it("can be read back as it was, with commas, quotes, line breaks and accents", () => {
+    const rows = [
+      ["Client", "Amount"],
+      ['Zoë & Sons, "Ltd"', "-12.50"],
+      ["Two\nlines", ""],
+    ];
+    expect(parseCsv(writeCsv(rows))).toEqual(rows);
+  });
+
+  it.each(["=1+1", "+cmd", "-2+3", "@SUM(A1)", "\t=1"])("puts a quote before %j, so nothing runs", (text) => {
+    expect(parseCsv(writeCsv([[text]]))).toEqual([[`'${text}`]]);
+  });
+
+  it("leaves amounts below zero as numbers", () => {
+    expect(writeCsv([["-940.00", -3]])).toBe("\uFEFF-940.00,-3\r\n");
+  });
+
+  it("writes cents with two decimals", () => {
+    expect([0, 5, 94_000, -120_005].map(plainAmount)).toEqual(["0.00", "0.05", "940.00", "-1200.05"]);
   });
 });

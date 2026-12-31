@@ -34,3 +34,26 @@ export function parseCsv(text: string): string[][] {
   }
   return rows;
 }
+
+export type Cell = string | number | null;
+
+/** A plain amount, which may start with a minus. */
+const NUMBER = /^-?\d+(\.\d+)?$/;
+
+/**
+ * Writes rows a spreadsheet or an accounting program can open. Words that a spreadsheet would run as
+ * a formula get a quote in front, because a client's name or a note can say anything.
+ */
+export function writeCsv(rows: Cell[][]): string {
+  const cell = (value: Cell) => {
+    const text = String(value ?? "");
+    const safe = !NUMBER.test(text) && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+    return /[",;\t\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+  };
+  // The mark at the start tells Excel the letters are UTF-8.
+  return `\uFEFF${rows.map((row) => `${row.map(cell).join(",")}\r\n`).join("")}`;
+}
+
+/** Cents as a plain number with two decimals, such as -1250.50. No sign for the currency and no commas. */
+export const plainAmount = (cents: number): string =>
+  `${cents < 0 ? "-" : ""}${Math.floor(Math.abs(cents) / 100)}.${String(Math.abs(cents) % 100).padStart(2, "0")}`;

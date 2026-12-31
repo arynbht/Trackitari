@@ -60,7 +60,12 @@ export default async function MoneyPage() {
       </section>
       <section className={styles.all}>
         <div className={styles.heading}>
-          <h2>Invoices</h2>
+          <h2>
+            Invoices
+            <Link href="/money/export" className={styles.everyone}>
+              Export
+            </Link>
+          </h2>
           <NewInvoice clients={toBill} currency={member.currency} />
         </div>
         {invoices.length ? (
