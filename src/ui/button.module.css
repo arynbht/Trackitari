@@ -40,6 +40,12 @@
   color: var(--ink);
 }
 
+/* A window opened from the dark field is white again. */
+:global(.field) dialog .main {
+  background: var(--deep);
+  color: #fff;
+}
+
 @media (hover: hover) {
   .main:hover:not(:disabled) {
     background: var(--deep-2);
@@ -55,6 +61,14 @@
 
   :global(.field) .second:hover:not(:disabled) {
     background: var(--deep-2);
+  }
+
+  :global(.field) dialog .main:hover:not(:disabled) {
+    background: var(--deep-2);
+  }
+
+  :global(.field) dialog .second:hover:not(:disabled) {
+    background: var(--band);
   }
 }
 

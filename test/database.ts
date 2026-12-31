@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { rowsOf, runAs, type Db } from "@/db/client";
 import { embeddedDatabase } from "@/db/demo/embedded";
 import * as t from "@/db/schema";
+import type { Member } from "@/server/member";
 
 /**
  * A real Postgres with the real migrations, in memory. Make one per test file. To try the rules on
@@ -60,8 +61,23 @@ export async function testDatabase() {
     return userId;
   }
 
-  return { db, query, person, as, asLink, workspace, join, close };
+  const asServer = <T>(work: (tx: Db) => Promise<T>) => runAs(db, "service_role", {}, work);
+
+  return { db, query, asServer, person, as, asLink, workspace, join, close };
 }
+
+/** The owner of a test workspace, the way a page gets them. */
+export const ownerOf = (ws: { id: string; owner: string }, timezone = "UTC"): Member => ({
+  userId: ws.owner,
+  name: "Person",
+  email: "",
+  role: "owner",
+  canManage: true,
+  workspaceId: ws.id,
+  workspaceName: "",
+  currency: "USD",
+  timezone,
+});
 
 export function first<T>(rows: T[]): T {
   const row = rows[0];

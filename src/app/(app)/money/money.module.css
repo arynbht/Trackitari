@@ -1,0 +1,152 @@
+.heading {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.ready {
+  padding: 24px var(--gutter) 26px;
+  background: var(--paper);
+}
+
+.readyRow {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) 62px 104px auto;
+  gap: 4px 18px;
+  align-items: center;
+  min-height: 54px;
+}
+
+.track {
+  height: 22px;
+}
+
+.track i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+}
+
+.hours {
+  color: var(--sub);
+  text-align: right;
+}
+
+.readyRow b {
+  font-weight: 600;
+  text-align: right;
+}
+
+.wrong {
+  grid-column: 1 / -1;
+  color: var(--late);
+}
+
+.all {
+  padding: 22px var(--gutter) 20px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 14px minmax(140px, 1fr) 96px minmax(150px, 1fr) 128px 104px;
+  gap: 14px;
+  align-items: center;
+  min-height: 46px;
+  margin: 0 -12px;
+  padding: 0 12px;
+  border-radius: 9px;
+  text-decoration: none;
+}
+
+.row i {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.row b {
+  font-weight: 600;
+  text-align: right;
+}
+
+.client {
+  font-weight: 600;
+}
+
+.number {
+  color: var(--sub);
+}
+
+.left {
+  color: var(--sub);
+  text-align: right;
+}
+
+.row[data-status="overdue"] .standing {
+  color: var(--late);
+  font-weight: 650;
+}
+
+.row[data-status="void"] b,
+.row[data-status="void"] .client {
+  color: var(--sub);
+  font-weight: 400;
+}
+
+.row[data-status="void"] b {
+  text-decoration: line-through;
+}
+
+@media (hover: hover) {
+  .row:hover {
+    background: var(--paper);
+  }
+}
+
+@media (max-width: 760px) {
+  .readyRow {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    padding: 10px 0;
+  }
+
+  .track {
+    grid-column: 1 / -1;
+    order: -1;
+    height: 12px;
+  }
+
+  .readyRow button {
+    grid-column: 1 / -1;
+  }
+
+  .row {
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    gap: 0 10px;
+    padding: 10px 12px;
+  }
+
+  .number {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  .row b {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .standing {
+    grid-row: 2;
+    grid-column: 3;
+    text-align: right;
+  }
+
+  .left {
+    grid-row: 3;
+    grid-column: 2 / -1;
+  }
+
+  .left:empty {
+    display: none;
+  }
+}

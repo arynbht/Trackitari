@@ -58,6 +58,8 @@ export const daysBetween = (from: string, to: string): number =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
 const DATE_STYLES = {
+  /** With the year, for papers people keep. */
+  full: { month: "short", day: "numeric", year: "numeric" },
   /** Dec 9 */
   short: { month: "short", day: "numeric" },
   /** Wednesday, December 9 */

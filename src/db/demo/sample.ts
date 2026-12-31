@@ -134,6 +134,7 @@ export async function fillSample(db: Db): Promise<void> {
     projectIds.set(key, row.id);
   }
   const project = (key: string) => projectIds.get(key) ?? "";
+  const projectNames = new Map(Object.entries(PROJECTS).map(([key, { name }]) => [project(key), name]));
 
   const entry = ([day, from, to, key, note, source, sourceLabel]: Row, userId = DEMO_USER_ID) => ({
     workspaceId: ws,
@@ -194,6 +195,8 @@ export async function fillSample(db: Db): Promise<void> {
         workspaceId: ws,
         invoiceId: invoice.id,
         position: i + 1,
+        heading: projectNames.get(e.projectId) ?? "",
+        workDate: e.workDate,
         description: e.note,
         minutes: e.minutes,
         rateCents: e.rateCents,
