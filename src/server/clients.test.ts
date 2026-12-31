@@ -134,7 +134,9 @@ describe("the list of clients", () => {
     await run(async (tx) => {
       await invoice(tx, ws, 5000, { number: "1" });
       const invoiceId = await invoice(tx, ws, 7000, { number: "2" });
-      await tx.insert(payments).values({ workspaceId: ws.id, invoiceId, amountCents: 9000, paidOn: "2026-01-03" });
+      await tx
+        .insert(payments)
+        .values({ workspaceId: ws.id, invoiceId, amountCents: 9000, receivedOn: "2026-01-03", method: "bank" });
     });
     expect(await list()).toMatchObject([{ balanceCents: 5000 }]);
   });
