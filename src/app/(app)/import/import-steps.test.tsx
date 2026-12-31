@@ -5,8 +5,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vi
 import type { Preview } from "@/server/imports";
 import { requireMember, type Member } from "@/server/member";
 import { bringIn, previewRows, undo } from "./actions";
-import { ImportSteps, type PastRow } from "./import-steps";
+import { ImportSteps } from "./import-steps";
 import ImportPage from "./page";
+import type { PastRow } from "./past-imports";
 
 vi.mock("./actions", () => ({ previewRows: vi.fn(), bringIn: vi.fn(), undo: vi.fn() }));
 vi.mock("@/server/member", () => ({ requireMember: vi.fn() }));

@@ -67,7 +67,7 @@
   border: 0;
   border-radius: 10px;
   background: var(--deep);
-  color: #fff;
+  color: var(--paper);
   font: inherit;
   font-weight: 650;
   cursor: pointer;
@@ -97,7 +97,6 @@
   padding: 8px 0;
   border-top: 1px solid var(--band);
   overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
 }
 
 .lines b {
@@ -115,10 +114,6 @@
   width: 18px;
   height: 18px;
   accent-color: var(--ink);
-}
-
-.go {
-  font-variant-numeric: tabular-nums;
 }
 
 .past ul {
@@ -150,7 +145,6 @@
 .time {
   text-align: right;
   font-weight: 650;
-  font-variant-numeric: tabular-nums;
 }
 
 .undo {
