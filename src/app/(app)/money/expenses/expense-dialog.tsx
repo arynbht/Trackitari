@@ -1,35 +1,62 @@
 "use client";
 
 import { useState } from "react";
+import { formatMileRate, mileageAmount, parseMileRate, parseMiles } from "@/domain/mileage";
+import { formatMoney } from "@/domain/money";
 import type { QuickAddProject } from "@/domain/quick-add";
 import type { ExpenseRow } from "@/server/expenses";
+import type { WaitingReceipt } from "@/server/receipts";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
 import { TextField } from "@/ui/field";
 import { Problem } from "@/ui/notice";
 import { useAction } from "@/ui/use-action";
 import { ProjectSelect } from "../../_time/project-select";
+import { useAsked } from "../use-asked";
 import { deleteExpense, saveExpense } from "./actions";
 import styles from "./expenses.module.css";
+import { ReceiptField } from "./receipt-field";
 
-type Choices = { projects: QuickAddProject[]; today: string };
+export type Choices = {
+  projects: QuickAddProject[];
+  today: string;
+  currency: string;
+  /** What the workspace pays for a mile. Null when nobody has set it. */
+  mileRate: number | null;
+};
 
-export function AddExpense({ projects, today }: Choices) {
+/** The address /money/expenses?new=expense opens it too. */
+export function AddExpense(choices: Choices) {
+  const { open, show, close, about } = useAsked("expense");
+  return (
+    <>
+      <Button look="main" onClick={show}>
+        Add an expense
+      </Button>
+      <Dialog open={open} onClose={close} title="Add an expense">
+        <ExpenseForm {...choices} projectId={about("project")} onDone={close} />
+      </Dialog>
+    </>
+  );
+}
+
+/** An expense for a receipt that is here already, so only the rest has to be filled in. */
+export function UseReceipt({ receipt, ...choices }: Choices & { receipt: WaitingReceipt }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button look="main" onClick={() => setOpen(true)}>
-        Add an expense
+      <Button aria-label={`Make an expense from ${receipt.name}`} onClick={() => setOpen(true)}>
+        Make an expense
       </Button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Add an expense">
-        <ExpenseForm projects={projects} today={today} onDone={() => setOpen(false)} />
+      <Dialog open={open} onClose={() => setOpen(false)} title={`An expense for ${receipt.name}`}>
+        <ExpenseForm {...choices} receipt={receipt} onDone={() => setOpen(false)} />
       </Dialog>
     </>
   );
 }
 
 /** The words of an expense that is on no invoice. Pressing them opens it. */
-export function ChangeExpense({ expense, projects, today }: Choices & { expense: ExpenseRow }) {
+export function ChangeExpense({ expense, ...choices }: Choices & { expense: ExpenseRow }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -37,7 +64,7 @@ export function ChangeExpense({ expense, projects, today }: Choices & { expense:
         {expense.description}
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title="Change this expense">
-        <ExpenseForm expense={expense} projects={projects} today={today} onDone={() => setOpen(false)} />
+        <ExpenseForm {...choices} expense={expense} onDone={() => setOpen(false)} />
       </Dialog>
     </>
   );
@@ -52,16 +79,43 @@ function withOwnProject(projects: QuickAddProject[], expense?: ExpenseRow): Quic
   return [...projects, { id, name, clientId: "", clientName }];
 }
 
-function ExpenseForm({ expense, projects, today, onDone }: Choices & { expense?: ExpenseRow; onDone: () => void }) {
-  const [fields, setFields] = useState(() => ({
-    day: expense?.day ?? today,
-    amount: expense ? asTyped(expense.amountCents) : "",
-    description: expense?.description ?? "",
-    projectId: expense?.projectId ?? "",
-    billable: expense?.billable ?? true,
-  }));
+const EMPTY = { day: "", amount: "", miles: "", mileRate: "", description: "", projectId: "", billable: true };
+
+const fieldsOf = ({ day, amountCents, milesTenths, description, projectId, billable }: ExpenseRow): typeof EMPTY => ({
+  day,
+  amount: milesTenths ? "" : asTyped(amountCents),
+  miles: milesTenths ? String(milesTenths / 10) : "",
+  mileRate: "",
+  description,
+  projectId,
+  billable,
+});
+
+type FormProps = Choices & { expense?: ExpenseRow; receipt?: WaitingReceipt; projectId?: string; onDone: () => void };
+
+function ExpenseForm({ expense, receipt, projectId = "", projects, today, currency, mileRate, onDone }: FormProps) {
+  const [driving, setDriving] = useState(Boolean(expense?.milesTenths));
+  const [upload, setUpload] = useState<File | null>(null);
+  const [fields, setFields] = useState(() =>
+    expense
+      ? fieldsOf(expense)
+      : {
+          ...EMPTY,
+          day: receipt?.day ?? today,
+          projectId: projects.some(({ id }) => id === projectId) ? projectId : "",
+        },
+  );
   const { run, busy, error } = useAction();
   const set = (change: Partial<typeof fields>) => setFields({ ...fields, ...change });
+  // An expense keeps the rate it was driven at.
+  const rate = expense?.mileRateTenths ?? mileRate;
+
+  const save = () => {
+    const { amount, miles, mileRate, ...rest } = fields;
+    const cost = driving ? { miles, mileRate: rate ? undefined : mileRate } : { amount };
+    const attached = { receipt: upload ?? undefined, receiptId: receipt?.id };
+    run(() => saveExpense({ id: expense?.id ?? null, ...rest, ...cost, ...attached }), onDone);
+  };
 
   return (
     <form
@@ -69,7 +123,7 @@ function ExpenseForm({ expense, projects, today, onDone }: Choices & { expense?:
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        run(() => saveExpense({ id: expense?.id ?? null, ...fields }), onDone);
+        save();
       }}
     >
       <div className={styles.pair}>
@@ -81,13 +135,40 @@ function ExpenseForm({ expense, projects, today, onDone }: Choices & { expense?:
           value={fields.day}
           onChange={(e) => set({ day: e.target.value })}
         />
+        {driving ? (
+          <TextField
+            label="Miles"
+            required
+            inputMode="decimal"
+            value={fields.miles}
+            onChange={(e) => set({ miles: e.target.value })}
+          />
+        ) : (
+          <TextField
+            label="Amount"
+            required
+            inputMode="decimal"
+            value={fields.amount}
+            onChange={(e) => set({ amount: e.target.value })}
+          />
+        )}
+      </div>
+      {driving && !rate ? (
         <TextField
-          label="Amount"
+          label="Paid for each mile"
           required
           inputMode="decimal"
-          value={fields.amount}
-          onChange={(e) => set({ amount: e.target.value })}
+          placeholder="0.70"
+          hint="An owner can set this once in Settings."
+          value={fields.mileRate}
+          onChange={(e) => set({ mileRate: e.target.value })}
         />
+      ) : null}
+      <div className={styles.switchCost}>
+        {driving ? <span>{comesTo(fields.miles, rate ?? parseMileRate(fields.mileRate), currency)}</span> : null}
+        <Button look="text" onClick={() => setDriving(!driving)}>
+          {driving ? "Enter an amount instead" : "Count miles instead"}
+        </Button>
       </div>
       <TextField
         label="What it was for"
@@ -106,6 +187,7 @@ function ExpenseForm({ expense, projects, today, onDone }: Choices & { expense?:
         <input type="checkbox" checked={fields.billable} onChange={(e) => set({ billable: e.target.checked })} />
         Bill the client for this
       </label>
+      {expense || receipt ? null : <ReceiptField onChoose={setUpload} />}
       <Problem>{error}</Problem>
       <div className={styles.actions}>
         <Button look="main" type="submit" disabled={busy}>
@@ -115,6 +197,14 @@ function ExpenseForm({ expense, projects, today, onDone }: Choices & { expense?:
       </div>
     </form>
   );
+}
+
+/** "$8.68 at $0.70 a mile", as soon as there is enough to say so. */
+function comesTo(typed: string, rate: number | null, currency: string): string {
+  if (!rate) return "";
+  const miles = parseMiles(typed);
+  const each = `${formatMileRate(rate, currency)} a mile`;
+  return miles ? `${formatMoney(mileageAmount(miles, rate), currency)} at ${each}` : `At ${each}`;
 }
 
 function DeleteButtons({ busy, onDelete }: { busy: boolean; onDelete: () => void }) {

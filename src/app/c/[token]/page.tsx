@@ -21,6 +21,7 @@ export default async function ClientPage({ params }: PageProps<"/c/[token]">) {
   const today = localDate(now(), "UTC");
   const owed = sum(invoices.filter((i) => i.status === "sent" || i.status === "overdue"));
   const late = sum(invoices.filter((i) => i.status === "overdue"));
+  const back = -sum(invoices.filter((i) => i.status === "paid" && i.balanceCents < 0));
   return (
     <main>
       <ClientTop
@@ -31,7 +32,13 @@ export default async function ClientPage({ params }: PageProps<"/c/[token]">) {
             ? `You owe ${owner.workspaceName} ${formatMoney(owed, currency)}${late ? "," : "."}`
             : "You are all paid up."
         }
-        attention={late ? `and ${late === owed ? "all" : formatMoney(late, currency)} of it is late.` : undefined}
+        attention={
+          late
+            ? `and ${late === owed ? "all" : formatMoney(late, currency)} of it is late.`
+            : back
+              ? `${owner.workspaceName} owes you ${formatMoney(back, currency)} back.`
+              : undefined
+        }
       />
       {estimates.length ? (
         <section className={styles.part}>
@@ -58,7 +65,7 @@ export default async function ClientPage({ params }: PageProps<"/c/[token]">) {
                 <span className={styles.number}>{invoice.number}</span>
                 <span>{formatDate(invoice.issueDate, "long")}</span>
                 <span className={styles.standing}>{standing(invoice, today)}</span>
-                <b>{formatMoney(open(invoice) ? invoice.balanceCents : invoice.totalCents, invoice.currency)}</b>
+                <b>{formatMoney(shown(invoice), invoice.currency)}</b>
               </Link>
             </li>
           ))}
@@ -72,6 +79,10 @@ export default async function ClientPage({ params }: PageProps<"/c/[token]">) {
 type Row = NonNullable<Awaited<ReturnType<typeof clientOverview>>>["invoices"][number];
 
 const open = ({ status }: Row) => status === "sent" || status === "overdue";
+const shown = (row: Row) => {
+  if (open(row)) return row.balanceCents;
+  return row.status === "credit" ? -row.totalCents : row.totalCents;
+};
 const sum = (rows: Row[]) => rows.reduce((total, row) => total + row.balanceCents, 0);
 
 function offer({ acceptedAt, declinedAt, validUntil }: ClientEstimate, today: string): string {
@@ -83,7 +94,11 @@ function offer({ acceptedAt, declinedAt, validUntil }: ClientEstimate, today: st
 
 function standing(row: Row, today: string): string {
   if (row.status === "void") return "Canceled";
-  if (row.status === "paid") return "Paid";
+  if (row.status === "credit") return `Credit, off ${row.creditFor}`;
+  if (row.status === "paid") {
+    if (row.balanceCents < 0) return `Paid, ${formatMoney(-row.balanceCents, row.currency)} comes back`;
+    return row.creditedCents === row.totalCents ? "Credited in full" : "Paid";
+  }
   const days = daysBetween(row.dueDate, today);
   return days > 0 ? `${days} ${days === 1 ? "day" : "days"} late` : `Due ${formatDate(row.dueDate)}`;
 }

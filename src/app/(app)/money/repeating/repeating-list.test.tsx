@@ -28,6 +28,7 @@ const hosting: RepeatingRow = {
   color: "sun",
   description: "Hosting",
   amountCents: 45000,
+  every: "month",
   dayOfMonth: 1,
   nextOn: "2027-01-01",
   paused: false,
@@ -47,7 +48,7 @@ const clients = [
 ];
 
 const show = (rows: RepeatingRow[], known = clients) =>
-  render(<RepeatingList rows={rows} clients={known} currency="USD" />);
+  render(<RepeatingList rows={rows} clients={known} currency="USD" today="2026-12-09" />);
 const rowText = () => screen.getAllByRole("listitem").map((row) => row.textContent);
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -57,6 +58,11 @@ describe("the headline", () => {
   test("is what comes in every month, without the paused ones", () => {
     expect(monthlyHeadline([hosting, care], "USD")).toBe("$450 comes in every month.");
     expect(monthlyHeadline([hosting, { ...care, paused: false }], "USD")).toBe("$549.50 comes in every month.");
+  });
+
+  test("spreads the others over the year, and says it is about that", () => {
+    const yearly = { ...hosting, every: "year" as const, amountCents: 120_000 };
+    expect(monthlyHeadline([hosting, yearly], "USD")).toBe("About $550 comes in a month.");
   });
 
   test("says so when nothing is coming in", () => {
@@ -86,6 +92,18 @@ describe("the list", () => {
   ])("writes day %i as %s", (dayOfMonth, words) => {
     show([{ ...hosting, dayOfMonth }]);
     expect(rowText()[0]).toContain(words);
+  });
+
+  test("says how often when it isn't every month, and the year when that is far off", () => {
+    show([
+      { ...hosting, every: "week", dayOfMonth: null, nextOn: "2026-12-14" },
+      { ...hosting, id: "q", every: "quarter", nextOn: "2027-01-01" },
+      { ...hosting, id: "y", every: "year", dayOfMonth: 20, nextOn: "2027-12-20" },
+    ]);
+    const [week, quarter, year] = rowText();
+    expect(week).toContain("Every week, next Dec 14");
+    expect(quarter).toContain("Every quarter, next Jan 1");
+    expect(year).toContain("Every year, next Dec 20, 2027");
   });
 
   test("pauses a running one and resumes a paused one", async () => {
@@ -131,8 +149,22 @@ describe("adding and changing one", () => {
         clientId: "c2",
         description: "Retainer",
         amount: "1,200",
-        dayOfMonth: 15,
+        rhythm: { every: "month", dayOfMonth: 15 },
       }),
+    );
+  });
+
+  test("one that isn't monthly asks for the day of the next bill instead", async () => {
+    show([hosting]);
+    press("Change Hosting for Harbor Dental");
+    type("How often", "quarter");
+    expect(screen.queryByLabelText("Day of the month")).toBeNull();
+    type("Next bill on", "2027-02-10");
+    press("Save changes");
+    await vi.waitFor(() =>
+      expect(saveRepeating).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "r1", rhythm: { every: "quarter", nextOn: "2027-02-10" } }),
+      ),
     );
   });
 

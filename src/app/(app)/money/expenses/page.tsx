@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { asUser } from "@/db/client";
 import { localDate } from "@/domain/time";
 import { now } from "@/server/clock";
-import { listExpenses } from "@/server/expenses";
+import { listExpenses, mileRateOf } from "@/server/expenses";
 import { requireMember } from "@/server/member";
+import { waitingReceipts } from "@/server/receipts";
 import { openProjects } from "@/server/time";
 import { PageTop } from "@/ui/page-top";
 import { MoneyLinks } from "../money-links";
@@ -16,9 +17,11 @@ export default async function ExpensesPage() {
   if (!member.canManage) {
     return <PageTop here="/money" title="Only owners and managers can see invoices." />;
   }
-  const { expenses, projects } = await asUser(member.userId, async (tx) => ({
+  const { expenses, projects, mileRate, waiting } = await asUser(member.userId, async (tx) => ({
     expenses: await listExpenses(tx, member),
     projects: await openProjects(tx, member),
+    mileRate: await mileRateOf(tx, member),
+    waiting: await waitingReceipts(tx, member),
   }));
 
   return (
@@ -33,6 +36,8 @@ export default async function ExpensesPage() {
         projects={projects}
         currency={member.currency}
         today={localDate(now(), member.timezone)}
+        mileRate={mileRate}
+        waiting={waiting}
       />
     </main>
   );

@@ -41,7 +41,11 @@ export function csvText(text: string): string {
   return /[",;\t\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
-/** Rows of finished cells as the text of a CSV file. */
-export const joinCsv = (rows: string[][]): string => rows.map((row) => `${row.join(",")}\r\n`).join("");
+/** Rows of finished cells as a file. The mark at the start tells Excel the letters are UTF-8. */
+export const joinCsv = (rows: string[][]): string => `\uFEFF${rows.map((row) => `${row.join(",")}\r\n`).join("")}`;
 
 export const writeCsv = (rows: string[][]): string => joinCsv(rows.map((row) => row.map(csvText)));
+
+/** Cents as a plain number with two decimals, such as -1250.50. No sign for the currency and no commas. */
+export const plainAmount = (cents: number): string =>
+  `${cents < 0 ? "-" : ""}${Math.floor(Math.abs(cents) / 100)}.${String(Math.abs(cents) % 100).padStart(2, "0")}`;

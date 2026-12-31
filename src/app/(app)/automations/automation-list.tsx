@@ -9,7 +9,7 @@ import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
 import { Empty, Problem } from "@/ui/notice";
 import { useAction } from "@/ui/use-action";
-import { setAutomation, switchAllOff } from "./actions";
+import { deleteAutomation, setAutomation, switchAllOff } from "./actions";
 import { AutomationDialog, type Terms } from "./automation-dialog";
 import styles from "./automations.module.css";
 import { choreWords } from "./chore-words";
@@ -29,7 +29,9 @@ const startingPoints = (currency: string): (Terms & { label: string })[] => [
   },
 ];
 
-export function AutomationList({ rules, currency }: Props) {
+export function AutomationList({ rules: all, currency }: Props) {
+  const rules = all.filter((rule) => !rule.removed);
+  const removed = all.filter((rule) => rule.removed);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [stopping, setStopping] = useState(false);
 
@@ -74,6 +76,16 @@ export function AutomationList({ rules, currency }: Props) {
           Start with one of these, and see what it would do before you switch it on.
         </Empty>
       )}
+      {removed.length ? (
+        <>
+          <h2 className={styles.removed}>Deleted</h2>
+          <ul>
+            {removed.map((rule) => (
+              <RemovedRow key={rule.id} rule={rule} currency={currency} />
+            ))}
+          </ul>
+        </>
+      ) : null}
       <AutomationDialog
         open={editing !== null}
         currency={currency}
@@ -104,13 +116,17 @@ function SwitchAllOff({ onDone }: { onDone: () => void }) {
   );
 }
 
+function sentenceOf({ trigger, action, atLeast }: AutomationRow, currency: string): string {
+  const conditions = [{ field: RULES[trigger].field, is: "at_least", value: atLeast }];
+  return sayRule({ trigger, action, conditions }, currency);
+}
+
 function Row({ rule, currency, onChange }: { rule: AutomationRow; currency: string; onChange: () => void }) {
   const [open, setOpen] = useState(false);
   const historyId = useId();
   const { run, busy, error } = useAction();
-  const { id, enabled, runs, trigger, action, atLeast } = rule;
-  const conditions = [{ field: RULES[trigger].field, is: "at_least", value: atLeast }];
-  const sentence = sayRule({ trigger, action, conditions }, currency);
+  const { id, enabled, runs } = rule;
+  const sentence = sentenceOf(rule, currency);
 
   return (
     <li className={styles.row}>
@@ -133,19 +149,12 @@ function Row({ rule, currency, onChange }: { rule: AutomationRow; currency: stri
       </div>
       <div className={styles.act}>
         {runs.length ? (
-          <Button
-            look="text"
-            aria-expanded={open}
-            aria-controls={open ? historyId : undefined}
-            aria-label={`${open ? "Hide" : "Show"} what it did: ${sentence}`}
-            onClick={() => setOpen(!open)}
-          >
-            {open ? "Hide what it did" : "Show what it did"}
-          </Button>
+          <ShowRuns open={open} historyId={historyId} sentence={sentence} onPress={() => setOpen(!open)} />
         ) : null}
         <Button look="text" aria-label={`Change: ${sentence}`} onClick={onChange}>
           Change
         </Button>
+        <DeleteAutomation id={id} sentence={sentence} hasRuns={runs.length > 0} />
       </div>
       {error ? (
         <div className={styles.under}>
@@ -154,6 +163,75 @@ function Row({ rule, currency, onChange }: { rule: AutomationRow; currency: stri
       ) : null}
       {open ? <History id={historyId} runs={runs} /> : null}
     </li>
+  );
+}
+
+type ShowProps = { open: boolean; historyId: string; sentence: string; onPress: () => void };
+
+const ShowRuns = ({ open, historyId, sentence, onPress }: ShowProps) => (
+  <Button
+    look="text"
+    aria-expanded={open}
+    aria-controls={open ? historyId : undefined}
+    aria-label={`${open ? "Hide" : "Show"} what it did: ${sentence}`}
+    onClick={onPress}
+  >
+    {open ? "Hide what it did" : "Show what it did"}
+  </Button>
+);
+
+/** A deleted automation does nothing more, but what it did still counts and can be read. */
+function RemovedRow({ rule, currency }: { rule: AutomationRow; currency: string }) {
+  const [open, setOpen] = useState(false);
+  const historyId = useId();
+  const sentence = sentenceOf(rule, currency);
+  return (
+    <li className={styles.row}>
+      <div className={styles.gone}>
+        <span>{sentence}</span>
+        <LastDone run={rule.runs[0]} />
+      </div>
+      <div className={styles.act}>
+        <ShowRuns open={open} historyId={historyId} sentence={sentence} onPress={() => setOpen(!open)} />
+      </div>
+      {open ? <History id={historyId} runs={rule.runs} /> : null}
+    </li>
+  );
+}
+
+function DeleteAutomation({ id, sentence, hasRuns }: { id: string; sentence: string; hasRuns: boolean }) {
+  const [asking, setAsking] = useState(false);
+  const { run, busy, error } = useAction();
+  return (
+    <>
+      <Button look="text" aria-label={`Delete: ${sentence}`} onClick={() => setAsking(true)}>
+        Delete
+      </Button>
+      <Dialog open={asking} onClose={() => setAsking(false)} title="Delete this automation?">
+        <div className={styles.form}>
+          <p>
+            {sentence} It won’t do that again, and it can’t be brought back.
+            {hasRuns ? " What it already did stays on record under Deleted." : ""}
+          </p>
+          <Problem>{error}</Problem>
+          <div className={styles.buttons}>
+            <Button
+              look="main"
+              disabled={busy}
+              onClick={() =>
+                run(
+                  () => deleteAutomation(id),
+                  () => setAsking(false),
+                )
+              }
+            >
+              Delete it
+            </Button>
+            <Button onClick={() => setAsking(false)}>Keep it</Button>
+          </div>
+        </div>
+      </Dialog>
+    </>
   );
 }
 

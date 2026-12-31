@@ -48,6 +48,7 @@
 .thanks {
   padding: 14px var(--gutter);
   background: var(--mint);
+  color: var(--on-colour);
   font-weight: 600;
 }
 
@@ -152,6 +153,7 @@
 
 .links {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 20px;
   padding: 16px var(--gutter) 40px;

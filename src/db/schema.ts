@@ -238,6 +238,7 @@ export const automations = pgTable("automations", {
   dailyLimit: integer("daily_limit").default(20).notNull(),
   enabled: boolean().default(false).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  removedAt: timestamp("removed_at", { withTimezone: true }),
 });
 
 export const calendarFeeds = pgTable(

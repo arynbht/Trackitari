@@ -38,4 +38,8 @@ export const setAutomation = memberAction(z.object({ id, enabled: z.boolean() })
   automations.setEnabled(tx, member, input.id, input.enabled),
 );
 
+export const deleteAutomation = memberAction(id, (tx, member, automationId) =>
+  automations.removeAutomation(tx, member, automationId, now()),
+);
+
 export const switchAllOff = memberAction(z.undefined(), (tx, member) => automations.switchAllOff(tx, member));

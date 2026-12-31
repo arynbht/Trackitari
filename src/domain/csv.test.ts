@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCsv, writeCsv } from "./csv";
+import { parseCsv, plainAmount, writeCsv } from "./csv";
 
 describe("reading a spreadsheet file", () => {
   it("splits lines into cells", () => {
@@ -68,18 +68,27 @@ describe("reading a spreadsheet file", () => {
 });
 
 describe("writing a spreadsheet file", () => {
-  it("can be read back the same", () => {
+  it("can be read back as it was, with commas, quotes, line breaks and accents", () => {
     const rows = [
-      ["Note", "Hours"],
-      ['Calls, then "notes"; done\nlater', "1:30"],
+      ["Client", "Amount"],
+      ['Zoë & Sons, "Ltd"', "12.50"],
+      ["Two\nlines", ""],
     ];
     expect(parseCsv(writeCsv(rows))).toEqual(rows);
   });
 
-  it.each(["=1+1", "+1", "-1", "@SUM(A1)", "\t=1", "\r=1", "\n=1"])(
-    "a note starting like a formula, %j, is text",
-    (note) => {
-      expect(parseCsv(writeCsv([[note]]))[0]?.[0]).toBe(`'${note}`);
+  it.each(["=1+1", "+cmd", "+1", "-1", "-2+3", "-cmd", "@SUM(A1)", "\t=1", "\r=1", "\n=1"])(
+    "puts a quote before %j, so nothing runs",
+    (text) => {
+      expect(parseCsv(writeCsv([[text]]))).toEqual([[`'${text}`]]);
     },
   );
+
+  it("starts with the mark that makes Excel read accents", () => {
+    expect(writeCsv([["Zoë"]])).toBe("\uFEFFZoë\r\n");
+  });
+
+  it("writes cents with two decimals", () => {
+    expect([0, 5, 94_000, -120_005].map(plainAmount)).toEqual(["0.00", "0.05", "940.00", "-1200.05"]);
+  });
 });

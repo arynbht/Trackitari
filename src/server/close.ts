@@ -76,6 +76,7 @@ async function unbilledTime(tx: Db, workspaceId: string) {
         eq(timeEntries.workspaceId, workspaceId),
         eq(timeEntries.billable, true),
         isNotNull(timeEntries.minutes),
+        isNull(projects.fixedCents),
         isNull(billedTime.id),
       ),
     )

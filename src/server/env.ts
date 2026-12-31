@@ -53,6 +53,15 @@ export const env = {
     if (!process.env.ANTHROPIC_API_KEY) return null;
     return { key: process.env.ANTHROPIC_API_KEY, model: need("CLAUDE_MODEL") };
   },
+  /** Null until receipts can come in by email. `domain` is the one Resend takes email for. */
+  get receipts() {
+    if (!process.env.RECEIPTS_DOMAIN) return null;
+    return {
+      domain: process.env.RECEIPTS_DOMAIN.toLowerCase(),
+      webhookSecret: need("RESEND_WEBHOOK_SECRET"),
+      resendKey: need("RESEND_API_KEY"),
+    };
+  },
   /** Null until card payments are set up. The app works without them. */
   get stripe() {
     if (!process.env.STRIPE_SECRET_KEY) return null;

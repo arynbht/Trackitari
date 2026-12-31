@@ -5,6 +5,7 @@ import type { Db } from "@/db/client";
 import { clients, estimateLines, estimates } from "@/db/schema";
 import { hourlyAmount } from "@/domain/money";
 import { Refusal } from "./action";
+import { newClientLink } from "./client-links";
 import type { Member } from "./member";
 import { clientOf, saveProject } from "./projects";
 
@@ -108,6 +109,13 @@ function priced(line: EstimateLineInput) {
 export async function sendEstimate(tx: Db, member: Member, id: string, now: Date): Promise<void> {
   await holdUnsent(tx, member, id);
   await tx.update(estimates).set({ sentAt: now }).where(eq(estimates.id, id));
+}
+
+/** Another link to an estimate that was sent. The ones before it keep working. */
+export async function linkAgain(tx: Db, member: Member, id: string, now: Date): Promise<string> {
+  const { sentAt, clientId } = await hold(tx, member, id);
+  if (!sentAt) throw new Refusal("Send this estimate first. Then it has a link.");
+  return newClientLink(tx, member, clientId, now);
 }
 
 export async function deleteEstimate(tx: Db, member: Member, id: string): Promise<void> {

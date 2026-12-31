@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { asUser } from "@/db/client";
+import { localDate } from "@/domain/time";
 import { listClients } from "@/server/clients";
+import { now } from "@/server/clock";
 import { requireMember } from "@/server/member";
 import { listRepeating, monthlyHeadline } from "@/server/repeating";
 import { PageTop } from "@/ui/page-top";
@@ -29,6 +31,7 @@ export default async function RepeatingPage() {
         rows={rows}
         clients={clients.map(({ id, name, archived }) => ({ id, name, archived }))}
         currency={member.currency}
+        today={localDate(now(), member.timezone)}
       />
     </main>
   );

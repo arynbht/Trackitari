@@ -234,7 +234,7 @@ describe("the report as a spreadsheet", () => {
 
   test("has the same figures as the page, in plain numbers", () => {
     expect(toCsv([row], owner)).toBe(
-      "Client,Hours,Billable hours,Earned (USD),Invoiced (USD),Earned per hour (USD)\r\n" +
+      "\uFEFFClient,Hours,Billable hours,Earned (USD),Invoiced (USD),Earned per hour (USD)\r\n" +
         "Harbor Dental,12:30,10:00,4120.50,1000.00,329.64\r\n",
     );
   });
@@ -247,7 +247,7 @@ describe("the report as a spreadsheet", () => {
 
   test("a member's spreadsheet says nothing about money", () => {
     const csv = toCsv([row], { ...owner, by: "person", canManage: false });
-    expect(csv).toBe("Person,Hours,Billable hours\r\nHarbor Dental,12:30,10:00\r\n");
+    expect(csv).toBe("\uFEFFPerson,Hours,Billable hours\r\nHarbor Dental,12:30,10:00\r\n");
   });
 
   test.each(["=1+1", "+1", "-1", "@SUM(A1)", "\t=1", "\r=1"])("a name starting like a formula, %j, is text", (name) => {

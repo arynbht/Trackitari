@@ -12,7 +12,10 @@ export const isApproved = sql`(${timeEntries.approvedAt} is not null or exists (
   where m.workspace_id = ${timeEntries.workspaceId} and m.user_id = ${timeEntries.userId} and m.role <> 'member'
 ))`;
 
-/** What can be billed now, by client: finished billable time and expenses on no live invoice. The largest first. */
+/**
+ * What can be billed now, by client: finished billable time and expenses on no live invoice. The largest
+ * first. A fixed price isn't in it, because only a person can say when that is due.
+ */
 export async function unbilledByClient(tx: Db, workspaceId: string): Promise<Unbilled[]> {
   const time = tx
     .select({
@@ -21,6 +24,7 @@ export async function unbilledByClient(tx: Db, workspaceId: string): Promise<Unb
       cents: sql<number>`round(${timeEntries.chargeMinutes}::numeric * ${timeEntries.rateCents} / 60)`.as("cents"),
     })
     .from(timeEntries)
+    .innerJoin(projects, and(eq(projects.id, timeEntries.projectId), isNull(projects.fixedCents)))
     .leftJoin(billedTime, and(eq(billedTime.timeEntryId, timeEntries.id), isNull(billedTime.releasedAt)))
     .where(
       and(

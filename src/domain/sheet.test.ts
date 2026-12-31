@@ -27,7 +27,7 @@ const sheet: Sheet = {
 describe("a sheet as a CSV", () => {
   test("has plain numbers with their unit in the heading, and no totals to add in twice", () => {
     expect(sheetCsv(sheet)).toBe(
-      "Project,Day,Note,Hours,Amount (EUR),Share (%)\r\n" +
+      "\uFEFFProject,Day,Note,Hours,Amount (EUR),Share (%)\r\n" +
         '\'=Booking,2026-12-09,"Calls, ""notes""",1:30,-12.50,50\r\n',
     );
   });

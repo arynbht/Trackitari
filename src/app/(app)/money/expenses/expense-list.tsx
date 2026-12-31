@@ -4,8 +4,12 @@ import type { QuickAddProject } from "@/domain/quick-add";
 import { formatDate } from "@/domain/time";
 import type { ExpenseRow } from "@/server/expenses";
 import { Empty } from "@/ui/notice";
-import { AddExpense, ChangeExpense } from "./expense-dialog";
+import { formatMiles } from "@/domain/mileage";
+import type { WaitingReceipt } from "@/server/receipts";
+import { AddExpense, ChangeExpense, type Choices } from "./expense-dialog";
 import styles from "./expenses.module.css";
+import { ReceiptCell } from "./receipt-field";
+import { WaitingReceipts } from "./waiting-receipts";
 
 /** The page's one sentence: what has been spent that no invoice asks for yet. */
 export function headline(expenses: ExpenseRow[], currency: string): string {
@@ -18,13 +22,23 @@ export function headline(expenses: ExpenseRow[], currency: string): string {
 
 const totalOf = (expenses: ExpenseRow[]) => expenses.reduce((sum, expense) => sum + expense.amountCents, 0);
 
-type Props = { expenses: ExpenseRow[]; projects: QuickAddProject[]; currency: string; today: string };
+type Props = {
+  expenses: ExpenseRow[];
+  projects: QuickAddProject[];
+  currency: string;
+  today: string;
+  mileRate?: number | null;
+  waiting?: WaitingReceipt[];
+};
 
-export function ExpenseList({ expenses, projects, currency, today }: Props) {
-  const add = <AddExpense projects={projects} today={today} />;
+export function ExpenseList({ expenses, waiting = [], projects, currency, today, mileRate = null }: Props) {
+  const choices: Choices = { projects, currency, today, mileRate };
+  const add = <AddExpense {...choices} />;
+  const receipts = waiting.length ? <WaitingReceipts {...choices} receipts={waiting} /> : null;
   if (!expenses.length) {
     return (
       <section className={styles.list}>
+        {receipts}
         <Empty action={add}>Write down what you spend for a client, so it gets billed.</Empty>
       </section>
     );
@@ -32,6 +46,7 @@ export function ExpenseList({ expenses, projects, currency, today }: Props) {
   return (
     <section className={styles.list}>
       <div className={styles.add}>{add}</div>
+      {receipts}
       {byMonth(expenses).map(([month, spent]) => (
         <section key={month} className={styles.month}>
           <h2>
@@ -40,7 +55,7 @@ export function ExpenseList({ expenses, projects, currency, today }: Props) {
           </h2>
           <ul>
             {spent.map((expense) => (
-              <Row key={expense.id} expense={expense} projects={projects} currency={currency} today={today} />
+              <Row key={expense.id} expense={expense} {...choices} />
             ))}
           </ul>
         </section>
@@ -64,13 +79,14 @@ const monthName = (month: string) =>
     new Date(`${month}-01T00:00:00Z`),
   );
 
-function Row({ expense, projects, currency, today }: Omit<Props, "expenses"> & { expense: ExpenseRow }) {
+function Row({ expense, ...choices }: Choices & { expense: ExpenseRow }) {
   return (
     <li className={styles.row}>
       <i style={{ background: `var(--${expense.color})` }} />
       <span className={styles.day}>{formatDate(expense.day)}</span>
       <span className={styles.words}>
-        {expense.invoice ? expense.description : <ChangeExpense expense={expense} projects={projects} today={today} />}
+        {expense.invoice ? expense.description : <ChangeExpense {...choices} expense={expense} />}
+        {expense.milesTenths ? <small>{formatMiles(expense.milesTenths)}</small> : null}
       </span>
       <span className={styles.project}>
         {expense.clientName}, {expense.projectName}
@@ -78,7 +94,8 @@ function Row({ expense, projects, currency, today }: Omit<Props, "expenses"> & {
       <span className={styles.standing}>
         <Standing expense={expense} />
       </span>
-      <b>{formatMoney(expense.amountCents, currency)}</b>
+      <ReceiptCell expense={expense} />
+      <b>{formatMoney(expense.amountCents, choices.currency)}</b>
     </li>
   );
 }

@@ -42,7 +42,7 @@ export async function checkoutUrl(invoice: InvoiceDocument, workspaceId: string,
   return session.url;
 }
 
-/** Closes the payment pages still open for an invoice, so a void one can't be paid. */
+/** Closes the payment pages still open for an invoice, for when it is void or less is owed than they ask. */
 export async function closeCheckouts(invoiceId: string, workspaceId: string): Promise<void> {
   if (!env.stripe || !takesCards(workspaceId)) return;
   const { sessions } = new Stripe(env.stripe.secretKey).checkout;
@@ -88,7 +88,14 @@ async function invoiceFor(service: Db, id: string | undefined) {
   const [invoice] = await service
     .select({ id: invoices.id, workspaceId: invoices.workspaceId, currency: invoices.currency })
     .from(invoices)
-    .where(and(eq(invoices.id, id!), eq(invoices.workspaceId, env.stripe.workspaceId), isNotNull(invoices.sentAt)));
+    .where(
+      and(
+        eq(invoices.id, id!),
+        eq(invoices.workspaceId, env.stripe.workspaceId),
+        eq(invoices.kind, "invoice"),
+        isNotNull(invoices.sentAt),
+      ),
+    );
   return invoice ?? null;
 }
 

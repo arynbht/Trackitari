@@ -13,6 +13,7 @@ import {
   timeEntries,
   workspaces,
 } from "@/db/schema";
+import { formatMileRate, formatMiles } from "@/domain/mileage";
 import { hourlyAmount } from "@/domain/money";
 import { addDays, daysBetween, localDate } from "@/domain/time";
 import { Refusal } from "./action";
@@ -25,7 +26,7 @@ type NewLine = typeof invoiceLines.$inferInsert;
 const GONE = "That invoice isn't there any more. Reload the page.";
 
 /** The invoice, held so nobody else can change it until this is done. */
-async function hold(tx: Db, member: Member, id: string): Promise<Invoice> {
+export async function hold(tx: Db, member: Member, id: string): Promise<Invoice> {
   const [invoice] = await tx
     .select()
     .from(invoices)
@@ -35,7 +36,7 @@ async function hold(tx: Db, member: Member, id: string): Promise<Invoice> {
   return invoice;
 }
 
-async function holdDraft(tx: Db, member: Member, id: string): Promise<Invoice> {
+export async function holdDraft(tx: Db, member: Member, id: string): Promise<Invoice> {
   const invoice = await hold(tx, member, id);
   if (invoice.sentAt) throw new Refusal("This invoice was already sent, so it can't be changed. Void it instead.");
   return invoice;
@@ -66,6 +67,8 @@ async function unbilledWork(tx: Db, clientId: string) {
       and(
         eq(projects.clientId, clientId),
         eq(timeEntries.billable, true),
+        // A fixed price is billed instead of the hours, also of those logged before there was one.
+        isNull(projects.fixedCents),
         sql`${timeEntries.minutes} is not null`,
         isNull(billedTime.id),
         isApproved,
@@ -80,6 +83,8 @@ async function unbilledWork(tx: Db, clientId: string) {
       workDate: expenses.spentOn,
       description: expenses.description,
       amountCents: expenses.amountCents,
+      milesTenths: expenses.milesTenths,
+      mileRateTenths: expenses.mileRateTenths,
     })
     .from(expenses)
     .innerJoin(projects, eq(projects.id, expenses.projectId))
@@ -90,11 +95,31 @@ async function unbilledWork(tx: Db, clientId: string) {
   return { time, spent };
 }
 
-async function openDraft(tx: Db, member: Member, clientId: string, now: Date): Promise<Invoice> {
+type Described = Pick<typeof expenses.$inferSelect, "description" | "milesTenths" | "mileRateTenths">;
+
+/** Miles say how many and at what rate, as hours do on their own lines. */
+function describeExpense({ description, milesTenths, mileRateTenths }: Described, currency: string): string {
+  if (!milesTenths || !mileRateTenths) return description;
+  return `${description}, ${formatMiles(milesTenths)} at ${formatMileRate(mileRateTenths, currency)} a mile`;
+}
+
+/** The client, held so that two people drafting at once make one invoice. */
+export async function holdClient(tx: Db, member: Member, clientId: string): Promise<{ name: string }> {
+  const [client] = await tx
+    .select({ name: clients.name })
+    .from(clients)
+    .where(and(eq(clients.id, clientId), eq(clients.workspaceId, member.workspaceId)))
+    .for("update");
+  if (!client) throw new Refusal("You don't have access to bill that client.");
+  return client;
+}
+
+/** The client's open draft, or a new one. Hold the client first. */
+export async function openDraft(tx: Db, member: Member, clientId: string, now: Date): Promise<Invoice> {
   const [draft] = await tx
     .select()
     .from(invoices)
-    .where(and(eq(invoices.clientId, clientId), isNull(invoices.sentAt)))
+    .where(and(eq(invoices.clientId, clientId), eq(invoices.kind, "invoice"), isNull(invoices.sentAt)))
     .limit(1);
   if (draft) return draft;
   const issueDate = localDate(now, member.timezone);
@@ -116,16 +141,17 @@ async function openDraft(tx: Db, member: Member, clientId: string, now: Date): P
 }
 
 /**
- * Puts everything a client hasn't been billed for on their draft: the open one, or a new one.
- * Holding the client's row means two people pressing Draft at once still make one invoice.
+ * Puts everything a client hasn't been billed for on their draft: the open one, or a new one. With
+ * nothing to bill it refuses, unless an empty draft to write on is what was asked for.
  */
-export async function draftInvoice(tx: Db, member: Member, clientId: string, now: Date): Promise<string> {
-  const [client] = await tx
-    .select({ name: clients.name })
-    .from(clients)
-    .where(and(eq(clients.id, clientId), eq(clients.workspaceId, member.workspaceId)))
-    .for("update");
-  if (!client) throw new Refusal("You don't have access to bill that client.");
+export async function draftInvoice(
+  tx: Db,
+  member: Member,
+  clientId: string,
+  now: Date,
+  { emptyIsFine = false } = {},
+): Promise<string> {
+  const client = await holdClient(tx, member, clientId);
   const { time, spent } = await unbilledWork(tx, clientId);
   const draft = await openDraft(tx, member, clientId, now);
   const { workspaceId } = member;
@@ -135,7 +161,7 @@ export async function draftInvoice(tx: Db, member: Member, clientId: string, now
     .where(eq(invoiceLines.invoiceId, draft.id));
   let position = last?.position ?? 0;
   if (!time.length && !spent.length) {
-    if (position === 0) throw new Refusal(`There is nothing to bill ${client.name} for yet.`);
+    if (position === 0 && !emptyIsFine) throw new Refusal(`There is nothing to bill ${client.name} for yet.`);
     return draft.id;
   }
 
@@ -149,7 +175,10 @@ export async function draftInvoice(tx: Db, member: Member, clientId: string, now
     rateCents: entry.rateCents,
     amountCents: hourlyAmount(entry.minutes, entry.rateCents),
   }));
-  const spentLines = spent.map(({ id: _, ...expense }) => ({ ...base(), ...expense }));
+  const spentLines = spent.map(({ heading, workDate, amountCents, ...expense }) => {
+    const description = describeExpense(expense, draft.currency);
+    return { ...base(), heading, workDate, description, amountCents };
+  });
   const lines: NewLine[] = [...timeLines, ...spentLines];
   await tx.insert(invoiceLines).values(lines);
   const link = (line?: { id: string }) => ({ workspaceId, invoiceId: draft.id, lineId: line?.id });
@@ -212,17 +241,20 @@ export async function deleteDraft(tx: Db, member: Member, id: string): Promise<v
   await tx.delete(invoices).where(eq(invoices.id, id));
 }
 
+/** The client an invoice is for, held first and in the order drafting holds them, so neither waits on the other. */
+export const holdClientOf = (tx: Db, id: string) =>
+  tx
+    .select({ id: clients.id })
+    .from(clients)
+    .where(inArray(clients.id, tx.select({ id: invoices.clientId }).from(invoices).where(eq(invoices.id, id))))
+    .for("update");
+
 /**
  * Numbers an invoice, dates it today and locks it. The number is taken in the same transaction,
  * so a send that fails leaves no gap.
  */
 export async function sendInvoice(tx: Db, member: Member, id: string, now: Date): Promise<string> {
-  // The client first and then the invoice, in the order drafting holds them, so neither waits on the other.
-  await tx
-    .select({ id: clients.id })
-    .from(clients)
-    .where(inArray(clients.id, tx.select({ id: invoices.clientId }).from(invoices).where(eq(invoices.id, id))))
-    .for("update");
+  await holdClientOf(tx, id);
   const draft = await holdDraft(tx, member, id);
   const totals = await totalsOf(tx, id);
   if (totals.totalCents <= 0) throw new Refusal("This invoice comes to nothing. Add a line before you send it.");
@@ -243,7 +275,7 @@ export async function sendInvoice(tx: Db, member: Member, id: string, now: Date)
   return sent.number;
 }
 
-/** Cancels a sent invoice for good. Its hours go back to not billed, by the database's own rule. */
+/** Cancels a sent invoice or credit for good. Its hours go back to not billed, by the database's own rule. */
 export async function voidInvoice(tx: Db, member: Member, id: string, reason: string, now: Date): Promise<void> {
   const invoice = await hold(tx, member, id);
   if (!invoice.sentAt) throw new Refusal("This is still a draft. Delete it instead.");
@@ -255,9 +287,11 @@ export async function voidInvoice(tx: Db, member: Member, id: string, reason: st
 
 export type InvoiceRow = Awaited<ReturnType<typeof listInvoices>>[number];
 
-/** Every invoice, or one client's, the newest first and drafts on top. */
+/** Every invoice and credit, or one client's, the newest first and drafts on top. */
 export async function listInvoices(tx: Db, member: Member, clientId?: string) {
-  const { invoiceId, number, issueDate, dueDate, totalCents, balanceCents, status, currency } = invoiceTotals;
+  const { invoiceId, number, issueDate, dueDate, totalCents, creditedCents, balanceCents, status, currency } =
+    invoiceTotals;
+  const { creditsInvoiceId } = invoiceTotals;
   return tx
     .select({
       id: invoiceId,
@@ -265,9 +299,12 @@ export async function listInvoices(tx: Db, member: Member, clientId?: string) {
       issueDate,
       dueDate,
       totalCents,
+      creditedCents,
       balanceCents,
       status: sql<InvoiceStatus>`${status}`,
       currency,
+      /** The number of the invoice a credit is for. */
+      creditFor: sql<string | null>`(select i.number from public.invoices i where i.id = ${creditsInvoiceId})`,
       clientId: clients.id,
       clientName: clients.name,
       color: clients.color,
@@ -283,7 +320,8 @@ export async function listInvoices(tx: Db, member: Member, clientId?: string) {
     .orderBy(sql`${invoiceTotals.sentAt} desc nulls first`, desc(number));
 }
 
-export type InvoiceStatus = "draft" | "sent" | "overdue" | "paid" | "void";
+/** A credit that was sent is just "credit": nobody owes anything on it. */
+export type InvoiceStatus = "draft" | "sent" | "overdue" | "paid" | "void" | "credit";
 
 /** The words at the foot of an invoice and who it is from. */
 export async function sender(tx: Db, workspaceId: string) {

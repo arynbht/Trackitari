@@ -10,10 +10,11 @@ import { daysBetween, formatDate, localDate } from "@/domain/time";
 import { now } from "@/server/clock";
 import { invoiceForMember, type InvoiceDocument } from "@/server/document";
 import { historyOf } from "@/server/history";
+import { pricesToBill } from "@/server/invoices-prices";
 import { requireMember } from "@/server/member";
 import { InvoiceSheet } from "@/ui/invoice-sheet";
 import { PageTop } from "@/ui/page-top";
-import { lateness } from "../words";
+import { lateness, paidTooMuch } from "../words";
 import { AddLine, LineActions } from "./draft-lines";
 import { DraftSide } from "./draft-side";
 import { History } from "./history";
@@ -27,8 +28,14 @@ const load = cache(async (id: string) => {
   const found = await asUser(member.userId, async (tx) => {
     const invoice = await invoiceForMember(tx, member, id);
     if (!invoice) return null;
-    const draft = invoice.document.status === "draft";
-    return { ...invoice, history: draft ? [] : eventsFrom(await historyOf(tx, member, id)) };
+    const { status, kind } = invoice.document;
+    if (status === "draft") {
+      return { ...invoice, history: [], prices: await pricesToBill(tx, member, invoice.client.id) };
+    }
+    const events = eventsFrom(await historyOf(tx, member, id));
+    // A credit is made and sent in one go, so it never was a draft to anyone.
+    const history = kind === "credit" ? events.filter((event) => event.kind !== "draft_made") : events;
+    return { ...invoice, history, prices: [] };
   });
   return found ? { member, ...found } : notFound();
 });
@@ -39,7 +46,7 @@ export async function generateMetadata({ params }: PageProps<"/money/[id]">): Pr
 }
 
 export default async function InvoicePage({ params }: PageProps<"/money/[id]">) {
-  const { member, document, client, history } = await load((await params).id);
+  const { member, document, client, history, prices } = await load((await params).id);
   const today = localDate(now(), member.timezone);
   const draft = document.status === "draft";
   return (
@@ -60,7 +67,7 @@ export default async function InvoicePage({ params }: PageProps<"/money/[id]">) 
         <aside className={styles.side}>
           <Link href={"/money" as Route}>All invoices</Link>
           {draft ? (
-            <DraftSide invoice={document} clientId={client.id} />
+            <DraftSide invoice={document} clientId={client.id} prices={prices} />
           ) : (
             <SentSide invoice={document} clientId={client.id} />
           )}
@@ -71,7 +78,7 @@ export default async function InvoicePage({ params }: PageProps<"/money/[id]">) 
   );
 }
 
-function headline(invoice: InvoiceDocument, today: string) {
+function headline(invoice: InvoiceDocument, today: string): { title: string; attention?: string } {
   const money = (cents: number) => formatMoney(cents, invoice.currency);
   const { status, to, number, balanceCents, totalCents, dueDate } = invoice;
   switch (status) {
@@ -85,10 +92,26 @@ function headline(invoice: InvoiceDocument, today: string) {
         attention: `${lateness(daysBetween(dueDate, today))}.`,
       };
     case "paid":
-      return { title: `${to.name} paid ${number} in full.` };
+      return settled(invoice, money);
+    case "credit":
+      return { title: `${money(totalCents)} off ${invoice.creditFor?.number} for ${to.name}.` };
     case "void":
       return invoice.paidCents > 0
         ? { title: `${number} is void,`, attention: `but ${money(invoice.paidCents)} was paid on it. Pay it back.` }
-        : { title: `${number} is void. Nobody owes it.` };
+        : {
+            title:
+              invoice.kind === "credit"
+                ? `${number} is void. It takes nothing off.`
+                : `${number} is void. Nobody owes it.`,
+          };
   }
+}
+
+function settled(invoice: InvoiceDocument, money: (cents: number) => string) {
+  const { to, number, creditedCents, totalCents } = invoice;
+  const back = paidTooMuch(invoice);
+  if (back)
+    return { title: `${to.name} paid ${number},`, attention: `${money(back)} more than they owe. Pay it back.` };
+  if (creditedCents === totalCents) return { title: `${number} was credited in full. Nobody owes it.` };
+  return { title: `${to.name} paid ${number} in full.` };
 }

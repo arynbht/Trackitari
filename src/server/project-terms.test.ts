@@ -90,7 +90,8 @@ describe("how a project bills", () => {
     const { ws, owner, run, save } = await setUp();
     await save({ fixedCents: 180000 });
     await run(async (tx) => {
-      const invoiceId = await emptyDraft(tx);
+      const at = new Date("2026-12-09T15:00:00Z");
+      const invoiceId = await draftInvoice(tx, owner, ws.clientId, at, { emptyIsFine: true });
       await tx.insert(billedPrices).values({ workspaceId: ws.id, projectId: ws.projectId, invoiceId });
     });
     expect(await toldWhy(save({ fixedCents: 200000 }))).toBe(
@@ -98,18 +99,6 @@ describe("how a project bills", () => {
     );
     expect(await toldWhy(save({ fixedCents: null }))).toMatch(/can't change/);
     await save({ fixedCents: 180000, name: "Renamed" });
-
-    async function emptyDraft(tx: Parameters<typeof draftInvoice>[0]) {
-      await tx.insert(timeEntries).values({
-        workspaceId: ws.id,
-        userId: ws.owner,
-        projectId: ws.projectId,
-        workDate: "2026-12-09",
-        minutes: 60,
-        billable: true,
-      });
-      return draftInvoice(tx, owner, ws.clientId, new Date("2026-12-09T15:00:00Z"));
-    }
   });
 
   test("a code belongs to one project, whatever the case", async () => {

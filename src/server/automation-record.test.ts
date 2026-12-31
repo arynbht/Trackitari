@@ -96,7 +96,25 @@ describe("what the page shows", () => {
       named: { who: "Test workspace client", about: "INV-0001" },
     };
     const terms = { trigger: "invoice.overdue", action: "email_reminder", atLeast: 7, dailyLimit: 20 };
-    expect(await listed(set)).toEqual({ doneThisMonth: 1, rules: [{ id, ...terms, enabled: false, runs: [run] }] });
+    expect(await listed(set)).toEqual({
+      doneThisMonth: 1,
+      rules: [{ id, ...terms, enabled: false, removed: false, runs: [run] }],
+    });
+  });
+
+  test("a deleted one that did something, with what it did, and it still counts", async () => {
+    const set = await setUp();
+    const invoiceId = await set.invoice();
+    const id = await set.save(LATE);
+    await acted(set, id, [`invoice:${invoiceId}:7:email_reminder`], WEEK_LATE);
+    const unused = await set.save(TIMER);
+    for (const one of [id, unused]) await set.run((tx) => a.removeAutomation(tx, set.owner, one, WEEK_LATE));
+
+    const { doneThisMonth, rules } = await listed(set);
+    expect(doneThisMonth).toBe(1);
+    expect(rules).toMatchObject([{ id, removed: true, enabled: false, runs: [{ named: { about: "INV-0001" } }] }]);
+    // One that never did anything leaves nothing behind.
+    expect(await set.all()).toHaveLength(1);
   });
 
   test("names a project, a client and a timer, and copes with one since deleted", async () => {

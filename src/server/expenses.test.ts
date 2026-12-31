@@ -1,9 +1,11 @@
+import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { first, ownerOf, testDatabase } from "@test/database";
 import type { Db } from "@/db/client";
-import { expenses } from "@/db/schema";
+import { expenses, workspaces } from "@/db/schema";
 import { messageFrom } from "./action";
-import { deleteExpense, listExpenses, saveExpense, type ExpenseInput } from "./expenses";
+import { invoiceForMember } from "./document";
+import { deleteExpense, listExpenses, mileRateOf, saveExpense, type ExpenseInput } from "./expenses";
 import { draftInvoice, sendInvoice, voidInvoice } from "./invoices";
 import type { Member } from "./member";
 
@@ -70,6 +72,9 @@ describe("the list of expenses", () => {
       clientName: "Test workspace client",
       color: expect.any(String),
       invoice: null,
+      receipt: null,
+      milesTenths: null,
+      mileRateTenths: null,
     });
     expect(rows[0]).toMatchObject({ billable: false, amountCents: 1200 });
   });
@@ -199,5 +204,52 @@ describe("writing down an expense", () => {
     expect(await refused(mine.remove(id))).toBe(gone);
     await expect(mine.save({ projectId: theirs.ws.projectId })).rejects.toThrow();
     expect(await theirs.list()).toMatchObject([{ id, amountCents: 4500 }]);
+  });
+});
+
+describe("miles", () => {
+  const drove = (tenths: number, rateTenths: number | null = null) => ({
+    amountCents: undefined,
+    miles: { tenths, rateTenths },
+  });
+  const setRate = (ws: { id: string }, rate: number | null) =>
+    d.db.update(workspaces).set({ mileRateTenths: rate }).where(eq(workspaces.id, ws.id));
+
+  test("cost the workspace's rate, and both are kept", async () => {
+    const { ws, owner, run, save, list } = await setUp();
+    await setRate(ws, 700);
+    expect(await run((tx) => mileRateOf(tx, owner))).toBe(700);
+    // A rate that is sent along doesn't get past the workspace's own.
+    await save(drove(124, 9000));
+    expect(await list()).toMatchObject([{ amountCents: 868, milesTenths: 124, mileRateTenths: 700 }]);
+  });
+
+  test("keep the rate they were driven at when the workspace's changes", async () => {
+    const { ws, save, list } = await setUp();
+    await setRate(ws, 700);
+    const id = await save(drove(100));
+    await setRate(ws, 1000);
+    await save({ id, ...drove(200) });
+    expect(await list()).toMatchObject([{ amountCents: 1400, mileRateTenths: 700 }]);
+    await save({ id, amountCents: 1500 });
+    expect(await list()).toMatchObject([{ amountCents: 1500, milesTenths: null, mileRateTenths: null }]);
+  });
+
+  test("need a rate when the workspace has none", async () => {
+    const { save, list } = await setUp();
+    expect(await refused(save(drove(124)))).toBe("Enter what a mile is paid at, such as 0.70.");
+    await save(drove(124, 725));
+    expect(await list()).toMatchObject([{ amountCents: 899, mileRateTenths: 725 }]);
+    expect(await refused(save({ amountCents: undefined }))).toMatch(/what you spent/);
+  });
+
+  test("are said on the invoice", async () => {
+    const { owner, run, save, draft } = await setUp();
+    await save(drove(124, 700));
+    const id = await draft();
+    const found = await run((tx) => invoiceForMember(tx, owner, id));
+    expect(found?.document.lines).toMatchObject([
+      { description: "Train to the client, 12.4 miles at $0.70 a mile", amountCents: 868 },
+    ]);
   });
 });
