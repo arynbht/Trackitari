@@ -20,3 +20,5 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2026-12-31 `DESIGN.md` lists an `Empty` part in `src/ui`, but there is none. · seen on T-0001
 - 2026-12-31 [tool] `pnpm build` fails in an operatari worktree: Turbopack won't follow the `node_modules` link to the main checkout. · seen on T-0001
 - 2026-12-31 [tool] Builder permissions refuse starting the demo server, so a page can't be checked as it renders. · seen on T-0001
+- 2026-12-31 The CSV has no byte-order mark, so Excel may garble names with accents when the file is opened directly. · seen on T-0004
+- 2026-12-31 [tool] Builder permissions block reading `node_modules/next/dist/docs/`, because `node_modules` links outside the worktree. · seen on T-0004
