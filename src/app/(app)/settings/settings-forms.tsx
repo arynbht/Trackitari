@@ -1,11 +1,12 @@
 "use client";
 
-import { useId, useState, useTransition, type ComponentProps, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import type { Result } from "@/server/action";
 import type { ProfileSettings, Settings } from "@/server/settings";
 import { Button } from "@/ui/button";
 import { SelectField, TextField } from "@/ui/field";
 import { Problem } from "@/ui/notice";
+import { useAction } from "@/ui/use-action";
 import { saveBusiness, saveInvoices, saveYou } from "./actions";
 import styles from "./settings.module.css";
 
@@ -109,22 +110,22 @@ function InvoiceForm({ business }: { business: Business }) {
 /** What one part holds, and how its last save went. "Saved" lasts until something changes. */
 function useSettingsForm<T extends Record<string, string>>(initial: T, save: (values: T) => Promise<Result<unknown>>) {
   const [values, setValues] = useState(initial);
-  const [last, setLast] = useState<{ sent: T; error: string | null } | null>(null);
-  const [saving, startSaving] = useTransition();
+  const [saved, setSaved] = useState<T | null>(null);
+  const { run, busy, error } = useAction();
   return {
     values,
-    saving,
-    saved: last?.error === null && last.sent === values,
-    error: last?.error,
+    saving: busy,
+    saved: !error && saved === values,
+    error,
     field: (name: keyof T) => ({
       value: values[name],
       onChange: (event: { target: { value: string } }) => setValues({ ...values, [name]: event.target.value }),
     }),
     submit: () =>
-      startSaving(async () => {
-        const result = await save(values);
-        setLast({ sent: values, error: result.ok ? null : result.error });
-      }),
+      run(
+        () => save(values),
+        () => setSaved(values),
+      ),
   };
 }
 

@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { supabase } from "@/server/supabase";
+import { afterSignIn, inviteFrom } from "./after";
 
 export type SignInState = { step: "email" | "code"; email: string; error: string | null };
 
@@ -38,5 +39,5 @@ export async function checkCode(_: SignInState, form: FormData): Promise<SignInS
   if (!email.success || !/^\d{6}$/.test(token)) return wrong;
   const { error } = await (await supabase()).auth.verifyOtp({ email: email.data, token, type: "email" });
   if (error) return wrong;
-  redirect("/today");
+  redirect(afterSignIn(inviteFrom(form.get("join"))));
 }

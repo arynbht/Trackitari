@@ -5,7 +5,8 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { Block, DayBlocks } from "@/domain/day";
 import { addDays } from "@/domain/time";
 import { weekGrid } from "@/domain/week";
-import { WeekGrid, WeekLinks } from "./week-grid";
+import { WeekLinks } from "@/ui/week-links";
+import { WeekGrid } from "./week-grid";
 
 vi.mock("../_time/actions", () => ({
   projectChoices: vi.fn(async () => []),
@@ -114,13 +115,13 @@ test("a week with nothing logged says so and offers to add time today", async ()
 });
 
 test("a past week links to the weeks on both sides of it", () => {
-  render(<WeekLinks monday="2026-11-30" today={TODAY} />);
+  render(<WeekLinks path="/time" monday="2026-11-30" today={TODAY} />);
   expect(screen.getByRole("link", { name: "Previous week" }).getAttribute("href")).toBe("/time?week=2026-11-23");
   expect(screen.getByRole("link", { name: "Next week" }).getAttribute("href")).toBe("/time?week=2026-12-07");
 });
 
 test("this week has no week after it to go to", () => {
-  render(<WeekLinks monday={MONDAY} today={TODAY} />);
+  render(<WeekLinks path="/time" monday={MONDAY} today={TODAY} />);
   const next = screen.getByRole("link", { name: "Next week" });
   expect(next.getAttribute("aria-disabled")).toBe("true");
   expect(next.getAttribute("href")).toBeNull();

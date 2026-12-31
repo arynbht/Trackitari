@@ -137,6 +137,9 @@ describe("roles", () => {
     expect(entry.rateCents).toBe(10000);
     const approve = d.as(member, (tx) => tx.update(t.timeEntries).set({ approvedAt: new Date() }));
     expect(await refusal(approve)).toMatch(/Only an owner or a manager/);
+    await d.as(ws.owner, (tx) => tx.update(t.timeEntries).set({ approvedAt: new Date(), approvedBy: ws.owner }));
+    expect(await refusal(d.as(member, (tx) => tx.delete(t.timeEntries)))).toMatch(/Approved time can't be changed/);
+    await d.as(ws.owner, (tx) => tx.update(t.timeEntries).set({ approvedAt: null, approvedBy: null }));
     await d.as(member, (tx) => tx.update(t.timeEntries).set({ rateCents: 99999 }));
     await d.as(member, async (tx) => expect(first(await tx.select().from(t.timeEntries)).rateCents).toBe(10000));
   });

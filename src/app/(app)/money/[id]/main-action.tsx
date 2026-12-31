@@ -9,7 +9,7 @@ import { SelectField, TextField } from "@/ui/field";
 import { Problem } from "@/ui/notice";
 import { useAction } from "@/ui/use-action";
 import { pay, send, type Sent } from "../actions";
-import { CopyLink } from "./copy-link";
+import { CopyLink } from "@/ui/copy-link";
 import styles from "./invoice.module.css";
 
 type Props = { invoice: InvoiceDocument; clientEmail: string; today: string };

@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import { asUser } from "@/db/client";
 import { formatMoney } from "@/domain/money";
+import { env } from "@/server/env";
 import { requireMember, type Member } from "@/server/member";
+import { takesCards } from "@/server/stripe";
 import { loadSettings, type Settings } from "@/server/settings";
+import { CopyLink } from "@/ui/copy-link";
 import { PageTop } from "@/ui/page-top";
 import { SettingsForms } from "./settings-forms";
+import styles from "./settings.module.css";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -16,7 +20,28 @@ export default async function SettingsPage() {
     <main>
       <PageTop here="/settings" title={headline(settings, member)} />
       <SettingsForms {...settings} timeZones={timeZones()} currencies={currencies()} />
+      {settings.business && !env.demo ? <CardPayments workspaceId={member.workspaceId} /> : null}
     </main>
+  );
+}
+
+/** Which keys to add to take cards, or that they are in place. They are secrets, so never typed in here. */
+function CardPayments({ workspaceId }: { workspaceId: string }) {
+  return (
+    <section className={styles.part}>
+      <h2>Card payments</h2>
+      {takesCards(workspaceId) ? (
+        <p>Clients can pay by card on their page. The money goes to your Stripe account.</p>
+      ) : (
+        <div className={styles.form}>
+          <p>
+            Off. To let clients pay by card, add your Stripe keys where the app is hosted, with this workspace&apos;s id
+            as STRIPE_WORKSPACE_ID.
+          </p>
+          <CopyLink label="Workspace id" url={workspaceId} />
+        </div>
+      )}
+    </section>
   );
 }
 

@@ -472,6 +472,17 @@ create table public.device_tokens (
   created_at timestamptz not null default now()
 );
 
+-- The private address of one person's calendar. Only they can read it.
+create table public.calendar_feeds (
+  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  url text not null check (url like 'https://%' and length(url) <= 2000),
+  last_synced_at timestamptz,
+  problem text not null default '',
+  created_at timestamptz not null default now(),
+  primary key (workspace_id, user_id)
+);
+
 -- History nobody can edit --------------------------------------------------------------
 
 create table public.audit_log (
@@ -597,6 +608,51 @@ begin
 end $$;
 create trigger lock_billed before update or delete on public.time_entries
   for each row execute function private.lock_billed_entry();
+
+-- So does an expense.
+create function private.lock_billed_expense() returns trigger language plpgsql
+security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.billed_expenses b where b.expense_id = old.id and b.released_at is null) then
+    raise exception 'This expense is on an invoice, so it can''t be changed.' using errcode = 'P0001';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+create trigger lock_billed before update or delete on public.expenses
+  for each row execute function private.lock_billed_expense();
+
+-- A client answers the estimate they were sent, so it stays as it was. The answer is given once.
+create function private.lock_sent_estimate() returns trigger language plpgsql set search_path = '' as $$
+declare may_change text[] := case when old.accepted_at is null and old.declined_at is null
+  then array['accepted_at', 'declined_at', 'project_id'] else array['project_id'] end;
+begin
+  if old.sent_at is null then
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
+  if tg_op = 'DELETE' then
+    -- It still goes when its whole client or workspace does.
+    if pg_trigger_depth() > 1 then return old; end if;
+    raise exception 'A sent estimate can''t be deleted.' using errcode = 'P0001';
+  end if;
+  if (to_jsonb(new) - may_change) <> (to_jsonb(old) - may_change) then
+    raise exception 'A sent estimate can''t be changed.' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+create trigger lock_sent before update or delete on public.estimates
+  for each row execute function private.lock_sent_estimate();
+
+create function private.lock_sent_estimate_lines() returns trigger language plpgsql set search_path = '' as $$
+declare target uuid := case when tg_op = 'DELETE' then old.estimate_id else new.estimate_id end;
+begin
+  if exists (select 1 from public.estimates e where e.id = target and e.sent_at is not null)
+    or (tg_op = 'UPDATE' and old.estimate_id <> new.estimate_id) then
+    raise exception 'The lines of a sent estimate can''t be changed.' using errcode = 'P0001';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+create trigger lock_sent before insert or update or delete on public.estimate_lines
+  for each row execute function private.lock_sent_estimate_lines();
 
 -- One counter per workspace, taken under a row lock: two people can't get the same number.
 create function public.take_invoice_number(ws uuid) returns text
@@ -779,7 +835,7 @@ begin
     execute format('create policy "I delete mine" on public.%I for delete to authenticated using (private.is_member(workspace_id) and (user_id = (select auth.uid()) or private.can_manage(workspace_id)))', t);
   end loop;
   -- Raw activity is private to the person, managers included.
-  foreach t in array array['activity_events', 'suggestions', 'device_tokens'] loop
+  foreach t in array array['activity_events', 'suggestions', 'device_tokens', 'calendar_feeds'] loop
     execute format('create policy "only mine" on public.%I for all to authenticated using (user_id = (select auth.uid()) and private.is_member(workspace_id)) with check (user_id = (select auth.uid()) and private.is_member(workspace_id))', t);
   end loop;
 end $$;
@@ -799,6 +855,14 @@ create policy "owners and managers read history" on public.audit_log for select 
 -- A member can't approve their own time or set the rate they are billed at.
 create function private.guard_entry() returns trigger language plpgsql set search_path = '' as $$
 begin
+  if tg_op = 'DELETE' then
+    -- Deleting a workspace takes its time with it, so only a person's own delete is stopped.
+    if old.approved_at is not null and pg_trigger_depth() = 1
+      and (select auth.uid()) is not null and not private.can_manage(old.workspace_id) then
+      raise exception 'Approved time can''t be changed. Ask a manager to return it.' using errcode = 'P0001';
+    end if;
+    return old;
+  end if;
   if (select auth.uid()) is null or private.can_manage(new.workspace_id) then return new; end if;
   if tg_op = 'INSERT' and (new.approved_at is not null or new.approved_by is not null) then
     raise exception 'Only an owner or a manager can approve time.' using errcode = '42501';
@@ -812,8 +876,22 @@ begin
   end if;
   return new;
 end $$;
-create trigger guard_entry before insert or update on public.time_entries
+create trigger guard_entry before insert or update or delete on public.time_entries
   for each row execute function private.guard_entry();
+
+-- Whose GitHub installation a repository is on is only written after GitHub has said so. Anyone who
+-- could set it themselves could read the commits of a stranger's repository.
+create function private.guard_repo() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if (select auth.uid()) is null then return new; end if;
+  if tg_op = 'INSERT' and new.installation_id is not null
+    or tg_op = 'UPDATE' and (new.installation_id, new.full_name) is distinct from (old.installation_id, old.full_name) then
+    raise exception 'Connect the repository through GitHub.' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+create trigger guard_repo before insert or update on public.repos
+  for each row execute function private.guard_repo();
 
 -- The rate comes from the most exact place that has one, whatever the app sends for a member.
 create function private.rate_for(person uuid, project uuid) returns bigint
@@ -855,9 +933,9 @@ create policy "lines of their estimates" on public.estimate_lines for select to 
 
 create function public.client_page() returns table (
   client_id uuid, client_name text, client_address text, workspace_id uuid, workspace_name text,
-  workspace_address text, invoice_footer text
+  workspace_address text, invoice_footer text, currency text
 ) language sql stable security definer set search_path = '' as $$
-  select c.id, c.name, c.address, w.id, w.name, w.address, w.invoice_footer
+  select c.id, c.name, c.address, w.id, w.name, w.address, w.invoice_footer, w.currency
   from public.clients c join public.workspaces w on w.id = c.workspace_id
   where c.id = private.link_client()
 $$;

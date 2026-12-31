@@ -1,0 +1,145 @@
+.list {
+  padding: 18px var(--gutter) 32px;
+  background: var(--paper);
+}
+
+.add {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.month {
+  margin-top: 14px;
+}
+
+.month h2 {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 6px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 14px 56px minmax(0, 1.3fr) minmax(0, 1fr) 128px 104px;
+  gap: 14px;
+  align-items: center;
+  min-height: 48px;
+  border-top: 1px solid var(--band);
+}
+
+.row i {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.row b {
+  font-weight: 650;
+  text-align: right;
+}
+
+.day,
+.project,
+.standing {
+  color: var(--sub);
+}
+
+.words {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.project {
+  overflow-wrap: anywhere;
+}
+
+.open {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  overflow-wrap: anywhere;
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.bill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.bill input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--deep);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+
+@media (max-width: 760px) {
+  .row {
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    gap: 2px 10px;
+    padding: 8px 0;
+  }
+
+  .row i {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .words {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .row b {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .project {
+    grid-row: 2;
+    grid-column: 2 / -1;
+  }
+
+  .day {
+    grid-row: 3;
+    grid-column: 2;
+  }
+
+  .standing {
+    grid-row: 3;
+    grid-column: 3;
+    text-align: right;
+  }
+
+  .standing a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

@@ -101,6 +101,7 @@ export async function fillSample(db: Db): Promise<void> {
       values (${id}, ${email}, ${JSON.stringify({ name })}::jsonb)`);
   }
   await db.update(t.profiles).set({ timezone: TZ });
+  await db.update(t.profiles).set({ githubLogin: "jordan-pike" }).where(eq(t.profiles.id, DEMO_USER_ID));
   await db.insert(t.workspaces).values({
     id: ws,
     name: "Pike Software",
@@ -282,7 +283,6 @@ export async function fillSample(db: Db): Promise<void> {
         clientId: clientIds.get("calloway") ?? "",
         title: "Client login for drawings",
         validUntil: "2027-01-08",
-        sentAt: instantAt("2026-12-08", 960, TZ),
       })
       .returning(),
   );
@@ -306,6 +306,10 @@ export async function fillSample(db: Db): Promise<void> {
       amountCents: 132000,
     },
   ]);
+  await db
+    .update(t.estimates)
+    .set({ sentAt: instantAt("2026-12-08", 960, TZ) })
+    .where(eq(t.estimates.id, estimate.id));
   await db.insert(t.automations).values([
     {
       workspaceId: ws,

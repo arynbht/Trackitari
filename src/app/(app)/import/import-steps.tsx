@@ -10,7 +10,7 @@ import styles from "./import.module.css";
 import { PastImports, type PastRow } from "./past-imports";
 
 const MOST_ROWS = 5000;
-/** A server action takes 1 MB, so this leaves room for what goes with the rows. */
+/** Well under what next.config.ts lets an action take, because names can grow on the next step. */
 const MOST_BYTES_SENT = 900_000;
 const MOST_FILE_BYTES = 2_000_000;
 const TOO_BIG = "This file is too big to bring in at once. Split it into smaller files and bring in each one.";

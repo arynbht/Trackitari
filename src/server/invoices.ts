@@ -68,7 +68,8 @@ async function unbilledWork(tx: Db, clientId: string) {
         isNull(billedTime.id),
       ),
     )
-    .orderBy(asc(projects.name), asc(timeEntries.workDate), asc(timeEntries.startedAt), asc(timeEntries.id));
+    .orderBy(asc(projects.name), asc(timeEntries.workDate), asc(timeEntries.startedAt), asc(timeEntries.id))
+    .for("update", { of: timeEntries });
   const spent = await tx
     .select({
       id: expenses.id,
@@ -81,7 +82,8 @@ async function unbilledWork(tx: Db, clientId: string) {
     .innerJoin(projects, eq(projects.id, expenses.projectId))
     .leftJoin(billedExpenses, and(eq(billedExpenses.expenseId, expenses.id), isNull(billedExpenses.releasedAt)))
     .where(and(eq(projects.clientId, clientId), eq(expenses.billable, true), isNull(billedExpenses.id)))
-    .orderBy(asc(expenses.spentOn), asc(expenses.id));
+    .orderBy(asc(expenses.spentOn), asc(expenses.id))
+    .for("update", { of: expenses });
   return { time, spent };
 }
 
