@@ -33,7 +33,7 @@ export function feedAddress(typed: string): string {
 }
 
 export async function saveFeed(tx: Db, member: Member, typed: string): Promise<void> {
-  const fresh = { url: feedAddress(typed), lastSyncedAt: null, problem: "" };
+  const fresh = { url: feedAddress(typed), lastSyncedAt: null, triedAt: null, problem: "" };
   await tx
     .insert(calendarFeeds)
     .values({ workspaceId: member.workspaceId, userId: member.userId, ...fresh })

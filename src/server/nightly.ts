@@ -28,9 +28,6 @@ export async function nightly(now: Date): Promise<number> {
   };
   const oneWorkspace = async ({ id, timezone }: (typeof all)[number]) => {
     const people = await asService((tx) => peopleOf(tx, id));
-    if (env.github) await attempt("GitHub check", id, () => catchUp(id, now));
-    for (const person of people) await attempt("calendar check", id, () => syncCalendar(person, now));
-
     // Bills go first, so an automation that watches what is owed sees them.
     const today = localDate(now, timezone);
     for (const bill of await dueBills(id, today)) {
@@ -41,6 +38,13 @@ export async function nightly(now: Date): Promise<number> {
     }
   };
   for (const workspace of all) await attempt("run", workspace.id, () => oneWorkspace(workspace));
+
+  // Other people's servers come last: a slow one can use up the night, and every bill has gone out by now.
+  for (const { id } of all) {
+    if (env.github) await attempt("GitHub check", id, () => catchUp(id, now));
+    const people = await asService((tx) => peopleOf(tx, id));
+    for (const person of people) await attempt("calendar check", id, () => syncCalendar(person, now));
+  }
   return failed;
 }
 

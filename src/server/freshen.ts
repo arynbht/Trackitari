@@ -17,16 +17,19 @@ export async function freshen(member: Member, now: Date): Promise<void> {
   if (env.demo) return;
   const before = (minutes: number) => new Date(now.getTime() - minutes * MINUTE);
   const { calendar, github } = await asService(async (tx) => ({
+    // Marked as tried before it is read, so two visits at once, or one after a failure, don't read it again.
     calendar: await tx
-      .select({ user: calendarFeeds.userId })
-      .from(calendarFeeds)
+      .update(calendarFeeds)
+      .set({ triedAt: now })
       .where(
         and(
           eq(calendarFeeds.workspaceId, member.workspaceId),
           eq(calendarFeeds.userId, member.userId),
           or(isNull(calendarFeeds.lastSyncedAt), lt(calendarFeeds.lastSyncedAt, before(15))),
+          or(isNull(calendarFeeds.triedAt), lt(calendarFeeds.triedAt, before(15))),
         ),
-      ),
+      )
+      .returning({ user: calendarFeeds.userId }),
     github: await tx
       .select({ id: repos.id })
       .from(repos)

@@ -226,6 +226,7 @@ export const calendarFeeds = pgTable(
     userId: uuid("user_id").notNull(),
     url: text().notNull(),
     lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+    triedAt: timestamp("tried_at", { withTimezone: true }),
     problem: text().default("").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -273,6 +274,7 @@ export const workspaces = pgTable("workspaces", {
   nextInvoiceNumber: integer("next_invoice_number").default(1).notNull(),
   address: text().default("").notNull(),
   invoiceFooter: text("invoice_footer").default("").notNull(),
+  createdBy: uuid("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

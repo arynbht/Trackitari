@@ -101,11 +101,18 @@ test("an hour can't be taken off its invoice, or put on already let go, to be bi
   await put({});
   const remove = d.as(ws.owner, (tx) => tx.delete(t.billedTime).where(eq(t.billedTime.timeEntryId, entry.id)));
   expect(await refusal(remove)).toMatch(/Take the line off/);
+  const line = { workspaceId: ws.id, invoiceId: invoice.id, position: 1, description: "Extra", amountCents: 1 };
+  const move = d.as(ws.owner, async (tx) => {
+    const { id } = first(await tx.insert(t.invoiceLines).values(line).returning());
+    await tx.update(t.billedTime).set({ lineId: id }).where(eq(t.billedTime.timeEntryId, entry.id));
+  });
+  expect(await refusal(move)).toMatch(/moved to another line/);
   await d.as(ws.owner, (tx) => tx.delete(t.invoices).where(eq(t.invoices.id, invoice.id)));
   expect(await d.db.select().from(t.billedTime).where(eq(t.billedTime.timeEntryId, entry.id))).toEqual([]);
 });
 
-test("Supabase's public roles can read and run nothing", async () => {
+test("Supabase's public roles can read and run nothing, old or new", async () => {
+  await d.db.execute(sql`create or replace function public.made_later() returns int language sql as 'select 1'`);
   const open = await d.query(sql`
     select c.relname as name, r.rolname as role from pg_class c, pg_roles r
     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v') and r.rolname in ('anon', 'authenticated')
@@ -114,14 +121,21 @@ test("Supabase's public roles can read and run nothing", async () => {
     select p.proname, r.rolname from pg_proc p, pg_roles r
     where p.pronamespace = 'public'::regnamespace and r.rolname in ('anon', 'authenticated')
       and has_function_privilege(r.oid, p.oid, 'execute')`);
+  await d.db.execute(sql`drop function public.made_later()`);
   expect(open).toEqual([]);
 });
 
-test("one person can own five workspaces and no more", async () => {
+test("one person can make five workspaces and no more, even by handing them on", async () => {
   const someone = await d.person();
   const make = () => d.as(someone, (tx) => tx.execute(sql`select public.create_workspace('X', 'UTC')`));
   for (let i = 0; i < 5; i++) await make();
-  expect(await refusal(make())).toMatch(/already own 5/);
+  const friend = await d.person();
+  const theirs = await d.db.select().from(t.memberships).where(eq(t.memberships.userId, someone));
+  await d.db
+    .insert(t.memberships)
+    .values(theirs.map(({ workspaceId }) => ({ workspaceId, userId: friend, role: "owner" as const })));
+  await d.db.update(t.memberships).set({ role: "manager" }).where(eq(t.memberships.userId, someone));
+  expect(await refusal(make())).toMatch(/already made 5/);
 });
 
 test("a workspace needs a time zone that exists", async () => {

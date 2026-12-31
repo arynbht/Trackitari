@@ -6,14 +6,16 @@ import { invoices, invoiceTotals, payments } from "@/db/schema";
 import { saveLine, sendInvoice } from "./invoices";
 import { closeCheckouts, handleStripeEvent } from "./stripe";
 
-const { retrieve, expire, open } = vi.hoisted(() => ({
+const { retrieve, expire, open, refundNow } = vi.hoisted(() => ({
   retrieve: vi.fn(),
   expire: vi.fn(),
+  refundNow: vi.fn(),
   open: [] as { id: string; metadata: Record<string, string> }[],
 }));
 vi.mock("stripe", () => ({
   default: class {
     paymentIntents = { retrieve };
+    refunds = { retrieve: refundNow };
     checkout = { sessions: { list: () => open, expire } };
   },
 }));
@@ -25,6 +27,7 @@ beforeAll(async () => {
 afterAll(() => d.close());
 beforeEach(() => {
   retrieve.mockReset();
+  refundNow.mockReset();
   expire.mockReset().mockResolvedValue({});
   open.length = 0;
 });
@@ -51,10 +54,12 @@ async function setUp() {
     return id;
   });
   const payment = `pi_${id}`;
-  const say = (type: string, object: object) =>
-    d.asServer((tx) =>
+  const say = (type: string, object: object) => {
+    if (type.startsWith("refund.")) refundNow.mockResolvedValueOnce(object);
+    return d.asServer((tx) =>
       handleStripeEvent(tx, { type, created: NOW.getTime() / 1000, data: { object } } as unknown as Stripe.Event),
     );
+  };
   const pay = (metadata: Record<string, string> = { invoice: id }) =>
     say("checkout.session.completed", {
       payment_intent: payment,
@@ -68,6 +73,17 @@ async function setUp() {
       .balanceCents;
   return { ws, id, payment, say, pay, balance };
 }
+
+test("a refund is owed again once it goes through, however often we are told", async () => {
+  const { id, payment, say, pay, balance } = await setUp();
+  await pay();
+  const refund = { id: `re_${id}`, payment_intent: payment, amount: 1167 };
+  await say("refund.created", { ...refund, status: "pending" });
+  expect(await balance()).toBe(0);
+  await say("refund.updated", { ...refund, status: "succeeded" });
+  await say("refund.updated", { ...refund, status: "succeeded" });
+  expect(await balance()).toBe(1167);
+});
 
 test("a refund Stripe tells of before the payment still counts", async () => {
   const { id, payment, say, pay, balance } = await setUp();
@@ -97,6 +113,16 @@ test("a refund the client's bank refuses is money you still have", async () => {
   expect(await balance()).toBe(5000);
   await say("refund.failed", { ...refund, status: "failed" });
   await say("refund.updated", { ...refund, status: "failed" });
+  expect(await balance()).toBe(0);
+});
+
+test("a refund that failed before we heard of it changes nothing", async () => {
+  const { id, payment, say, pay, balance } = await setUp();
+  await pay();
+  const refund = { id: `re_${id}`, payment_intent: payment, amount: 5000 };
+  await say("refund.failed", { ...refund, status: "failed" });
+  refundNow.mockResolvedValueOnce({ ...refund, status: "failed" });
+  await say("refund.created", { ...refund, status: "succeeded" });
   expect(await balance()).toBe(0);
 });
 

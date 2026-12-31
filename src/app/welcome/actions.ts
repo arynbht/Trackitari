@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { asUser } from "@/db/client";
 import { profiles } from "@/db/schema";
+import { messageFrom } from "@/server/action";
 import { currentUserId } from "@/server/member";
 
 const isTimezone = (value: string) => {
@@ -28,9 +29,15 @@ export async function createWorkspace(_: string | null, form: FormData): Promise
   const parsed = input.safeParse(Object.fromEntries(form));
   if (!parsed.success) return "Fill in both names.";
   const { name, workspace, timezone } = parsed.data;
-  await asUser(userId, async (tx) => {
-    await tx.update(profiles).set({ name, timezone }).where(eq(profiles.id, userId));
-    await tx.execute(sql`select public.create_workspace(${workspace}, ${timezone})`);
-  });
+  try {
+    await asUser(userId, async (tx) => {
+      await tx.update(profiles).set({ name, timezone }).where(eq(profiles.id, userId));
+      await tx.execute(sql`select public.create_workspace(${workspace}, ${timezone})`);
+    });
+  } catch (error) {
+    const message = messageFrom(error);
+    if (!message) throw error;
+    return message;
+  }
   redirect("/today");
 }

@@ -300,16 +300,11 @@ describe("Stripe", () => {
     expect(readStripeEvent(payload, null)).toBeNull();
   });
 
-  test("a payment told twice is written down once, and a refund takes it back", async () => {
+  test("a payment told twice is written down once", async () => {
     const { id, session, hear, read } = await setUpStripe();
     await hear("checkout.session.completed", session());
     await hear("checkout.session.completed", session());
     expect(await read(id)).toMatchObject({ status: "paid", payments: { length: 1 } });
-    const refund = { id: `re_${id}`, status: "succeeded", payment_intent: `pi_${id}`, amount: 1167 };
-    await hear("refund.created", { ...refund, status: "pending" });
-    await hear("refund.updated", refund);
-    await hear("refund.updated", refund);
-    expect(await read(id)).toMatchObject({ paidCents: 20000, balanceCents: 1167 });
   });
 
   test("a bank payment that hasn't cleared doesn't count", async () => {

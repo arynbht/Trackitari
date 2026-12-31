@@ -129,7 +129,10 @@ async function paidFor(service: Db, payment: string) {
   return invoice ? { invoiceId: invoice.id, workspaceId: invoice.workspaceId } : null;
 }
 
-async function refunded(service: Db, refund: Stripe.Refund, created: number): Promise<void> {
+async function refunded(service: Db, told: Stripe.Refund, created: number): Promise<void> {
+  if (!env.stripe) return;
+  // Stripe's messages can come in any order, so how the refund stands is asked, not taken from the message.
+  const refund = await new Stripe(env.stripe.secretKey).refunds.retrieve(told.id);
   const payment = idOf(refund.payment_intent);
   if (!payment) return;
   if (refund.status === "failed" || refund.status === "canceled") return refundCameBack(service, refund, created);

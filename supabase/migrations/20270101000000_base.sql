@@ -20,6 +20,8 @@ grant usage on schema private, public to trackitari_person, trackitari_link, ser
 alter default privileges in schema public revoke all on tables from anon, authenticated;
 alter default privileges in schema public revoke all on sequences from anon, authenticated;
 alter default privileges in schema public revoke all on functions from anon, authenticated;
+-- Postgres lets everyone run a new function unless it is told not to, and only for all schemas at once.
+alter default privileges revoke execute on functions from public;
 
 -- Who is asking, as the server said when it opened this transaction.
 create function private.uid() returns uuid language sql stable set search_path = '' as $$
@@ -67,8 +69,11 @@ create table public.workspaces (
   next_invoice_number integer not null default 1 check (next_invoice_number > 0),
   address text not null default '',
   invoice_footer text not null default '',
+  -- Who made it. Handing it to someone else doesn't change this.
+  created_by uuid,
   created_at timestamptz not null default now()
 );
+create index workspaces_created_by on public.workspaces (created_by);
 
 create table public.memberships (
   workspace_id uuid not null references public.workspaces (id) on delete cascade,
@@ -507,6 +512,8 @@ create table public.calendar_feeds (
   user_id uuid not null references public.profiles (id) on delete cascade,
   url text not null check (url like 'https://%' and length(url) <= 2000),
   last_synced_at timestamptz,
+  -- The last try, whether or not it worked, so one that fails isn't tried on every visit.
+  tried_at timestamptz,
   problem text not null default '',
   created_at timestamptz not null default now(),
   primary key (workspace_id, user_id)
@@ -608,12 +615,11 @@ begin
     or tg_op = 'DELETE' and pg_trigger_depth() = 1 then
     raise exception 'Take the line off the invoice to let its time go.' using errcode = 'P0001';
   end if;
-  if inv.sent_at is null then
-    return case when tg_op = 'DELETE' then old else new end;
+  if tg_op = 'UPDATE' and (to_jsonb(new) - 'released_at') <> (to_jsonb(old) - 'released_at') then
+    raise exception 'What an invoice bills can''t be moved to another line.' using errcode = 'P0001';
   end if;
-  if tg_op = 'UPDATE' and inv.voided_at is not null
-    and (to_jsonb(new) - 'released_at') = (to_jsonb(old) - 'released_at') then
-    return new;
+  if inv.sent_at is null or tg_op = 'UPDATE' and inv.voided_at is not null then
+    return case when tg_op = 'DELETE' then old else new end;
   end if;
   raise exception 'What a sent invoice bills can''t be changed. Void it first.' using errcode = 'P0001';
 end $$;
@@ -791,10 +797,10 @@ begin
   if me is null then raise exception 'Sign in first.' using errcode = '42501'; end if;
   -- Each workspace may send its own emails, so nobody can make them without end.
   perform 1 from public.profiles p where p.id = me for update;
-  if (select count(*) from public.memberships m where m.user_id = me and m.role = 'owner') >= 5 then
-    raise exception 'You already own 5 workspaces, which is the most for one person.' using errcode = 'P0001';
+  if (select count(*) from public.workspaces w where w.created_by = me) >= 5 then
+    raise exception 'You have already made 5 workspaces, which is the most for one person.' using errcode = 'P0001';
   end if;
-  insert into public.workspaces (name, timezone) values (workspace_name, tz) returning id into ws;
+  insert into public.workspaces (name, timezone, created_by) values (workspace_name, tz, me) returning id into ws;
   insert into public.memberships (workspace_id, user_id, role) values (ws, me, 'owner');
   return ws;
 end $$;
@@ -1060,3 +1066,6 @@ begin
 end $$;
 revoke execute on function public.client_page(), public.answer_estimate(uuid, boolean) from public;
 grant execute on function public.client_page(), public.answer_estimate(uuid, boolean) to trackitari_link, service_role;
+
+-- The server itself runs everything. Everyone else was given what they need, by name, above.
+grant execute on all functions in schema private, public to service_role;
