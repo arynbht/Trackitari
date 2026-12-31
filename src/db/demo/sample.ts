@@ -352,7 +352,7 @@ export async function fillSample(db: Db): Promise<void> {
   await db.insert(t.automationRuns).values({
     workspaceId: ws,
     automationId: reminder.id,
-    subjectKey: `invoice:${late}:7`,
+    subjectKey: `invoice:${late}:7:email_reminder`,
     outcome: "done",
     ranAt: remindedAt,
   });
