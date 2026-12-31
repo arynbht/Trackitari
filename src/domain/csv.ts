@@ -34,3 +34,12 @@ export function parseCsv(text: string): string[][] {
   }
   return rows;
 }
+
+/** Words as a cell. A spreadsheet runs a cell that starts like a formula, so such a cell is marked as text. */
+export function csvText(text: string): string {
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+}
+
+/** Rows of finished cells as the text of a CSV file. */
+export const writeCsv = (rows: string[][]): string => rows.map((row) => `${row.join(",")}\r\n`).join("");

@@ -82,7 +82,7 @@ describe("the rows", () => {
     expect(within(screen.getByRole("listitem")).getByText("Harbor Dental")).toBeTruthy();
     cleanup();
     show({ rows: [{ ...harbor, name: "Sam", color: null }], by: "person" });
-    expect(screen.getByRole("listitem").querySelector("i")?.getAttribute("style")).toContain("var(--deep)");
+    expect(screen.getByRole("listitem").querySelector("i")?.getAttribute("style")).toContain("var(--rule)");
   });
 
   test("a member sees hours and no money, and the bars show the hours", () => {

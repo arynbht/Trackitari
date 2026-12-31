@@ -1,8 +1,3 @@
-.report {
-  padding: 16px var(--gutter) 32px;
-  background: var(--paper);
-}
-
 .choose {
   display: flex;
   flex-wrap: wrap;
@@ -35,7 +30,7 @@
 
 .row {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr) 190px 96px 128px 136px;
+  grid-template-columns: 190px minmax(0, 1fr) 190px 92px 156px 146px;
   grid-template-areas: "who track hours rate invoiced earned";
   gap: 4px 14px;
   align-items: center;
