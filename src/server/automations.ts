@@ -290,7 +290,7 @@ export type AutomationInput = StoredRule & {
   dailyLimit: number;
 };
 
-function refuseUnlessManager(member: Member) {
+export function refuseUnlessManager(member: Member) {
   if (!member.canManage) throw new Refusal("Only an owner or a manager can change automations.");
 }
 
@@ -349,4 +349,9 @@ export async function removeAutomation(tx: Db, member: Member, id: string): Prom
   refuseUnlessManager(member);
   const removed = await tx.delete(automations).where(mine(member, id)).returning();
   if (!removed.length) throw new Refusal(GONE);
+}
+
+export async function switchAllOff(tx: Db, member: Member): Promise<void> {
+  refuseUnlessManager(member);
+  await tx.update(automations).set({ enabled: false }).where(eq(automations.workspaceId, member.workspaceId));
 }
