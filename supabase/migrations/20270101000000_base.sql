@@ -855,9 +855,9 @@ create policy "lines of their estimates" on public.estimate_lines for select to 
 
 create function public.client_page() returns table (
   client_id uuid, client_name text, client_address text, workspace_id uuid, workspace_name text,
-  workspace_address text, invoice_footer text
+  workspace_address text, invoice_footer text, currency text
 ) language sql stable security definer set search_path = '' as $$
-  select c.id, c.name, c.address, w.id, w.name, w.address, w.invoice_footer
+  select c.id, c.name, c.address, w.id, w.name, w.address, w.invoice_footer, w.currency
   from public.clients c join public.workspaces w on w.id = c.workspace_id
   where c.id = private.link_client()
 $$;
