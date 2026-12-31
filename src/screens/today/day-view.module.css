@@ -141,6 +141,12 @@ button.block {
   }
 }
 
+@container (max-width: 96px) {
+  button.block small {
+    display: none;
+  }
+}
+
 @container (max-width: 56px) {
   .block b,
   .block small,

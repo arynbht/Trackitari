@@ -24,13 +24,13 @@
     "e2e": "playwright test",
     "deadcode": "knip",
     "check": "pnpm format && pnpm lint && pnpm typecheck && pnpm test && pnpm deadcode",
-    "full": "playwright test --trace off && cargo test --manifest-path src-tauri/Cargo.toml"
+    "full": "playwright test --trace off && cargo test --manifest-path src-tauri/Cargo.toml",
+    "shots": "node scripts/shots.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
     "drizzle-orm": "^0.45.4",
-    "ical.js": "2.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sql.js": "^1.17.0",

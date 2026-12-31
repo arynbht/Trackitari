@@ -1,5 +1,3 @@
-import { EVEN } from "./day";
-
 /** `free` time isn't billable. `open` is waiting for a bill, or on a draft nobody has sent. */
 export type TimeState = "paid" | "sent" | "open" | "free";
 
@@ -40,10 +38,9 @@ function monthsTo(today: string): string[] {
 }
 
 /** A client's last twelve months. Wider is more hours, taller is a higher rate. */
-export function clientSky(work: MonthWork[], today: string, even = false): SkyMonth[] {
+export function clientSky(work: MonthWork[], today: string): SkyMonth[] {
   const highest = Math.max(0, ...work.map(({ rateCents, state }) => (state === "free" ? 0 : rateCents)));
   const tallOf = ({ state, rateCents }: MonthWork) => {
-    if (even) return EVEN;
     return state === "free" || !highest ? 0.25 : Math.max(0.2, rateCents / highest);
   };
   const months = monthsTo(today).map((month) => ({ month, rows: work.filter((row) => row.month === month) }));
@@ -65,13 +62,4 @@ export function clientSky(work: MonthWork[], today: string, even = false): SkyMo
       }))
       .sort((a, b) => b.tall - a.tall || a.key.localeCompare(b.key)),
   }));
-}
-
-/** The middle of how long they took, so one bill that was forgotten doesn't change it. Null when none was paid. */
-export function usualDays(days: number[]): number | null {
-  if (!days.length) return null;
-  const sorted = [...days].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  const upper = sorted[middle] ?? 0;
-  return sorted.length % 2 ? upper : Math.round(((sorted[middle - 1] ?? upper) + upper) / 2);
 }

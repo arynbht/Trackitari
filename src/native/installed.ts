@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { storeOn } from "@/data/db";
 import type { Native } from "./native";
 
@@ -19,7 +20,14 @@ export async function openInstalled(): Promise<Native> {
     sample: false,
     store: storeOn((sql, params) => call("db_run", { statement: { sql, params } })),
     now: () => new Date(),
-    backups: () => call("backup_list"),
+    // Rust counts in seconds, the screens in milliseconds.
+    backups: async () =>
+      (await call<{ name: string; bytes: number; made_at: number }[]>("backup_list")).map(({ made_at, ...backup }) => ({
+        ...backup,
+        at: made_at * 1000,
+      })),
+    saveFile: (name, bytes) => call("file_save", { name, bytes: [...bytes] }),
+    openLink: (address) => openUrl(address),
     onBackupFailed: (work) => {
       const stop = listen<string>("backup-failed", (event) => work(event.payload));
       return () => void stop.then((off) => off());

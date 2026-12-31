@@ -12,30 +12,8 @@
   color: var(--ink);
 }
 
-.footer .switch {
-  height: 42px;
-  max-width: 240px;
-  padding: 0 10px;
-  border: 1.5px solid var(--edge);
-  border-radius: 10px;
-  background: var(--paper);
-  color: var(--ink);
-  font-weight: 650;
-}
-
-.footer form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  align-items: center;
-  margin-left: auto;
-}
-
-.footer a,
-.footer button {
+.footer a {
   padding: 8px 0;
-  border: 0;
-  background: none;
   color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -46,12 +24,7 @@
     padding-bottom: 92px;
   }
 
-  .footer a,
-  .footer button {
+  .footer a {
     padding: 11px 0;
-  }
-
-  .footer form {
-    margin-left: 0;
   }
 }

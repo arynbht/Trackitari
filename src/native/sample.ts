@@ -12,6 +12,17 @@ export async function openSample(): Promise<Native> {
     store,
     now: () => SAMPLE_NOW,
     backups: async () => [],
+    async saveFile(name, bytes) {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([new Uint8Array(bytes)]));
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+      return name;
+    },
+    async openLink(address) {
+      window.location.href = address;
+    },
     onBackupFailed: () => () => undefined,
   };
 }

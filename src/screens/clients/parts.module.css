@@ -1,0 +1,264 @@
+.under {
+  margin-top: -12px;
+  padding-bottom: 24px;
+  color: var(--pale);
+}
+
+.acts {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  background: var(--paper);
+}
+
+.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.main {
+  padding: 26px 36px 40px var(--gutter);
+}
+
+.one .main {
+  padding-right: var(--gutter);
+}
+
+.side {
+  padding: 26px var(--gutter) 40px 30px;
+  background: var(--band);
+  font-size: 14px;
+}
+
+.main > section + section {
+  margin-top: 36px;
+}
+
+.side > section + section {
+  margin-top: 28px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  min-height: 36px;
+  margin-bottom: 4px;
+}
+
+.head a,
+.head button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: underline;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 18px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 7px 16px;
+  align-items: center;
+}
+
+.facts dt {
+  color: var(--sub);
+}
+
+.facts dd {
+  text-align: right;
+  font-weight: 650;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 38px;
+  padding: 4px 0;
+  border-top: 1px solid var(--edge);
+}
+
+.line > :first-child {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.line > span {
+  color: var(--sub);
+}
+
+.line > a:first-child {
+  font-weight: 650;
+}
+
+.line button {
+  min-height: 36px;
+  font-size: 13px;
+}
+
+.none {
+  color: var(--sub);
+}
+
+.note {
+  padding: 8px 0;
+  border-top: 1px solid var(--edge);
+}
+
+.note p {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.note footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--sub);
+}
+
+.note button {
+  min-height: 32px;
+  font-size: 13px;
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.aside {
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 650;
+}
+
+.check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--solid);
+}
+
+.ends {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.long {
+  display: grid;
+  gap: 5px;
+}
+
+.long label {
+  font-weight: 650;
+  font-size: 14px;
+}
+
+.long textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  background: var(--paper);
+  resize: vertical;
+}
+
+.more {
+  min-height: 44px;
+  margin-top: 4px;
+}
+
+@media (max-width: 1000px) {
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .main {
+    padding-right: var(--gutter);
+  }
+
+  .side {
+    padding-left: var(--gutter);
+  }
+}
+
+@media (max-width: 760px) {
+  .under {
+    margin-top: -4px;
+    padding-bottom: 18px;
+  }
+
+  .acts {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .main {
+    padding-top: 18px;
+    padding-bottom: 28px;
+  }
+
+  .side {
+    padding-top: 20px;
+    padding-bottom: 28px;
+    font-size: 15px;
+  }
+
+  .head a,
+  .head button,
+  .line button,
+  .note button {
+    min-height: 44px;
+  }
+
+  .line {
+    min-height: 44px;
+  }
+
+  .line > a,
+  .facts dd a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .long textarea {
+    font-size: 16px;
+  }
+}

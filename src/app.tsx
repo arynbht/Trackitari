@@ -4,8 +4,13 @@ import type { Me } from "./data/me";
 import { business } from "./data/schema";
 import { openProjects } from "./data/time";
 import { localDate } from "./domain/time";
+import { ClientScreen } from "./screens/clients/client-screen";
+import { ClientsScreen } from "./screens/clients/clients-screen";
 import { FindBox } from "./screens/find/find-box";
 import { NewMenu } from "./screens/find/new-menu";
+import { TimeScreen } from "./screens/time/time-screen";
+import { ProjectScreen } from "./screens/projects/project-screen";
+import { SettingsScreen } from "./screens/settings/settings-screen";
 import { TodayScreen } from "./screens/today/today-screen";
 import { app, useLoad } from "./ui/app";
 import { BarToolsProvider } from "./ui/bar-tools";
@@ -17,6 +22,16 @@ import { useRoute, type Route } from "./ui/route";
 /** The first part of an address says which page it is. */
 const SCREENS: Record<string, (route: Route) => ReactNode> = {
   today: ({ params }) => <TodayScreen params={params} />,
+  clients: ({ path, params }) => {
+    const id = path.split("/")[2];
+    return id ? <ClientScreen key={id} id={id} /> : <ClientsScreen params={params} />;
+  },
+  projects: ({ path }) => {
+    const id = path.split("/")[2] ?? "";
+    return <ProjectScreen key={id} id={id} />;
+  },
+  settings: () => <SettingsScreen />,
+  time: (route) => <TimeScreen route={route} />,
 };
 
 async function frame(tx: Tx, me: Me, now: Date) {
@@ -47,7 +62,7 @@ export function App() {
       <BackupTrouble />
       {screen?.(route)}
       <footer className={footer.footer}>
-        <b>{data?.name}</b>
+        {data?.name ? <b>{data.name}</b> : null}
         <Link href="/settings">Settings</Link>
         {app().sample ? <span>Sample data. Nothing you change here is kept.</span> : null}
       </footer>

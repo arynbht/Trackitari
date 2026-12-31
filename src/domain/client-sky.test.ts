@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { clientSky, firstMonth, usualDays, type MonthWork } from "./client-sky";
+import { clientSky, firstMonth, type MonthWork } from "./client-sky";
 
 const row = (month: string, state: MonthWork["state"], hours: number, rate: number): MonthWork => ({
   month,
@@ -38,17 +38,4 @@ test("time nobody is charged for stays low, and a member's blocks give no rate a
       .at(-1)
       ?.blocks.map((block) => block.tall),
   ).toEqual([1, 0.25]);
-  expect(
-    new Set(
-      clientSky(rows, "2026-12-09", true)
-        .at(-1)
-        ?.blocks.map((block) => block.tall),
-    ).size,
-  ).toBe(1);
-});
-
-test("how long they usually take isn't changed by one bill they forgot", () => {
-  expect(usualDays([8, 9, 90])).toBe(9);
-  expect(usualDays([8, 9])).toBe(9);
-  expect(usualDays([])).toBeNull();
 });

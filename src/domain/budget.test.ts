@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { budgetWarning, ownHeadline, projectHeadline, stillToDo, type ProjectWork, type TaskWork } from "./budget";
+import { budgetWarning, projectHeadline, stillToDo, type ProjectWork, type TaskWork } from "./budget";
 
 const task = (hours: number | null, spent: number, over: Partial<TaskWork> = {}): TaskWork => ({
   estimateMinutes: hours === null ? null : hours * 60,
@@ -154,14 +154,6 @@ test("a client's page hears only about projects that need looking at", () => {
   expect(warn({ tasks: [] })).toBeNull();
   expect(warn({ finished: true })).toBeNull();
   expect(warn({ budget: { kind: "none" } })).toBeNull();
-});
-
-test("a member hears about their own hours and tasks", () => {
-  expect(ownHeadline("Online booking", 330, 1)).toEqual({
-    title: "You have logged 5:30 on Online booking,",
-    attention: "and have 1 task to finish.",
-  });
-  expect(ownHeadline("Online booking", 0, 0)).toEqual({ title: "You have no time on Online booking yet." });
 });
 
 test("time past an estimate doesn't pay for another task", () => {

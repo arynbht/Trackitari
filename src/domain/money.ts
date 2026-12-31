@@ -35,16 +35,3 @@ export function parseMoney(text: string): number | null {
   const [dollars, cents = ""] = cleaned.split(".");
   return Number(dollars) * 100 + Number(cents.padEnd(2, "0"));
 }
-
-/** What someone types for a mile, such as "0.725" or "$.70", in tenths of a cent. */
-export function parseMileRate(text: string): number | null {
-  const match = /^\$?\s*(\d{0,2})(?:\.(\d{1,3}))?$/.exec(text.trim());
-  if (!match || (!match[1] && !match[2])) return null;
-  const tenths = Number(match[1] || 0) * 1000 + Number((match[2] ?? "").padEnd(3, "0"));
-  return tenths > 0 ? tenths : null;
-}
-
-/** "0.725", or "0.70" when there is nothing past the cent. */
-export function mileRateText(tenths: number): string {
-  return (tenths / 1000).toFixed(tenths % 10 ? 3 : 2);
-}

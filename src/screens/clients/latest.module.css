@@ -1,0 +1,82 @@
+.row {
+  display: grid;
+  grid-template-columns: 48px 100px minmax(0, 1fr) 126px 92px 42px 66px;
+  gap: 0 14px;
+  align-items: center;
+  min-height: 44px;
+  padding: 5px 0;
+  border-top: 1px solid var(--band);
+}
+
+.client {
+  grid-template-columns: 48px minmax(0, 1.6fr) minmax(0, 0.8fr) 92px 42px 66px 92px;
+}
+
+.own {
+  grid-template-columns: 52px minmax(0, 1.6fr) minmax(0, 1fr) 104px 46px;
+}
+
+.row small {
+  display: none;
+}
+
+.row > span,
+.row small {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.row > b {
+  font-weight: 650;
+  text-align: right;
+}
+
+.open {
+  width: 100%;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.open:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.standing {
+  text-align: right;
+}
+
+.standing[data-kind="waiting"] {
+  color: var(--late);
+  font-weight: 650;
+}
+
+.standing[data-kind="open"] {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+@media (max-width: 760px) {
+  .row,
+  .client,
+  .own {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .row > span,
+  .row > b.money {
+    display: none;
+  }
+
+  .row small {
+    display: block;
+  }
+
+  .open {
+    min-height: 44px;
+  }
+}

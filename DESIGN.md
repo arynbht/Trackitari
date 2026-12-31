@@ -9,7 +9,7 @@ them.
 
 ## Colour, by what it means
 
-Tokens are in `src/app/globals.css`. Use the token, never a hex value in a component.
+Tokens are in `src/ui/global.css`. Use the token, never a hex value in a component.
 
 | Token | Means |
 | --- | --- |

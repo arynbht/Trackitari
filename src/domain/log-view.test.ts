@@ -3,7 +3,7 @@ import { daysName, logHeadline, readView, writeView } from "./log-view";
 
 const TODAY = "2026-12-09";
 const ID = "00000000-0000-4000-8000-0000000000aa";
-const read = (params: object, canManage = true) => readView(params, TODAY, canManage);
+const read = (params: object) => readView(params, TODAY);
 
 describe("what an address asks for", () => {
   test("nothing asked is last week and this week", () => {
@@ -33,11 +33,6 @@ describe("what an address asks for", () => {
   test("days given backwards are turned around", () => {
     expect(read({ from: "2026-12-05", to: "2026-12-01" })).toMatchObject({ from: "2026-12-01", to: "2026-12-05" });
   });
-
-  test("a member can't ask about other people or about bills", () => {
-    expect(read({ person: ID, show: "unbilled" }, false)).toMatchObject({ person: null, show: null });
-    expect(read({ show: "waiting" }, false).show).toBe("waiting");
-  });
 });
 
 test.each([
@@ -46,21 +41,21 @@ test.each([
   { days: "last-month", client: ID },
   { client: ID },
   { client: ID, days: "recent" },
-  { from: "2026-11-01", to: "2026-11-30", show: "unbilled" },
-  { find: "50% off & more", task: ID, person: ID },
+  { from: "2026-11-01", to: "2026-11-30", show: "typed" },
+  { find: "50% off & more", task: ID },
 ])("the address of %j reads back the same", (params) => {
   const view = read(params);
   expect(read(Object.fromEntries(new URLSearchParams(writeView(view))))).toEqual(view);
 });
 
 test("the longest view fits in what the database keeps", () => {
-  const view = read({ client: ID, project: ID, task: ID, person: ID, show: "unbillable", find: "日".repeat(200) });
+  const view = read({ client: ID, project: ID, task: ID, show: "unbillable", find: "日".repeat(200) });
   expect(writeView(view).length).toBeLessThanOrEqual(1000);
 });
 
 test("a view named after a period moves on with the days", () => {
   const query = Object.fromEntries(new URLSearchParams(writeView(read({ days: "last-month" }))));
-  expect(readView(query, "2027-03-02", true)).toMatchObject({ from: "2027-02-01", to: "2027-02-28" });
+  expect(readView(query, "2027-03-02")).toMatchObject({ from: "2027-02-01", to: "2027-02-28" });
 });
 
 test("the headline says how much and when", () => {

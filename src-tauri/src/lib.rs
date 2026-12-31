@@ -37,6 +37,43 @@ fn backup_list(data: State<'_, Data>) -> Result<Vec<Backup>, String> {
     backup::list(&data.open()?.1)
 }
 
+/// One of the person's own folders. Not every Linux says where they are, so then it's the usual name.
+fn own_folder(
+    app: &AppHandle,
+    known: tauri::Result<PathBuf>,
+    usual: &str,
+) -> Result<PathBuf, String> {
+    known
+        .or_else(|_| app.path().home_dir().map(|home| home.join(usual)))
+        .map_err(|_| format!("Your {usual} folder couldn't be found."))
+}
+
+/// Saves a file the app made into Downloads, beside any older one, and returns where it went.
+#[tauri::command]
+fn file_save(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<String, String> {
+    let folder = own_folder(&app, app.path().download_dir(), "Downloads")?;
+    std::fs::create_dir_all(&folder).map_err(|e| format!("The file didn't save: {e}"))?;
+    let clean: String = name
+        .chars()
+        .filter(|c| c.is_alphanumeric() || " .-_".contains(*c))
+        .collect();
+    let clean = clean.trim_start_matches('.');
+    let (stem, end) = clean.rsplit_once('.').ok_or("That file needs a name.")?;
+    let path = (1..1000)
+        .map(|n| {
+            if n == 1 {
+                clean.to_owned()
+            } else {
+                format!("{stem} {n}.{end}")
+            }
+        })
+        .map(|n| folder.join(n))
+        .find(|p| !p.exists())
+        .ok_or("There are too many files by that name in Downloads.")?;
+    std::fs::write(&path, bytes).map_err(|e| format!("The file didn't save: {e}"))?;
+    Ok(path.display().to_string())
+}
+
 fn show(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -113,7 +150,12 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .invoke_handler(tauri::generate_handler![db_run, db_start, backup_list])
+        .invoke_handler(tauri::generate_handler![
+            db_run,
+            db_start,
+            backup_list,
+            file_save
+        ])
         .run(tauri::generate_context!());
     if let Err(error) = built {
         eprintln!("Trackitari couldn't start: {error}");

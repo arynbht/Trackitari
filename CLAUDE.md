@@ -1,14 +1,13 @@
 # Trackitari
 
-Time tracking and invoicing for people who bill by the hour. Every hour worked gets billed, and
-every bill gets paid. `README.md` says what it does and how to run it.
+Time tracking and invoicing for people who bill by the hour, installed on their own computer. Read
+`CONSTRAINTS.md` before writing code and `DESIGN.md` before touching a screen.
 
-- `pnpm demo` runs the whole app on made-up data, with no accounts. `pnpm check` runs every
-  fast check. `pnpm build && pnpm e2e` drives the built app in a browser.
-- `CONSTRAINTS.md` holds the rules for money, time, data access and code shape. `DESIGN.md`
-  holds the look. Read both before the first edit.
-- This is a newer Next.js than you know. Before using an API of it, read its page under
-  `node_modules/next/dist/docs/01-app/` or `app/`.
+- `pnpm dev` opens the sample business in a browser at http://localhost:5174. `pnpm app` runs the
+  installed app.
+- `pnpm check` is everything a change must pass. `pnpm e2e` runs the browser tests, `pnpm test:rust`
+  the Rust ones, and `pnpm shots <folder> today clients` saves pictures of screens.
+- Whoever installs it sets it up for themselves. Nothing in the code or the sample may assume who that is.
 
 ## How work is done here
 

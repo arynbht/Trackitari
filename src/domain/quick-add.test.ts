@@ -18,6 +18,12 @@ test("the example in the box", () => {
   });
 });
 
+test("a whole name is heard before the start of another one, whoever was worked for last", () => {
+  const calloway = { id: "home", name: "Home page", clientId: "c", clientName: "Calloway Architects" };
+  expect(parseQuickAdd("45m call with Harbor", [calloway, ...PROJECTS])).toMatchObject({ projectId: "booking" });
+  expect(parseQuickAdd("1h north booking", PROJECTS)).toMatchObject({ projectId: "dispatch" });
+});
+
 describe("lengths", () => {
   test.each([
     ["1h harbor", 60],

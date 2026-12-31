@@ -187,10 +187,3 @@ export function budgetWarning(work: ProjectWork, currency: string): string | nul
   if (heading > Math.max(0, -left)) return `${work.name} is heading ${say(heading)} over${when}.`;
   return left < 0 ? `${work.name} is ${say(-left)} over its ${say(limit)}${when}.` : null;
 }
-
-/** A member sees only their own time, so nothing here says what is left of the whole. */
-export function ownHeadline(name: string, minutes: number, toFinish: number): Headline {
-  const title = minutes ? `You have logged ${formatMinutes(minutes)} on ${name}` : `You have no time on ${name} yet`;
-  if (!toFinish) return { title: `${title}.` };
-  return { title: `${title},`, attention: `and have ${toFinish} ${toFinish === 1 ? "task" : "tasks"} to finish.` };
-}

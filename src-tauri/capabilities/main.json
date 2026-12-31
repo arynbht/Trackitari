@@ -1,11 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "What the one window may do. It can open web pages in the person's own browser.",
+  "description": "What the one window may do. It can open web pages, emails and calls in whatever the person uses for them.",
   "windows": ["main"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
-    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://*" }] }
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://*" }, { "url": "mailto:*" }, { "url": "tel:*" }]
+    }
   ]
 }

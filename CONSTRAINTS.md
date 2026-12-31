@@ -6,38 +6,36 @@ The rules this codebase holds to. A change that breaks one is wrong even when it
 
 - Money is whole cents and time is whole minutes. Never a fraction, never a float in between.
   `src/domain/money.ts` and `src/domain/time.ts` format and read them.
-- Rates come from the database (`private.rate_for`), and are fixed on an entry when it is logged.
-  A form never sends a rate, a total or a price that the server then trusts.
-- "Billed", "overdue" and every total are worked out from the facts (`invoice_totals`). They are
-  never stored, so they can't disagree with them.
-- A sent invoice, its lines and its hours are locked by the database. A mistake is fixed by
-  voiding it.
-- A day is the person's own day (`member.timezone`). Use `localDate` and `instantAt`, never
+- Rates come from the database (the view `project_terms`), and are fixed on an entry when it is logged.
+  A form never sends a rate, a total or a charge that is then trusted.
+- Every total is worked out from the facts. None is stored, so none can disagree with them.
+- A day is the person's own day (`me.timezone`). Use `localDate` and `instantAt`, never
   `toISOString().slice(0, 10)` or `new Date(date)`.
-- The time is `now()` from `src/server/clock.ts`, never `new Date()` in a page or an action: the
-  sample workspace stands still on one Wednesday.
+- The time is `now`, which every read and change is given, never `new Date()`: the sample stands still
+  on one Wednesday.
 
-## Data access
+## Data
 
-- Every query runs inside `asUser(userId, (tx) => …)`, so the database's own rules decide what a
-  person can see. `asService` skips them: only for the nightly job and a webhook whose signature
-  was checked, and it filters by workspace itself.
-- A page starts with `requireMember()`. A change is a `memberAction(schema, work)`: it checks the
-  person, checks the input, runs in one transaction and refreshes the page.
-- Pages and actions hold no queries. They call `src/server/*.ts`, whose functions take
-  `(tx, member, …)`, so a test can call them on the real database rules.
-- Hiding a button is not a permission. The rule lives in the database, and a test proves it.
-- A schema change is a new file in `supabase/migrations`, and the same change in
-  `src/db/schema.ts`. A test fails when they differ. Never edit a migration that is on `develop`.
+- Everything is in one SQLite file on the person's computer. Nothing is sent anywhere unless they ask.
+- A screen reads with `useLoad` and changes with an `action(schema, work)`: it checks what was typed,
+  saves all of it or none of it, and every screen reads again.
+- Screens hold no queries. They call `src/data/*.ts`, whose functions take `tx` first, then `me` when
+  they need the person's time zone or currency.
+- A rule that must always hold is a check or a trigger in `migrations/`, and `src/data/db.test.ts`
+  attacks it. A screen that also checks is being kind, not safe.
+- A schema change is a new file in `migrations/`, added to the lists in `src/data/memory.ts` and
+  `src-tauri/src/db.rs`, and the same change in `src/data/schema.ts`. A test fails when they differ.
+  Never edit one that someone's installed app may have run.
 
 ## Layout
 
-- `src/domain`: sums and rules with no database, framework or clock. Lint enforces it.
-- `src/db`: the connection, the tables, the sample workspace.
-- `src/server`: what the app can do. Reads, writes, sign-in, settings, outside services.
-- `src/ui`: parts more than one page uses. They know nothing about clients or invoices.
-- `src/app`: one folder per page, with the parts only it uses beside it. Folders that start with
-  `_` are shared by a few pages.
+- `src/domain`: sums and rules with no database, screen or clock. Lint enforces the order below.
+- `src/data`: the tables and everything read from or written to them.
+- `src/native`: the boundary. `Native` is everything the screens can't do themselves. `installed.ts`
+  calls Rust, `sample.ts` is the made-up business in a browser.
+- `src/screens`: one folder per screen, with the parts only it uses.
+- `src/ui`: parts more than one screen uses. They know nothing about clients or time.
+- `src-tauri`: Rust. It keeps the file, backs it up and carries things. It decides nothing about time or money.
 - A test sits beside the file it tests. Browser tests are in `e2e/`.
 
 ## Dependencies
@@ -47,13 +45,13 @@ The rules this codebase holds to. A change that breaks one is wrong even when it
 ## Errors
 
 - A person sees what went wrong and what to do, in one sentence. Throw `Refusal` for something
-  they can fix. Anything else is logged and says nothing was saved.
+  they can fix. Anything else goes to the console and says nothing was saved.
 - Never swallow an error, and never return a made-up value in place of one.
 
 ## Tests
 
-- Logic is tested in `src/domain` with plain values. Rules and services are tested on a real
-  Postgres in memory (`test/database.ts`), never on a mock of the database.
+- Logic is tested in `src/domain` with plain values. Everything that reads or writes is tested on a real
+  SQLite in memory (`memoryStore`), never on a mock of the database.
 - A component test starts with `// @vitest-environment happy-dom` and checks what a person sees.
 - A test's name says what must be true, in words the owner of the business would use.
 

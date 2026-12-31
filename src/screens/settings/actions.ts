@@ -1,0 +1,37 @@
+import { z } from "zod";
+import { saveSettings } from "@/data/settings";
+import { typedRate } from "@/data/typed";
+import { action } from "@/ui/app";
+
+const paymentTermsDays = z
+  .string()
+  .trim()
+  .refine((text) => /^\d{1,3}$/.test(text) && Number(text) <= 365, "Enter days to pay, from 0 to 365.")
+  .transform(Number);
+
+const you = z.object({
+  person: z.string().trim().max(120, "That name is too long."),
+  email: z
+    .string()
+    .trim()
+    .pipe(z.union([z.literal(""), z.email("That email address isn't complete.")])),
+  timezone: z.string(),
+});
+
+const business = z.object({
+  name: z.string().trim().max(120, "That name is too long."),
+  address: z.string().trim().max(2000, "That address is too long."),
+});
+
+const charging = z.object({
+  rateCents: typedRate,
+  currency: z.string(),
+  roundMinutes: z
+    .enum(["1", "5", "6", "10", "15", "30", "60"])
+    .transform((step) => (step === "1" ? null : Number(step))),
+  paymentTermsDays,
+});
+
+export const saveYou = action(you, (tx, _me, input) => saveSettings(tx, input));
+export const saveBusiness = action(business, (tx, _me, input) => saveSettings(tx, input));
+export const saveCharging = action(charging, (tx, _me, input) => saveSettings(tx, input));

@@ -4,6 +4,7 @@ import { App } from "./app";
 import { messageFrom } from "./data/refusal";
 import type { Native } from "./native/native";
 import { openApp } from "./ui/app";
+import { chosenLook, wear } from "./ui/look";
 import { CantOpen } from "./ui/cant-open";
 import "./ui/global.css";
 
@@ -16,6 +17,8 @@ async function native(): Promise<Native> {
 const place = document.getElementById("root");
 if (!place) throw new Error("index.html has no #root.");
 const root = createRoot(place);
+
+wear(chosenLook());
 
 try {
   openApp(await native());

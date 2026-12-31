@@ -2,8 +2,8 @@ import { z } from "zod";
 import { PERIODS, periodFrom, type PeriodName } from "./period";
 import { addDays, formatDate, formatMinutes, weekStart } from "./time";
 
-/** Which of the time to show, whoever and whatever it was for. */
-export const SHOWS = ["unbilled", "waiting", "billed", "typed", "billable", "unbillable"] as const;
+/** Which of the time to show, whatever it was for. */
+export const SHOWS = ["typed", "billable", "unbillable"] as const;
 export type Show = (typeof SHOWS)[number];
 
 const SPANS = ["recent", ...PERIODS, "all"] as const;
@@ -15,7 +15,6 @@ export type LogView = {
   client: string | null;
   project: string | null;
   task: string | null;
-  person: string | null;
   show: Show | null;
   find: string;
   /** Null when the days were chosen one by one. */
@@ -37,7 +36,6 @@ const address = z.object({
   client: uuid,
   project: uuid,
   task: uuid,
-  person: uuid,
   show: z.enum(SHOWS).nullable().catch(null),
   days: z.enum(SPANS).nullable().catch(null),
   from: day,
@@ -55,8 +53,8 @@ const address = z.object({
     .catch(""),
 });
 
-const isNarrowed = ({ client, project, task, person, show, find }: Omit<LogView, "span" | "from" | "to">) =>
-  Boolean(client ?? project ?? task ?? person ?? show) || find !== "";
+const isNarrowed = ({ client, project, task, show, find }: Omit<LogView, "span" | "from" | "to">) =>
+  Boolean(client ?? project ?? task ?? show) || find !== "";
 
 function daysOf(span: Span, today: string): { from: string | null; to: string | null } {
   if (span === "all") return { from: null, to: null };
@@ -68,12 +66,8 @@ function daysOf(span: Span, today: string): { from: string | null; to: string | 
  * Reads an address. A value that makes no sense is left out. With no days named, the log starts
  * last Monday, or shows every day when something else says what to look for.
  */
-export function readView(params: unknown, today: string, canManage: boolean): LogView {
+export function readView(params: unknown, today: string): LogView {
   const { days, from, to, ...asked } = address.parse(params);
-  if (!canManage) {
-    asked.person = null;
-    if (asked.show === "billed" || asked.show === "unbilled") asked.show = null;
-  }
   if (from ?? to) {
     const backwards = from !== null && to !== null && from > to;
     return { ...asked, span: null, from: backwards ? to : from, to: backwards ? from : to };
@@ -87,7 +81,7 @@ const usualSpan = (view: Parameters<typeof isNarrowed>[0]): Span => (isNarrowed(
 /** The address of a view, without what an empty address would mean anyway. */
 export function writeView(view: LogView): string {
   const query = new URLSearchParams();
-  for (const key of ["client", "project", "task", "person", "show", "find"] as const) {
+  for (const key of ["client", "project", "task", "show", "find"] as const) {
     if (view[key]) query.set(key, view[key]);
   }
   if (view.span === null) {

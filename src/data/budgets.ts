@@ -1,0 +1,99 @@
+import { and, asc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
+import type { Budget, ProjectWork } from "@/domain/budget";
+import { localDate } from "@/domain/time";
+import type { Tx } from "./db";
+import type { Me } from "./me";
+import { projects, tasks, timeEntries } from "./schema";
+import { entryCents } from "./unbilled";
+
+type Agreed = Pick<typeof projects.$inferSelect, "budgetMinutes" | "budgetCents" | "budgetEvery" | "fixedCents">;
+
+export function budgetOf({ budgetMinutes, budgetCents, budgetEvery: every, fixedCents }: Agreed): Budget {
+  if (budgetMinutes !== null) return { kind: "hours", minutes: budgetMinutes, every };
+  if (fixedCents !== null) return { kind: "price", cents: fixedCents };
+  return budgetCents !== null ? { kind: "money", cents: budgetCents, every } : { kind: "none" };
+}
+
+/** The day this month started where the person is. A monthly budget counts from it. */
+export const monthStart = (me: Me, now: Date): string => `${localDate(now, me.timezone).slice(0, 7)}-01`;
+
+/** What an hour on a project is billed at. */
+export const usualRate = sql<number>`(select rate_cents from project_terms where project_id = ${projects.id})`;
+
+/** Every project of a client, or one project, against its budget. */
+export async function projectsWork(
+  tx: Tx,
+  me: Me,
+  now: Date,
+  which: { clientId: string } | { projectId: string },
+): Promise<Map<string, ProjectWork>> {
+  const chosen = "clientId" in which ? eq(projects.clientId, which.clientId) : eq(projects.id, which.projectId);
+  const rows = await tx.select({ project: projects, rateCents: usualRate }).from(projects).where(chosen);
+  const time = await timeOf(tx, monthStart(me, now), chosen);
+  const planned = await tasksByProject(tx, chosen);
+  return new Map(
+    rows.map(({ project, rateCents }) => {
+      const budget = budgetOf(project);
+      const monthly = "every" in budget && budget.every === "month";
+      const logged = time.get(project.id) ?? NOTHING;
+      return [
+        project.id,
+        {
+          name: project.name,
+          finished: project.archivedAt !== null,
+          budget,
+          minutes: monthly ? logged.monthMinutes : logged.minutes,
+          cents: monthly ? logged.monthCents : logged.cents,
+          allMinutes: logged.minutes,
+          rateCents,
+          tasks: (planned.get(project.id) ?? []).map((task) => ({ ...task, rateCents })),
+        },
+      ];
+    }),
+  );
+}
+
+type Counted = { minutes: number; cents: number; monthMinutes: number; monthCents: number };
+const NOTHING: Counted = { minutes: 0, cents: 0, monthMinutes: 0, monthCents: 0 };
+
+const total = (value: SQL | typeof timeEntries.minutes, when: SQL) =>
+  sql<number>`coalesce(sum(${value}) filter (where ${when}), 0)`;
+
+async function timeOf(tx: Tx, monthFrom: string, chosen: SQL): Promise<Map<string, Counted>> {
+  const inMonth = sql`${timeEntries.workDate} >= ${monthFrom}`;
+  const billable = sql`${timeEntries.billable}`;
+  const rows = await tx
+    .select({
+      id: timeEntries.projectId,
+      minutes: sql<number>`sum(${timeEntries.minutes})`,
+      cents: total(entryCents, billable),
+      monthMinutes: total(timeEntries.minutes, inMonth),
+      monthCents: total(entryCents, sql`${billable} and ${inMonth}`),
+    })
+    .from(timeEntries)
+    .innerJoin(projects, eq(projects.id, timeEntries.projectId))
+    .where(and(chosen, isNotNull(timeEntries.minutes)))
+    .groupBy(timeEntries.projectId);
+  return new Map(rows.map(({ id, ...row }) => [id, row]));
+}
+
+async function tasksByProject(tx: Tx, chosen: SQL) {
+  const rows = await tx
+    .select({
+      projectId: tasks.projectId,
+      estimateMinutes: tasks.estimateMinutes,
+      doneAt: tasks.doneAt,
+      minutes: sql<number>`coalesce(sum(${timeEntries.minutes}), 0)`,
+    })
+    .from(tasks)
+    .innerJoin(projects, eq(projects.id, tasks.projectId))
+    .leftJoin(timeEntries, eq(timeEntries.taskId, tasks.id))
+    .where(chosen)
+    .groupBy(tasks.id)
+    .orderBy(asc(tasks.position));
+  const byProject = new Map<string, { estimateMinutes: number | null; minutes: number; done: boolean }[]>();
+  for (const { projectId, doneAt, ...task } of rows) {
+    byProject.set(projectId, [...(byProject.get(projectId) ?? []), { ...task, done: doneAt !== null }]);
+  }
+  return byProject;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { Block } from "@/domain/day";
 import { hoursProblem, parseHours } from "@/domain/hours";
 import { whyLocked } from "@/domain/locked";
@@ -9,9 +9,10 @@ import { Dialog } from "@/ui/dialog";
 import { SelectField, TextField } from "@/ui/field";
 import { Problem } from "@/ui/notice";
 import { useAction } from "@/ui/use-action";
-import { projectChoices, removeEntry, saveEntry, start as startTimer } from "./actions";
+import { removeEntry, saveEntry, start as startTimer } from "./actions";
 import styles from "./entry-dialog.module.css";
 import { ProjectSelect } from "./project-select";
+import { useProjects } from "./use-projects";
 
 /** New time that is partly filled in. */
 export type Draft = Partial<{ projectId: string; taskId: string | null; start: number; minutes: number; note: string }>;
@@ -61,7 +62,7 @@ function startingWith(editing: Editing) {
 function EntryForm({ editing, onDone }: { editing: Editing; onDone: () => void }) {
   const block = editing.kind === "entry" ? editing.block : null;
   const [first] = useState(() => startingWith(editing));
-  const projects = useProjects(block);
+  const projects = useProjectsWith(block);
   const [projectId, setProjectId] = useState(first.projectId);
   const [taskId, setTaskId] = useState(first.taskId);
   const [note, setNote] = useState(first.note);
@@ -142,15 +143,8 @@ function noteHint(project: TimeProject | undefined, kind: Editing["kind"]): stri
 }
 
 /** The projects to choose from, with the one this time is on, even when that is archived. */
-function useProjects(block: Block | null): TimeProject[] {
-  const [projects, setProjects] = useState<TimeProject[]>([]);
-  useEffect(() => {
-    let open = true;
-    void projectChoices().then((choices) => open && setProjects(choices));
-    return () => {
-      open = false;
-    };
-  }, []);
+function useProjectsWith(block: Block | null): TimeProject[] {
+  const projects = useProjects();
   if (!block?.projectId || projects.some(({ id }) => id === block.projectId)) return projects;
   const { projectId, projectName, clientName, color } = block;
   return [

@@ -1,0 +1,284 @@
+.sheet {
+  padding: 16px var(--gutter) 28px;
+  background: var(--paper);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 4px;
+  text-align: right;
+}
+
+.table th:first-child {
+  width: 24%;
+  padding-left: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: 0;
+}
+
+.table thead th {
+  padding-block: 8px;
+  border-bottom: 1.5px solid var(--rule);
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.table thead th[aria-current] {
+  background: var(--band);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.table tbody tr {
+  border-bottom: 1px solid var(--edge);
+}
+
+.table tbody th {
+  font-weight: 400;
+}
+
+.table tfoot th,
+.table tfoot td {
+  padding-block: 12px;
+  border-top: 1.5px solid var(--rule);
+  font-weight: 650;
+}
+
+.today {
+  background: var(--band);
+}
+
+.total {
+  font-weight: 650;
+}
+
+.table td button {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: right;
+  transition:
+    transform var(--press),
+    background-color 150ms ease;
+}
+
+.table td button:active,
+.entries button:active,
+button.row:active {
+  transform: scale(0.97);
+}
+
+.table td {
+  position: relative;
+}
+
+.time {
+  font-weight: 600;
+}
+
+.table td .locked {
+  color: var(--sub);
+  font-weight: 400;
+}
+
+.typing {
+  position: absolute;
+  inset: 4px;
+  width: calc(100% - 8px);
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 2px var(--rule);
+  font-weight: 600;
+  text-align: right;
+}
+
+.typing[aria-invalid] {
+  box-shadow: inset 0 0 0 2px var(--late);
+}
+
+.sheet > [role="alert"] {
+  margin-top: 14px;
+}
+
+.under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 24px;
+  padding-top: 12px;
+}
+
+.under p {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.addRow {
+  display: grid;
+  gap: 16px;
+}
+
+.add {
+  color: var(--sub);
+  opacity: 0;
+}
+
+.add:focus-visible {
+  opacity: 1;
+}
+
+.project {
+  display: block;
+}
+
+.project i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+}
+
+.project b {
+  font-weight: 650;
+}
+
+.project > span {
+  display: block;
+  padding-left: 18px;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.days {
+  display: none;
+}
+
+.nothing.phoneOnly {
+  display: none;
+}
+
+.nothing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.entries li + li {
+  border-top: 1px solid var(--edge);
+}
+
+.entries button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 16px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.entries b:first-child {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.entries span {
+  grid-row: 2;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.entries b:last-child {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+@media (hover: hover) {
+  .table td button:hover {
+    background: var(--band);
+    opacity: 1;
+  }
+
+  .table td.today button:hover {
+    background: var(--paper);
+  }
+}
+
+@media (hover: none) {
+  .add {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 1000px) {
+  .table {
+    font-size: 14px;
+  }
+
+  .table th,
+  .table td {
+    padding-inline: 2px;
+  }
+}
+
+@media (max-width: 760px) {
+  .table,
+  .under {
+    display: none;
+  }
+
+  .nothing.phoneOnly {
+    display: flex;
+  }
+
+  .days {
+    display: grid;
+    gap: 24px;
+  }
+
+  .heading {
+    display: flex;
+    justify-content: space-between;
+    padding-bottom: 6px;
+    border-bottom: 1.5px solid var(--rule);
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    min-height: 52px;
+    padding: 6px 0;
+    border: 0;
+    border-bottom: 1px solid var(--edge);
+    background: none;
+    text-align: left;
+    transition: transform var(--press);
+  }
+
+  .sum {
+    white-space: nowrap;
+  }
+}

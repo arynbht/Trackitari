@@ -38,11 +38,15 @@ function duration(text: string): { minutes: number; rest: string } | null {
 
 const wordsOf = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? [];
 
-/** The project whose client and name share the most words with the text. First one wins a tie. */
+/**
+ * The project whose client and name share the most words with the text. A whole word counts a little
+ * more than the start of one, so a "call with Harbor" is Harbor's and not Calloway's. First one wins a tie.
+ */
 function findProject(text: string, projects: QuickAddProject[]): QuickAddProject | null {
   const said = wordsOf(text);
-  const heard = (name: string) =>
-    wordsOf(name).filter((word) => said.some((s) => s === word || (s.length >= 4 && word.startsWith(s)))).length;
+  const match = (word: string) =>
+    said.includes(word) ? 11 : said.some((s) => s.length >= 4 && word.startsWith(s)) ? 10 : 0;
+  const heard = (name: string) => wordsOf(name).reduce((sum, word) => sum + match(word), 0);
   let best: QuickAddProject | null = null;
   let most = 0;
   for (const project of projects) {
