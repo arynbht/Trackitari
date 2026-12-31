@@ -11,7 +11,9 @@ import type { estimateOf, listEstimates } from "@/server/estimates";
 import { Button } from "@/ui/button";
 import { CopyLink } from "@/ui/copy-link";
 import { Empty, Problem } from "@/ui/notice";
+import { PageTop } from "@/ui/page-top";
 import { useAction } from "@/ui/use-action";
+import { MoneyLinks } from "../money-links";
 import { startProject } from "./actions";
 import styles from "./estimates.module.css";
 
@@ -46,6 +48,15 @@ export function WaitingPicture({ estimates, currency }: { estimates: EstimateLis
         </li>
       ))}
     </ol>
+  );
+}
+
+/** The dark field over the list. A client part, so it can work out the headline itself. */
+export function EstimatesTop({ estimates, currency }: { estimates: EstimateListRow[]; currency: string }) {
+  return (
+    <PageTop here="/money" title={headline(estimates, currency)} action={<MoneyLinks here="/money/estimates" />}>
+      <WaitingPicture estimates={estimates} currency={currency} />
+    </PageTop>
   );
 }
 

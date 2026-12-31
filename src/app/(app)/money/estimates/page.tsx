@@ -4,8 +4,7 @@ import { localDate } from "@/domain/time";
 import { listEstimates } from "@/server/estimates";
 import { requireMember } from "@/server/member";
 import { PageTop } from "@/ui/page-top";
-import { MoneyLinks } from "../money-links";
-import { EstimateList, headline, WaitingPicture } from "./estimate-list";
+import { EstimateList, EstimatesTop } from "./estimate-list";
 
 export const metadata: Metadata = { title: "Estimates" };
 
@@ -22,13 +21,7 @@ export default async function EstimatesPage() {
 
   return (
     <main>
-      <PageTop
-        here="/money"
-        title={headline(estimates, member.currency)}
-        action={<MoneyLinks here="/money/estimates" />}
-      >
-        <WaitingPicture estimates={estimates} currency={member.currency} />
-      </PageTop>
+      <EstimatesTop estimates={estimates} currency={member.currency} />
       <EstimateList estimates={estimates} currency={member.currency} />
     </main>
   );

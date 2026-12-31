@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { startProject } from "./actions";
-import { EstimateList, headline, WaitingPicture, type EstimateListRow } from "./estimate-list";
+import { EstimateList, EstimatesTop, headline, WaitingPicture, type EstimateListRow } from "./estimate-list";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), unstable_rethrow: () => {} }));
@@ -50,6 +50,12 @@ describe("the estimates page", () => {
     expect(headline([waiting, also, accepted, draft], "USD")).toBe("$2,860 is waiting for a yes.");
     expect(headline([accepted, draft], "USD")).toBe("No estimate is waiting for an answer.");
     expect(headline([], "USD")).toBe("No estimates yet.");
+  });
+
+  test("opens with that sentence over the picture of what is waiting", () => {
+    render(<EstimatesTop estimates={[waiting, also]} currency="USD" />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("$2,860 is waiting for a yes.");
+    expect(screen.getByRole("list", { name: "Waiting for a yes" })).toBeTruthy();
   });
 
   test("a row shows the client's colour, client, title, where it stands and the total", () => {
