@@ -134,6 +134,7 @@ function summaries(tx: Db, member: Member, id?: string) {
       color: clients.color,
       title: estimates.title,
       validUntil: estimates.validUntil,
+      sentAt: estimates.sentAt,
       projectId: estimates.projectId,
       totalCents: sql<number>`coalesce(sum(${estimateLines.amountCents}), 0)`.mapWith(Number),
       totalMinutes: sql<number>`coalesce(sum(${estimateLines.minutes}), 0)`.mapWith(Number),
