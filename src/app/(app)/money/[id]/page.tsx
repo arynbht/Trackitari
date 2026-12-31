@@ -4,16 +4,19 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { z } from "zod";
 import { asUser } from "@/db/client";
+import { eventsFrom } from "@/domain/history";
 import { formatMoney } from "@/domain/money";
 import { daysBetween, formatDate, localDate } from "@/domain/time";
 import { now } from "@/server/clock";
 import { invoiceForMember, type InvoiceDocument } from "@/server/document";
+import { historyOf } from "@/server/history";
 import { requireMember } from "@/server/member";
 import { InvoiceSheet } from "@/ui/invoice-sheet";
 import { PageTop } from "@/ui/page-top";
 import { lateness } from "../words";
 import { AddLine, LineActions } from "./draft-lines";
 import { DraftSide } from "./draft-side";
+import { History } from "./history";
 import styles from "./invoice.module.css";
 import { MainAction } from "./main-action";
 import { SentSide } from "./sent-side";
@@ -21,7 +24,12 @@ import { SentSide } from "./sent-side";
 const load = cache(async (id: string) => {
   const member = await requireMember();
   if (!member.canManage || !z.uuid().safeParse(id).success) notFound();
-  const found = await asUser(member.userId, (tx) => invoiceForMember(tx, member, id));
+  const found = await asUser(member.userId, async (tx) => {
+    const invoice = await invoiceForMember(tx, member, id);
+    if (!invoice) return null;
+    const draft = invoice.document.status === "draft";
+    return { ...invoice, history: draft ? [] : eventsFrom(await historyOf(tx, member, id)) };
+  });
   return found ? { member, ...found } : notFound();
 });
 
@@ -31,7 +39,7 @@ export async function generateMetadata({ params }: PageProps<"/money/[id]">): Pr
 }
 
 export default async function InvoicePage({ params }: PageProps<"/money/[id]">) {
-  const { member, document, client } = await load((await params).id);
+  const { member, document, client, history } = await load((await params).id);
   const today = localDate(now(), member.timezone);
   const draft = document.status === "draft";
   return (
@@ -58,6 +66,7 @@ export default async function InvoicePage({ params }: PageProps<"/money/[id]">) 
           )}
         </aside>
       </div>
+      {draft ? null : <History events={history} currency={document.currency} />}
     </main>
   );
 }

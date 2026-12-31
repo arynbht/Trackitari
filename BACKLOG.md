@@ -47,3 +47,6 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2026-12-31 The quick-add parser has no way to read a length alone, and refuses more than a day (`src/domain/quick-add.ts`). · seen on T-0012
 - 2026-12-31 No page lets a person delete an automation: `removeAutomation` exists in `src/server/automations.ts`, but no criterion of T-0015 offers it. · seen on T-0015
 - 2026-12-31 The automation preview says it would email a client who has no email address; that run then fails and says why. The preview could say so first. · seen on T-0015
+- 2026-12-31 Adding, changing or removing a line on a draft does not show in History: the card reads only the invoice and its payments, so "changed the draft" covers terms, discount, tax and note. · seen on T-0017
+- 2026-12-31 `audit_log.at` is the database's own time, not `now()` from `src/server/clock.ts`, so in the sample workspace History shows the real day next to invoices dated 2026. · seen on T-0017
+- 2026-12-31 The History section on `/money/[id]` has not been seen rendered, wide or on a phone. Open a sent, a paid and a void invoice at both sizes. · seen on T-0017
