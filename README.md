@@ -64,6 +64,7 @@ Some decisions worth a look:
 1. Create a [Supabase](https://supabase.com) project and apply `supabase/migrations` with
    `supabase db push`.
 2. In Supabase, turn on email sign-in, and put `{{ .Token }}` in the sign-in email so it carries a code.
+   Under multi-factor sign-in, leave authenticator apps on, for people who want a second step.
 3. Copy `.env.example` to `.env.local` and fill it in.
 4. `pnpm dev`, or deploy to any host that runs Next.js.
 5. Have the host's scheduler call `/api/jobs/nightly` once a night with the header
@@ -82,6 +83,12 @@ into the environment. `.env.example` names them.
 Each person puts their GitHub name in Settings. An owner or manager links repositories to projects and
 connects GitHub on the Connections page. The same page connects a calendar and Claude Code, and neither
 needs an account or a key from you.
+
+### Notes from commits
+
+Add `ANTHROPIC_API_KEY` and `CLAUDE_MODEL`, then an owner turns it on in Settings. "Write the note" on a
+suggestion then asks Claude for one plain sentence. It is sent the titles of those commits, and nothing
+about who wrote them or for whom.
 
 ## Checks
 
