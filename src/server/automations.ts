@@ -244,8 +244,11 @@ async function actOnce(tx: Db, run: Run, subject: Subject, perform: Perform): Pr
       return true;
     });
   } catch (error) {
-    console.error("Automation failed", error);
-    await tx.insert(automationRuns).values({ ...run, outcome: "failed", detail: reasonFor(error) });
+    const reason = reasonFor(error);
+    // Never the error itself: a failed query carries its values, such as a client's email address.
+    const { code } = (error as { cause?: { code?: string } }).cause ?? {};
+    console.error("Automation failed", run.automationId, run.subjectKey, code ?? reason);
+    await tx.insert(automationRuns).values({ ...run, outcome: "failed", detail: reason });
     return false;
   }
 }

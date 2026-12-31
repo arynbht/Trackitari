@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { asc, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { first, ownerOf, refusal, testDatabase } from "@test/database";
@@ -237,6 +238,18 @@ describe("acting on what matches", () => {
     const again = vi.fn(async () => {});
     await act(["a", "b", "c"], NOW, again);
     expect(again.mock.calls).toEqual([[expect.anything(), subject("a")]]);
+  });
+
+  test("that fails on the database is logged without what was in the query", async () => {
+    const { ws, automation, act } = await ready();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const change = { name: "", email: "jane@client.example" };
+    await act(["a"], NOW, async (tx) => {
+      await tx.update(clients).set(change).where(eq(clients.id, ws.clientId));
+    });
+
+    expect(inspect(logged.mock.calls, { depth: null })).not.toContain(change.email);
+    expect(logged.mock.calls).toEqual([["Automation failed", automation.id, "client:a", "23514"]]);
   });
 
   test("keeps only a short reason", async () => {
