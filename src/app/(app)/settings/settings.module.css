@@ -45,6 +45,38 @@
   font-weight: 650;
 }
 
+.rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  border-top: 1px solid var(--edge);
+}
+
+.rows li:last-child {
+  border-bottom: 1px solid var(--edge);
+}
+
+.rows small {
+  display: block;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+/* A camera needs dark on white, whatever the page looks like. */
+.scan {
+  padding: 10px;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.key {
+  font: inherit;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 760px) {
   .part {
     grid-template-columns: minmax(0, 1fr);

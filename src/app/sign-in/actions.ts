@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { passSecondStep } from "@/server/second-step";
 import { supabase } from "@/server/supabase";
 import { afterSignIn, inviteFrom } from "./after";
 
@@ -39,5 +40,12 @@ export async function checkCode(_: SignInState, form: FormData): Promise<SignInS
   if (!email.success || !/^\d{6}$/.test(token)) return wrong;
   const { error } = await (await supabase()).auth.verifyOtp({ email: email.data, token, type: "email" });
   if (error) return wrong;
+  // Someone with a second step is asked for it there, and goes on from there.
+  redirect(afterSignIn(inviteFrom(form.get("join"))));
+}
+
+export async function checkAppCode(_: string | null, form: FormData): Promise<string | null> {
+  const wrong = await passSecondStep(String(form.get("code") ?? ""));
+  if (wrong) return wrong;
   redirect(afterSignIn(inviteFrom(form.get("join"))));
 }

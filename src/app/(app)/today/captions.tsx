@@ -8,6 +8,7 @@ import { Button } from "@/ui/button";
 import { Problem } from "@/ui/notice";
 import { accept, dismiss, stop } from "../_time/actions";
 import type { Editing } from "../_time/entry-dialog";
+import { writeNote } from "./actions";
 import styles from "./captions.module.css";
 import { placeCaptions, type Layout } from "./place-captions";
 
@@ -16,13 +17,15 @@ type Props = {
   shapes: RefObject<HTMLDivElement | null>;
   date: string;
   isToday: boolean;
+  /** When there were commits a note may be written from. */
+  commits: number[];
   onEdit: (editing: Editing) => void;
 };
 
 type Run = (work: () => Promise<Result<unknown>>) => void;
 
 /** What each block was, under it, with a line up to it. Turns into a list when they don't fit. */
-export function Captions({ blocks, shapes, date, isToday, onEdit }: Props) {
+export function Captions({ blocks, shapes, date, isToday, commits, onEdit }: Props) {
   const area = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<Layout | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +65,12 @@ export function Captions({ blocks, shapes, date, isToday, onEdit }: Props) {
         {told.map((block) => (
           <div key={block.id} data-caption={block.id} className={styles.caption} style={layout?.styles[block.id]}>
             <CaptionText block={block} />
-            <CaptionActions block={block} working={working} run={run} />
+            <CaptionActions
+              block={block}
+              working={working}
+              run={run}
+              canWrite={commits.some((minute) => minute >= block.from && minute <= block.to)}
+            />
           </div>
         ))}
         {told.some((block) => block.kind === "running") ? null : (
@@ -99,7 +107,9 @@ function CaptionText({ block }: { block: Placed }) {
   );
 }
 
-function CaptionActions({ block, working, run }: { block: Placed; working: boolean; run: Run }) {
+type ActionsProps = { block: Placed; working: boolean; run: Run; canWrite: boolean };
+
+function CaptionActions({ block, working, run, canWrite }: ActionsProps) {
   if (block.kind === "running") {
     return (
       <div className={styles.actions}>
@@ -120,6 +130,11 @@ function CaptionActions({ block, working, run }: { block: Placed; working: boole
       <Button disabled={working} onClick={() => run(() => dismiss(block.id))}>
         It was a break
       </Button>
+      {canWrite ? (
+        <Button look="text" disabled={working} onClick={() => run(() => writeNote(block.id))}>
+          Write the note
+        </Button>
+      ) : null}
     </div>
   );
 }

@@ -1,12 +1,13 @@
 "use server";
 
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { asUser } from "@/db/client";
 import { profiles } from "@/db/schema";
 import { messageFrom } from "@/server/action";
-import { currentUserId } from "@/server/member";
+import { currentUserId, rememberWorkspace } from "@/server/member";
+import { newWorkspace } from "@/server/workspaces";
 
 const isTimezone = (value: string) => {
   try {
@@ -32,7 +33,7 @@ export async function createWorkspace(_: string | null, form: FormData): Promise
   try {
     await asUser(userId, async (tx) => {
       await tx.update(profiles).set({ name, timezone }).where(eq(profiles.id, userId));
-      await tx.execute(sql`select public.create_workspace(${workspace}, ${timezone})`);
+      await rememberWorkspace(await newWorkspace(tx, workspace, timezone));
     });
   } catch (error) {
     const message = messageFrom(error);

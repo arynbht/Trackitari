@@ -19,6 +19,12 @@ export type WorkspaceSettings = {
   paymentTermsDays: number;
   invoicePrefix: string;
   invoiceFooter: string;
+  /** Null when time is charged to the minute. */
+  roundMinutes: number | null;
+  /** Tenths of a cent. Null until someone sets it. */
+  mileRateTenths: number | null;
+  /** Whether commit titles may be sent to Claude to be written up as a note. */
+  claudeNotes: boolean;
 };
 
 export type Settings = {
@@ -49,6 +55,9 @@ async function businessOf(tx: Db, workspaceId: string) {
       paymentTermsDays: workspaces.paymentTermsDays,
       invoicePrefix: workspaces.invoicePrefix,
       invoiceFooter: workspaces.invoiceFooter,
+      roundMinutes: workspaces.roundMinutes,
+      mileRateTenths: workspaces.mileRateTenths,
+      claudeNotes: workspaces.claudeNotes,
       nextInvoiceNumber: workspaces.nextInvoiceNumber,
     })
     .from(workspaces)

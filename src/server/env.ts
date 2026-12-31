@@ -48,6 +48,11 @@ export const env = {
       webhookSecret: need("GITHUB_APP_WEBHOOK_SECRET"),
     };
   },
+  /** Null until a key is added. Notes from commits need it. */
+  get claude() {
+    if (!process.env.ANTHROPIC_API_KEY) return null;
+    return { key: process.env.ANTHROPIC_API_KEY, model: need("CLAUDE_MODEL") };
+  },
   /** Null until card payments are set up. The app works without them. */
   get stripe() {
     if (!process.env.STRIPE_SECRET_KEY) return null;

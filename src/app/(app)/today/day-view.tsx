@@ -18,13 +18,15 @@ type Props = {
   nowMinute: number | null;
   /** False in the sample workspace, where the clock stands still. */
   ticking: boolean;
+  /** Whether Claude may write a note from commits here. */
+  writesNotes?: boolean;
 };
 
 const PHONE_PX = 1.8;
 
 const hourName = (minute: number) => `${Math.floor(minute / 60) % 12 || 12} ${minute % 1440 < 720 ? "am" : "pm"}`;
 
-export function DayView({ day, currency, topRateCents, nowMinute, ticking }: Props) {
+export function DayView({ day, currency, topRateCents, nowMinute, ticking, writesNotes = false }: Props) {
   const minute = useMinute(nowMinute, ticking);
   const [editing, setEditing] = useState<Editing | null>(null);
   const shapes = useRef<HTMLDivElement>(null);
@@ -82,6 +84,7 @@ export function DayView({ day, currency, topRateCents, nowMinute, ticking }: Pro
         shapes={shapes}
         date={day.date}
         isToday={nowMinute !== null}
+        commits={writesNotes ? day.commits : []}
         onEdit={setEditing}
       />
       <EntryDialog editing={editing} onClose={() => setEditing(null)} />

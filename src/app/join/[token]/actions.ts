@@ -1,16 +1,12 @@
 "use server";
 
 import type { Route } from "next";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { asUser } from "@/db/client";
 import { messageFrom } from "@/server/action";
-import { env } from "@/server/env";
 import { acceptInvite, TOKEN } from "@/server/join";
-import { currentUserId, WORKSPACE_COOKIE } from "@/server/member";
+import { currentUserId, rememberWorkspace } from "@/server/member";
 import { logFailure } from "@/server/log";
-
-const A_YEAR = 365 * 24 * 60 * 60;
 
 export async function join(token: string, _: string | null, form: FormData): Promise<string | null> {
   if (!TOKEN.test(token)) return "This invite can't be used.";
@@ -28,12 +24,6 @@ export async function join(token: string, _: string | null, form: FormData): Pro
     logFailure("Joining failed", error);
     return "That didn't work. Try again.";
   }
-  (await cookies()).set(WORKSPACE_COOKIE, workspace, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: !env.demo,
-    path: "/",
-    maxAge: A_YEAR,
-  });
+  await rememberWorkspace(workspace);
   redirect("/today");
 }

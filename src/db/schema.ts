@@ -139,6 +139,7 @@ export const suggestions = pgTable("suggestions", {
   note: text().default("").notNull(),
   source: entrySource().notNull(),
   sourceLabel: text("source_label").default("").notNull(),
+  noteWritten: boolean("note_written").default(false).notNull(),
   guessed: boolean().default(true).notNull(),
   decision: suggestionDecision(),
   decidedAt: timestamp("decided_at", { withTimezone: true }),

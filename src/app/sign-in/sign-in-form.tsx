@@ -4,10 +4,42 @@ import { useActionState, useState } from "react";
 import { Button } from "@/ui/button";
 import { TextField } from "@/ui/field";
 import { Problem } from "@/ui/notice";
-import { checkCode, sendCode, type SignInState } from "./actions";
+import { checkAppCode, checkCode, sendCode, type SignInState } from "./actions";
 import styles from "./sign-in.module.css";
 
 const START: SignInState = { step: "email", email: "", error: null };
+
+/** For someone who chose to sign in with an app as well as their email. */
+export function SecondStep({ invite }: { invite: string | null }) {
+  const [error, check, checking] = useActionState(checkAppCode, null);
+  return (
+    <div className={styles.steps}>
+      <form action={check} className={styles.steps}>
+        <h2 className={styles.heading}>One more code</h2>
+        <p>Open your authenticator app and type the six digits it shows for Trackitari.</p>
+        <input type="hidden" name="join" value={invite ?? ""} />
+        <TextField
+          label="Code from your app"
+          name="code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          pattern="[0-9 ]{6,7}"
+          required
+          autoFocus
+        />
+        <Problem>{error}</Problem>
+        <Button look="main" type="submit" disabled={checking}>
+          {checking ? "Checking" : "Sign in"}
+        </Button>
+      </form>
+      <form action="/sign-out" method="post">
+        <Button look="text" type="submit">
+          Use another email
+        </Button>
+      </form>
+    </div>
+  );
+}
 
 export function SignInForm({ invite }: { invite: string | null }) {
   const [again, setAgain] = useState(0);

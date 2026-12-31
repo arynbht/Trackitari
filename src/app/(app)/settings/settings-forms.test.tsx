@@ -2,13 +2,14 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Settings } from "@/server/settings";
-import { saveBusiness, saveInvoices, saveYou } from "./actions";
+import { saveBusiness, saveInvoices, saveTime, saveYou } from "./actions";
 import { SettingsForms } from "./settings-forms";
 
 vi.mock("./actions", () => ({
   saveYou: vi.fn(async () => ({ ok: true })),
   saveBusiness: vi.fn(async () => ({ ok: true })),
   saveInvoices: vi.fn(async () => ({ ok: true })),
+  saveTime: vi.fn(async () => ({ ok: true })),
 }));
 
 afterEach(() => {
@@ -27,6 +28,9 @@ const business: NonNullable<Settings["business"]> = {
   invoicePrefix: "INV-",
   invoiceFooter: "Thank you.",
   nextInvoiceNumber: 41,
+  roundMinutes: 15,
+  mileRateTenths: 725,
+  claudeNotes: false,
 };
 
 const show = (settings: Settings = { profile, business }) =>
@@ -52,12 +56,15 @@ describe("the settings page", () => {
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "You",
       "Business",
+      "Time and travel",
       "Invoices",
     ]);
     expect(box("You", "Your name").value).toBe("Jordan Pike");
     expect(box("You", "Your time zone").value).toBe("America/New_York");
     expect(box("Business", "Usual hourly rate").value).toBe("95.5");
     expect(box("Invoices", "Days to pay").value).toBe("30");
+    expect(box("Time and travel", "Round what is charged").value).toBe("15");
+    expect(box("Time and travel", "What a mile pays").value).toBe("0.725");
   });
 
   test("someone who isn't an owner sees only You", () => {
@@ -89,6 +96,11 @@ describe("the settings page", () => {
       timezone: "UTC",
       rate: "120",
     });
+
+    type("Time and travel", "Round what is charged", "1");
+    press("Time and travel", "Save time and travel");
+    await vi.waitFor(() => expect(part("Time and travel").getByRole("status").textContent).toBe("Saved"));
+    expect(saveTime).toHaveBeenCalledWith({ round: "1", mileRate: "0.725" });
 
     press("Invoices", "Save invoices");
     await vi.waitFor(() => expect(part("Invoices").getByRole("status").textContent).toBe("Saved"));

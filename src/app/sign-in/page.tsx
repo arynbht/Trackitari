@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { currentUserId } from "@/server/member";
+import { signInStep } from "@/server/member";
 import { afterSignIn, inviteFrom } from "./after";
-import { SignInForm } from "./sign-in-form";
+import { SecondStep, SignInForm } from "./sign-in-form";
 import styles from "./sign-in.module.css";
 
 export const metadata: Metadata = { title: "Sign in" };
 
 export default async function SignInPage({ searchParams }: PageProps<"/sign-in">) {
   const invite = inviteFrom((await searchParams).join);
-  if (await currentUserId()) redirect(afterSignIn(invite));
+  const { step } = await signInStep();
+  if (step === "in") redirect(afterSignIn(invite));
   return (
     <main className={styles.page}>
       <section className={`field ${styles.story}`}>
@@ -26,7 +27,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
         </div>
       </section>
       <section className={styles.form}>
-        <SignInForm invite={invite} />
+        {step === "code" ? <SecondStep invite={invite} /> : <SignInForm invite={invite} />}
       </section>
     </main>
   );

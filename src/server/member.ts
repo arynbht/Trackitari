@@ -1,9 +1,9 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { asUser } from "@/db/client";
+import { asUser, rowsOf } from "@/db/client";
 import { DEMO_USER_ID } from "@/db/demo/cast";
 import { memberships, profiles, workspaces } from "@/db/schema";
 import { env } from "./env";
@@ -21,14 +21,45 @@ export type Member = {
   timezone: string;
 };
 
-export const WORKSPACE_COOKIE = "workspace";
+const WORKSPACE_COOKIE = "workspace";
+
+/**
+ * How far someone has got with signing in. `code` means their email was right and they still owe
+ * the code from their app: nothing may be shown to them yet.
+ */
+export const signInStep = cache(async (): Promise<{ step: "email" | "code" } | { step: "in"; userId: string }> => {
+  if (env.demo) return { step: "in", userId: DEMO_USER_ID };
+  const { data } = await (await supabase()).auth.getClaims();
+  if (!data?.claims.sub) return { step: "email" };
+  const { sub: userId, aal } = data.claims;
+  if (aal !== "aal2" && (await hasSecondStep(userId))) return { step: "code" };
+  return { step: "in", userId };
+});
+
+/** Asked of the database, because what the browser holds could have been changed. */
+async function hasSecondStep(userId: string): Promise<boolean> {
+  const rows = await asUser(userId, (tx) => tx.execute(sql`select private.has_second_step() as has`));
+  return rowsOf<{ has: boolean }>(rows)[0]?.has !== false;
+}
 
 /** Who is signed in, checked against the sign-in server's signature, or null. */
 export const currentUserId = cache(async (): Promise<string | null> => {
-  if (env.demo) return DEMO_USER_ID;
-  const { data } = await (await supabase()).auth.getClaims();
-  return data?.claims.sub ?? null;
+  const signIn = await signInStep();
+  return signIn.step === "in" ? signIn.userId : null;
 });
+
+const A_YEAR = 365 * 24 * 60 * 60;
+
+/** Opens a workspace on this device. `requireMember` checks that the person is in it. */
+export async function rememberWorkspace(id: string): Promise<void> {
+  (await cookies()).set(WORKSPACE_COOKIE, id, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: !env.demo,
+    path: "/",
+    maxAge: A_YEAR,
+  });
+}
 
 /**
  * The signed-in person in the workspace they have open. Sends anyone else to sign in, or to make

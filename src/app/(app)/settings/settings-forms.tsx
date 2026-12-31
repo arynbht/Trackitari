@@ -7,7 +7,8 @@ import { Button } from "@/ui/button";
 import { SelectField, TextField } from "@/ui/field";
 import { Problem } from "@/ui/notice";
 import { useAction } from "@/ui/use-action";
-import { saveBusiness, saveInvoices, saveYou } from "./actions";
+import { mileRateText } from "@/domain/money";
+import { saveBusiness, saveInvoices, saveTime, saveYou } from "./actions";
 import styles from "./settings.module.css";
 
 type Business = NonNullable<Settings["business"]>;
@@ -20,6 +21,7 @@ export function SettingsForms({ profile, business, timeZones, currencies }: Sett
       {business ? (
         <>
           <BusinessForm business={business} timeZones={timeZones} currencies={currencies} />
+          <TimeForm business={business} />
           <InvoiceForm business={business} />
         </>
       ) : null}
@@ -83,6 +85,47 @@ function BusinessForm({ business, timeZones, currencies }: { business: Business 
   );
 }
 
+const STEPS = [
+  ["1", "Never, charge to the minute"],
+  ["5", "Up to 5 minutes"],
+  ["6", "Up to 6 minutes, a tenth of an hour"],
+  ["10", "Up to 10 minutes"],
+  ["15", "Up to 15 minutes"],
+  ["30", "Up to half an hour"],
+  ["60", "Up to an hour"],
+] as const;
+
+function TimeForm({ business }: { business: Business }) {
+  const form = useSettingsForm<{ round: string; mileRate: string }>(
+    {
+      round: String(business.roundMinutes ?? 1),
+      mileRate: business.mileRateTenths === null ? "" : mileRateText(business.mileRateTenths),
+    },
+    saveTime,
+  );
+  return (
+    <Part title="Time and travel" button="Save time and travel" form={form}>
+      <SelectField
+        label="Round what is charged"
+        hint="Each entry on its own. What was worked stays as it was, and so does time already logged. A client can have their own rule."
+        {...form.field("round")}
+      >
+        {STEPS.map(([value, name]) => (
+          <option key={value} value={value}>
+            {name}
+          </option>
+        ))}
+      </SelectField>
+      <TextField
+        label="What a mile pays"
+        inputMode="decimal"
+        hint="For driving added as an expense, such as 0.70."
+        {...form.field("mileRate")}
+      />
+    </Part>
+  );
+}
+
 function InvoiceForm({ business }: { business: Business }) {
   const form = useSettingsForm(
     {
@@ -108,7 +151,10 @@ function InvoiceForm({ business }: { business: Business }) {
 }
 
 /** What one part holds, and how its last save went. "Saved" lasts until something changes. */
-function useSettingsForm<T extends Record<string, string>>(initial: T, save: (values: T) => Promise<Result<unknown>>) {
+function useSettingsForm<T extends Record<string, string>>(
+  initial: T,
+  save: (values: never) => Promise<Result<unknown>>,
+) {
   const [values, setValues] = useState(initial);
   const [saved, setSaved] = useState<T | null>(null);
   const { run, busy, error } = useAction();
@@ -123,7 +169,7 @@ function useSettingsForm<T extends Record<string, string>>(initial: T, save: (va
     }),
     submit: () =>
       run(
-        () => save(values),
+        () => save(values as never),
         () => setSaved(values),
       ),
   };

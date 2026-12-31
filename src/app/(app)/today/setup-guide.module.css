@@ -1,0 +1,71 @@
+.guide {
+  padding: 24px var(--gutter) 28px;
+  background: var(--paper);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.guide ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 40px;
+  margin-top: 8px;
+}
+
+.guide li {
+  display: flex;
+  gap: 11px;
+  align-items: start;
+}
+
+.guide li a {
+  display: inline-block;
+  font-weight: 650;
+}
+
+.guide small {
+  display: block;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.tick {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--edge);
+  border-radius: 6px;
+}
+
+.tick svg {
+  display: block;
+  fill: none;
+  stroke: var(--on-solid);
+  stroke-width: 2.2;
+}
+
+.guide li[data-next] .tick {
+  border-color: var(--rule);
+}
+
+.guide li[data-done] .tick {
+  border-color: var(--solid);
+  background: var(--solid);
+}
+
+@media (max-width: 900px) {
+  .guide ol {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .guide li {
+    align-items: center;
+    min-height: 44px;
+  }
+}

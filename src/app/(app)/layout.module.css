@@ -12,6 +12,17 @@
   color: var(--ink);
 }
 
+.footer .switch {
+  height: 42px;
+  max-width: 240px;
+  padding: 0 10px;
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 650;
+}
+
 .footer form {
   display: flex;
   flex-wrap: wrap;

@@ -22,6 +22,9 @@ const BUSINESS = {
   paymentTermsDays: 14,
   invoicePrefix: "PIKE-",
   invoiceFooter: "Thank you.",
+  roundMinutes: 6,
+  mileRateTenths: 725,
+  claudeNotes: true,
 };
 
 const PERSON = { name: "Jordan Pike", timezone: "America/Chicago", githubLogin: "jordan-pike" };

@@ -79,7 +79,7 @@ async function replaceDrafts(tx: Db, member: Member, date: string, drafts: (type
       target: [suggestions.userId, suggestions.startedAt, suggestions.endedAt],
       set: {
         projectId: sql`excluded.project_id`,
-        note: sql`excluded.note`,
+        note: sql`case when ${suggestions.noteWritten} then ${suggestions.note} else excluded.note end`,
         source: sql`excluded.source`,
         sourceLabel: sql`excluded.source_label`,
       },

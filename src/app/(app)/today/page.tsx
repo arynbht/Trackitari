@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { after } from "next/server";
 import { z } from "zod";
 import { asUser } from "@/db/client";
@@ -10,13 +11,16 @@ import { daysOf } from "@/server/days";
 import { env } from "@/server/env";
 import { freshen } from "@/server/freshen";
 import { requireMember } from "@/server/member";
+import { GUIDE_COOKIE, setupGuide } from "@/server/setup-guide";
 import { openProjects, timerFromAnotherDay } from "@/server/time";
 import { lateInvoices, unbilledByClient } from "@/server/unbilled";
+import { writesNotes } from "@/server/work-note";
 import { PageTop } from "@/ui/page-top";
 import { DayView } from "./day-view";
 import { headline } from "./headline";
 import { OvernightTimer } from "./overnight-timer";
 import { QuickAdd } from "./quick-add";
+import { SetupGuide } from "./setup-guide";
 import styles from "./today.module.css";
 import { UnbilledList } from "./unbilled";
 import { WeekStrip } from "./week-strip";
@@ -32,12 +36,16 @@ export default async function TodayPage({ searchParams }: PageProps<"/today">) {
   const shown = asked.success && asked.data <= today ? asked.data : today;
   const monday = weekStart(shown);
 
-  const { days, projects, unbilled, late, overnight } = await asUser(member.userId, async (tx) => ({
+  const hidden = (await cookies()).get(GUIDE_COOKIE)?.value === member.workspaceId;
+
+  const { days, projects, unbilled, late, overnight, guide, notes } = await asUser(member.userId, async (tx) => ({
     days: await daysOf(tx, member, monday, addDays(monday, 6), now),
     projects: await openProjects(tx, member),
     unbilled: member.canManage ? await unbilledByClient(tx, member.workspaceId) : null,
     late: member.canManage ? await lateInvoices(tx, member.workspaceId, today) : [],
     overnight: await timerFromAnotherDay(tx, member, today),
+    guide: hidden ? null : await setupGuide(tx, member),
+    notes: await writesNotes(tx, member),
   }));
 
   const day = days.find((d) => d.date === shown) ?? { date: shown, blocks: [], commits: [] };
@@ -60,6 +68,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/today">) {
       />
       <QuickAdd date={shown} example={`45m call with ${projects[0]?.clientName.split(" ")[0] ?? "a client"} at 2`} />
       {overnight ? <OvernightTimer date={overnight.workDate} /> : null}
+      {guide ? <SetupGuide steps={guide} /> : null}
       <DayView
         key={shown}
         day={day}
@@ -67,6 +76,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/today">) {
         topRateCents={topRateCents}
         nowMinute={shown === today ? minuteOfDay(now, member.timezone) : null}
         ticking={!env.demo}
+        writesNotes={notes}
       />
       <div className={styles.low}>
         <section>

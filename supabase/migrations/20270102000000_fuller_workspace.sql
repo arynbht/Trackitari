@@ -464,6 +464,20 @@ end $$;
 create trigger guard_report before update on public.daily_reports
   for each row execute function private.guard_report();
 
+-- Signing in ---------------------------------------------------------------------------
+
+-- Whether someone also signs in with a code from an app. Asked for whoever hasn't given one yet.
+create function private.has_second_step() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from auth.mfa_factors f where f.user_id = (select private.uid()) and f.status::text = 'verified'
+  )
+$$;
+grant execute on function private.has_second_step() to trackitari_person;
+
+-- A note someone had written from their commits, so reading the commits again doesn't undo it.
+alter table public.suggestions add column note_written boolean not null default false;
+
 -- The same rules, asked once for a whole query and not again for every row. A year of time has
 -- thousands of rows, and every page adds some of them up.
 create function private.member_of() returns setof uuid
