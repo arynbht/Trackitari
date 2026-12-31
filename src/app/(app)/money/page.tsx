@@ -1,18 +1,19 @@
-import type { Metadata, Route } from "next";
-import Link from "next/link";
+import type { Metadata } from "next";
 import { asUser } from "@/db/client";
 import { formatMoney } from "@/domain/money";
 import { formatMinutes, localDate } from "@/domain/time";
 import { now } from "@/server/clock";
-import { listInvoices, type InvoiceRow } from "@/server/invoices";
+import { listInvoices } from "@/server/invoices";
 import { requireMember } from "@/server/member";
 import { unbilledByClient, type Unbilled } from "@/server/unbilled";
 import { Empty } from "@/ui/notice";
 import { PageTop } from "@/ui/page-top";
 import { DraftButton } from "./draft-button";
 import { DuePicture } from "./due-picture";
+import { InvoiceRows } from "./invoice-rows";
+import { MoneyLinks } from "./money-links";
 import styles from "./money.module.css";
-import { owedHeadline, standing } from "./words";
+import { owedHeadline } from "./words";
 
 export const metadata: Metadata = { title: "Money" };
 
@@ -29,7 +30,7 @@ export default async function MoneyPage() {
   const open = invoices.filter((i) => i.status === "sent" || i.status === "overdue");
   return (
     <main>
-      <PageTop here="/money" {...owedHeadline(invoices, member.currency)}>
+      <PageTop here="/money" {...owedHeadline(invoices, member.currency)} action={<MoneyLinks here="/money" />}>
         {open.length ? <DuePicture rows={open} today={today} currency={member.currency} /> : null}
       </PageTop>
       <section className={styles.ready}>
@@ -42,11 +43,7 @@ export default async function MoneyPage() {
       <section className={styles.all}>
         <h2 className={styles.heading}>Invoices</h2>
         {invoices.length ? (
-          <ul>
-            {invoices.map((invoice) => (
-              <Invoice key={invoice.id} invoice={invoice} today={today} />
-            ))}
-          </ul>
+          <InvoiceRows invoices={invoices} today={today} />
         ) : (
           <Empty>Your invoices will be listed here. Draft the first one from the time above.</Empty>
         )}
@@ -74,22 +71,5 @@ function Ready({ rows, currency }: { rows: Unbilled[]; currency: string }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-function Invoice({ invoice, today }: { invoice: InvoiceRow; today: string }) {
-  const { status, balanceCents, totalCents, currency } = invoice;
-  const partly = balanceCents !== totalCents && balanceCents > 0;
-  return (
-    <li>
-      <Link href={`/money/${invoice.id}` as Route} className={styles.row} data-status={status}>
-        <i style={{ background: `var(--${invoice.color})` }} />
-        <span className={styles.client}>{invoice.clientName}</span>
-        <span className={styles.number}>{invoice.number ?? "Draft"}</span>
-        <span className={styles.standing}>{standing(invoice, today)}</span>
-        <span className={styles.left}>{partly ? `${formatMoney(balanceCents, currency)} left` : ""}</span>
-        <b>{formatMoney(totalCents, currency)}</b>
-      </Link>
-    </li>
   );
 }

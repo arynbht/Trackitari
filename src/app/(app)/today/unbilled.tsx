@@ -1,5 +1,6 @@
 import { formatMoney } from "@/domain/money";
 import type { LateInvoice, Unbilled } from "@/server/unbilled";
+import { DraftButton } from "../money/draft-button";
 import styles from "./unbilled.module.css";
 
 /** Work that is done and on no invoice, and invoices past their date. */
@@ -16,6 +17,9 @@ export function UnbilledList({ rows, late, currency }: { rows: Unbilled[]; late:
                 <i style={{ width: `${(row.cents / most) * 94}%`, background: `var(--${row.color})` }} />
               </span>
               <b>{formatMoney(row.cents, currency)}</b>
+              <DraftButton clientId={row.clientId} clientName={row.clientName} look="text">
+                Draft
+              </DraftButton>
             </li>
           ))}
         </ul>
