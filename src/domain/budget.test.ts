@@ -76,6 +76,9 @@ describe("a budget in hours", () => {
     expect(words({ ...monthly, tasks: [task(2, 0)] })).toBe(
       "Care plan has 1:00 left this month, and is heading 1:00 over.",
     );
+    expect(say({ ...monthly, tasks: [task(2, 0)] }).because).toBe(
+      "The unfinished tasks still need 2:00, by their own estimates, if all of it is done this month.",
+    );
     expect(words({ ...monthly, minutes: 300, tasks: [] })).toBe(
       "Care plan has used 5:00 this month, 1:00 over its 4:00.",
     );
@@ -109,7 +112,7 @@ describe("a fixed price", () => {
   });
 
   test("with nothing logged, and with no usual rate to compare it to", () => {
-    expect(words({ ...price, minutes: 0, tasks: [] })).toBe("Reminder texts is $1,800, and has no time on it yet.");
+    expect(words({ ...price, minutes: 0, tasks: [] })).toBe("Reminder texts is $1,800 with no time on it yet.");
     expect(say({ ...price, minutes: 6000, rateCents: 0, tasks: [] })).toEqual({
       title: "Reminder texts is $1,800 for 100:00 so far.",
       because: undefined,
@@ -137,6 +140,10 @@ test("a finished project is no longer heading anywhere", () => {
   expect(words({ ...finished, budget: { kind: "hours", minutes: 240, every: "month" } })).toBe(
     "Online booking took 37:15.",
   );
+});
+
+test("a finished project nobody worked on says so", () => {
+  expect(words({ finished: true, minutes: 0, allMinutes: 0 })).toBe("Online booking has no time on it.");
 });
 
 test("a client's page hears only about projects that need looking at", () => {

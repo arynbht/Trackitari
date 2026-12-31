@@ -12,6 +12,7 @@ type Props = {
   /** What the time that is left is worth. Null for a budget without hours, or for someone who isn't shown money. */
   restWorth: string | null;
   warnMinutes: number | null;
+  finished: boolean;
 };
 
 /** How much of the client's colour each person's blocks have. */
@@ -22,7 +23,7 @@ const place = (left: number, width: number, tall: number) =>
   ({ "--at": `${left}%`, "--long": `${width}%`, "--tall": tall }) as CSSProperties;
 
 /** The project's hours side by side, week after week, against what was agreed. */
-export function Skyline({ sky, color, limitSays, restWorth, warnMinutes }: Props) {
+export function Skyline({ sky, color, limitSays, restWorth, warnMinutes, finished }: Props) {
   const { ticks, blocks, rest, ahead, limit, warn } = sky;
   return (
     <div className={styles.sky} style={{ "--colour": `var(--${color})` } as CSSProperties}>
@@ -41,7 +42,7 @@ export function Skyline({ sky, color, limitSays, restWorth, warnMinutes }: Props
           <li className={styles.rest} style={place(rest.left, rest.width, YOURS)}>
             <span className={styles.words}>
               <b>{formatMinutes(rest.minutes)}</b>
-              <span>left</span>
+              <span>{finished ? "not used" : "left"}</span>
               {restWorth ? <span className={styles.worth}>worth {restWorth}</span> : null}
             </span>
           </li>

@@ -6,7 +6,7 @@
 
 .acts {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   justify-content: flex-end;
   gap: 10px;
 }
@@ -225,6 +225,7 @@
   }
 
   .acts {
+    flex-wrap: wrap;
     justify-content: flex-start;
   }
 

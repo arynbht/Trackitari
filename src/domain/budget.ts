@@ -130,7 +130,7 @@ function priceHeadline(work: ProjectWork, cents: number, currency: string): Head
   const still = stillToDo(work.tasks);
   const start = work.minutes
     ? `${work.name} is ${price} for ${formatMinutes(work.minutes)} so far`
-    : `${work.name} is ${price}, and has no time on it yet`;
+    : `${work.name} is ${price} with no time on it yet`;
   const whole = work.minutes + still.minutes;
   const covers = work.rateCents
     ? `At ${formatMoney(work.rateCents, currency)} an hour, the price covers ${formatMinutes(Math.floor((cents * 60) / work.rateCents))}.`
@@ -143,8 +143,9 @@ function priceHeadline(work: ProjectWork, cents: number, currency: string): Head
 
 function finishedHeadline(work: ProjectWork, currency: string): Headline {
   const { budget, name } = work;
+  if (!work.allMinutes) return { title: `${name} has no time on it.` };
   const took = `${name} took ${formatMinutes(work.allMinutes)}`;
-  if (budget.kind === "price" && work.allMinutes) {
+  if (budget.kind === "price") {
     return {
       title: `${took} for ${formatMoney(budget.cents, currency)}.`,
       because: `That is ${formatMoney(perHour(budget.cents, work.allMinutes), currency)} an hour.`,
@@ -163,12 +164,15 @@ const tasks = (count: number) => `${count} unfinished ${count === 1 ? "task" : "
 function becauseOf(work: ProjectWork): string | undefined {
   const { minutes, cents, unguessed, past } = stillToDo(work.tasks);
   const unpriced = work.budget.kind === "money" && minutes > 0 && cents === 0;
+  const monthly = "every" in work.budget && work.budget.every === "month";
   const unsure = [
     unguessed ? `${tasks(unguessed)} ${unguessed === 1 ? "has" : "have"} no estimate` : null,
     past ? `${tasks(past)} ${past === 1 ? "is" : "are"} past ${past === 1 ? "its" : "their"} estimate` : null,
   ].filter(Boolean);
   const said = [
-    minutes ? `The unfinished tasks still need ${formatMinutes(minutes)}, by their own estimates.` : null,
+    minutes
+      ? `The unfinished tasks still need ${formatMinutes(minutes)}, by their own estimates${monthly ? ", if all of it is done this month" : ""}.`
+      : null,
     unpriced ? "They have no rate, so what that costs isn't known." : null,
     unsure.length ? `${unsure.join(", and ")}, so it could need more.` : null,
   ].filter(Boolean);

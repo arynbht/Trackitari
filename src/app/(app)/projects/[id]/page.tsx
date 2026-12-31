@@ -175,7 +175,8 @@ function Picture({ work, weeks, warnMinutes, color, currency, own }: PictureProp
     even: own,
   });
   if (!sky) return null;
-  const rest = budget.kind === "hours" && sky.rest && rateCents ? hourlyAmount(sky.rest.minutes, rateCents) : 0;
+  const rest =
+    budget.kind === "hours" && !finished && sky.rest && rateCents ? hourlyAmount(sky.rest.minutes, rateCents) : 0;
   return (
     <Skyline
       sky={sky}
@@ -183,6 +184,7 @@ function Picture({ work, weeks, warnMinutes, color, currency, own }: PictureProp
       limitSays={says}
       restWorth={rest ? formatMoney(rest, currency) : null}
       warnMinutes={warnMinutes}
+      finished={finished}
     />
   );
 }

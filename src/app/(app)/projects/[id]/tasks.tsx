@@ -2,7 +2,7 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { useState } from "react";
+import { useOptimistic, useState } from "react";
 import { formatMoney } from "@/domain/money";
 import { formatDate, formatMinutes } from "@/domain/time";
 import type { TaskRow } from "@/server/tasks";
@@ -82,7 +82,7 @@ export function Tasks({ projectId, tasks, team, currency, canManage, log }: Prop
               currency={currency}
               log={`${log}&task=${task.id}`}
               busy={busy}
-              onFinish={(done) => run(() => finishTask({ id: task.id, done }))}
+              run={run}
               onOpen={canManage ? () => setOpen({ task }) : null}
             />
           ),
@@ -143,13 +143,19 @@ type ItemProps = {
   currency: string;
   log: string;
   busy: boolean;
-  onFinish: (done: boolean) => void;
+  run: ReturnType<typeof useAction>["run"];
   /** Null for a member, who can't change what a task is. */
   onOpen: (() => void) | null;
 };
 
-function TaskItem({ task, currency, log, busy, onFinish, onOpen }: ItemProps) {
+function TaskItem({ task, currency, log, busy, run, onOpen }: ItemProps) {
   const { name, minutes, estimateMinutes, cents, doneOn } = task;
+  const [done, setDone] = useOptimistic(doneOn !== null);
+  const finish = (now: boolean) =>
+    run(() => {
+      setDone(now);
+      return finishTask({ id: task.id, done: now });
+    });
   const over = onOpen && estimateMinutes !== null ? minutes - estimateMinutes : 0;
   return (
     <li className={[styles.task, doneOn ? styles.done : "", onOpen ? "" : styles.own].join(" ")}>
@@ -157,9 +163,9 @@ function TaskItem({ task, currency, log, busy, onFinish, onOpen }: ItemProps) {
         <input
           type="checkbox"
           aria-label={`${name} is finished`}
-          checked={doneOn !== null}
+          checked={done}
           disabled={busy || !task.canFinish}
-          onChange={(event) => onFinish(event.target.checked)}
+          onChange={(event) => finish(event.target.checked)}
         />
       </label>
       <div className={styles.name}>
