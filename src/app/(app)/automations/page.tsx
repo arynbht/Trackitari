@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { asUser } from "@/db/client";
-import { choresHeadline, listAutomations } from "@/server/automations";
+import { choresHeadline, listAutomations } from "@/server/automation-record";
 import { now } from "@/server/clock";
 import { requireMember } from "@/server/member";
 import { PageTop } from "@/ui/page-top";

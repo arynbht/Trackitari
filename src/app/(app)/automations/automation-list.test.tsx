@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
-import type { AutomationRow, Chore, PastRun } from "@/server/automations";
+import type { AutomationRow, Chore, PastRun } from "@/server/automation-record";
 import { saveAutomation, setAutomation, switchAllOff, tryAutomation } from "./actions";
 import { AutomationList } from "./automation-list";
 

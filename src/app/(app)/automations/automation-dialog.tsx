@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { parseMoney } from "@/domain/money";
 import { RULES, sayRule, type Trigger } from "@/domain/rules";
-import type { AutomationRow, Chore } from "@/server/automations";
+import type { AutomationRow, Chore } from "@/server/automation-record";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
 import { SelectField, TextField } from "@/ui/field";

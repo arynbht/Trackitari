@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { RULES, ruleOf, sayRule } from "@/domain/rules";
 import { memberAction } from "@/server/action";
+import { preview } from "@/server/automation-record";
 import * as automations from "@/server/automations";
 import { now } from "@/server/clock";
 
@@ -21,7 +22,7 @@ function asStored({ trigger, action, atLeast }: z.infer<typeof terms>) {
 }
 
 export const tryAutomation = memberAction(terms, (tx, member, input) =>
-  automations.preview(tx, member, { ...asStored(input), id: input.id, dailyLimit: input.dailyLimit }, now()),
+  preview(tx, member, { ...asStored(input), id: input.id, dailyLimit: input.dailyLimit }, now()),
 );
 
 export const saveAutomation = memberAction(terms.extend({ switchOn: z.boolean() }), async (tx, member, input) => {

@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { formatMoney } from "@/domain/money";
 import { RULES, sayRule } from "@/domain/rules";
 import { formatDate } from "@/domain/time";
-import type { AutomationRow, PastRun } from "@/server/automations";
+import type { AutomationRow, PastRun } from "@/server/automation-record";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
 import { Empty, Problem } from "@/ui/notice";
