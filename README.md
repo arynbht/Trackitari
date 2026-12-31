@@ -37,6 +37,9 @@ Some decisions worth a look:
   from the facts by one database view, never stored, so no screen can disagree with another.
 - **A sent invoice can't change.** The database locks it, its lines and the hours on it. An hour can be
   on one live invoice only.
+- **Little is collected.** From GitHub it keeps who committed, when, and the first line of the message.
+  From a calendar it keeps meetings that name a client and skips the rest. From Claude Code it gets a
+  repository's name and the time.
 - **Suggestions are never counted.** Time the app worked out from commits or a calendar earns nothing
   until a person accepts it.
 
@@ -49,6 +52,22 @@ Some decisions worth a look:
 2. In Supabase, turn on email sign-in, and put `{{ .Token }}` in the sign-in email so it carries a code.
 3. Copy `.env.example` to `.env.local` and fill it in.
 4. `pnpm dev`, or deploy to any host that runs Next.js.
+5. Have the host's scheduler call `/api/jobs/nightly` once a night with the header
+   `Authorization: Bearer <CRON_SECRET>`. Vercel does this by itself from `vercel.json`.
+
+### Fill the day from GitHub
+
+Make a [GitHub App](https://github.com/settings/apps/new) with these settings, then copy its values
+into the environment. `.env.example` names them.
+
+- Callback URL: `<your address>/api/github/callback`
+- Webhook URL: `<your address>/api/github`, with a long random secret
+- Repository permission: Contents, read only. Nothing else.
+- Event: Push
+
+Each person puts their GitHub name in Settings. An owner or manager links repositories to projects and
+connects GitHub on the Connections page. The same page connects a calendar and Claude Code, and neither
+needs an account or a key from you.
 
 ## Checks
 

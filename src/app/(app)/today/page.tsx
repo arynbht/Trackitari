@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { after } from "next/server";
 import { z } from "zod";
 import { asUser } from "@/db/client";
 import { dayTotals } from "@/domain/day";
@@ -7,6 +8,7 @@ import { addDays, formatDate, formatMinutes, localDate, minuteOfDay, weekStart }
 import { now as clock } from "@/server/clock";
 import { daysOf } from "@/server/days";
 import { env } from "@/server/env";
+import { freshen } from "@/server/freshen";
 import { requireMember } from "@/server/member";
 import { openProjects, timerFromAnotherDay } from "@/server/time";
 import { lateInvoices, unbilledByClient } from "@/server/unbilled";
@@ -24,6 +26,7 @@ export const metadata: Metadata = { title: "Today" };
 export default async function TodayPage({ searchParams }: PageProps<"/today">) {
   const member = await requireMember();
   const now = clock();
+  after(() => freshen(member, now));
   const today = localDate(now, member.timezone);
   const asked = z.iso.date().safeParse((await searchParams).day);
   const shown = asked.success && asked.data <= today ? asked.data : today;

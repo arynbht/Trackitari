@@ -1,5 +1,6 @@
 /** Turns a day of commits into stretches of time a person can accept. Minutes are after midnight. */
 
+/** A commit, or a sign of life from a coding session, which has no title. */
 export type Commit = {
   projectId: string | null;
   minute: number;
@@ -13,7 +14,7 @@ export type Span = { start: number; end: number };
 
 export type Stretch = Span & {
   projectId: string | null;
-  source: Commit["source"];
+  source: Commit["source"] | "calendar";
   label: string;
   note: string;
 };
@@ -75,9 +76,23 @@ function leftOf(whole: Span, claimed: Span[]): Span[] {
 }
 
 function about(session: Session) {
-  const [{ projectId, source, place }] = session;
-  const count = `${session.length} ${session.length === 1 ? "commit" : "commits"}`;
-  return { projectId, source, label: place ? `${count} to ${place}` : count, note: noteFrom(session) };
+  const [{ projectId, place }] = session;
+  const commits = session.filter((event) => event.source === "github").length;
+  if (!commits) {
+    return {
+      projectId,
+      source: "claude_code" as const,
+      label: place ? `Claude Code in ${place}` : "Claude Code",
+      note: "",
+    };
+  }
+  const count = `${commits} ${commits === 1 ? "commit" : "commits"}`;
+  return {
+    projectId,
+    source: "github" as const,
+    label: place ? `${count} to ${place}` : count,
+    note: noteFrom(session),
+  };
 }
 
 /** The titles, each once, as many whole ones as fit. */

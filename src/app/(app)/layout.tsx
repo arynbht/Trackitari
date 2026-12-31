@@ -12,6 +12,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <footer className={styles.footer}>
         <b>{member.workspaceName}</b>
         <Link href="/settings">Settings</Link>
+        <Link href="/connections">Connections</Link>
         <Link href="/team">Team</Link>
         {member.canManage ? <Link href="/automations">Automations</Link> : null}
         {env.demo ? (

@@ -472,6 +472,17 @@ create table public.device_tokens (
   created_at timestamptz not null default now()
 );
 
+-- The private address of one person's calendar. Only they can read it.
+create table public.calendar_feeds (
+  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  url text not null check (url like 'https://%' and length(url) <= 2000),
+  last_synced_at timestamptz,
+  problem text not null default '',
+  created_at timestamptz not null default now(),
+  primary key (workspace_id, user_id)
+);
+
 -- History nobody can edit --------------------------------------------------------------
 
 create table public.audit_log (
@@ -779,7 +790,7 @@ begin
     execute format('create policy "I delete mine" on public.%I for delete to authenticated using (private.is_member(workspace_id) and (user_id = (select auth.uid()) or private.can_manage(workspace_id)))', t);
   end loop;
   -- Raw activity is private to the person, managers included.
-  foreach t in array array['activity_events', 'suggestions', 'device_tokens'] loop
+  foreach t in array array['activity_events', 'suggestions', 'device_tokens', 'calendar_feeds'] loop
     execute format('create policy "only mine" on public.%I for all to authenticated using (user_id = (select auth.uid()) and private.is_member(workspace_id)) with check (user_id = (select auth.uid()) and private.is_member(workspace_id))', t);
   end loop;
 end $$;
@@ -814,6 +825,20 @@ begin
 end $$;
 create trigger guard_entry before insert or update on public.time_entries
   for each row execute function private.guard_entry();
+
+-- Whose GitHub installation a repository is on is only written after GitHub has said so. Anyone who
+-- could set it themselves could read the commits of a stranger's repository.
+create function private.guard_repo() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if (select auth.uid()) is null then return new; end if;
+  if tg_op = 'INSERT' and new.installation_id is not null
+    or tg_op = 'UPDATE' and (new.installation_id, new.full_name) is distinct from (old.installation_id, old.full_name) then
+    raise exception 'Connect the repository through GitHub.' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+create trigger guard_repo before insert or update on public.repos
+  for each row execute function private.guard_repo();
 
 -- The rate comes from the most exact place that has one, whatever the app sends for a member.
 create function private.rate_for(person uuid, project uuid) returns bigint

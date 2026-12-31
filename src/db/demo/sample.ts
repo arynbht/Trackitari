@@ -101,6 +101,7 @@ export async function fillSample(db: Db): Promise<void> {
       values (${id}, ${email}, ${JSON.stringify({ name })}::jsonb)`);
   }
   await db.update(t.profiles).set({ timezone: TZ });
+  await db.update(t.profiles).set({ githubLogin: "jordan-pike" }).where(eq(t.profiles.id, DEMO_USER_ID));
   await db.insert(t.workspaces).values({
     id: ws,
     name: "Pike Software",

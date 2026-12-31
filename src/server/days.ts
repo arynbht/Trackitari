@@ -6,8 +6,6 @@ import { overlapWith, type Block, type DayBlocks } from "@/domain/day";
 import { addDays, formatClock, instantAt, localDate, minuteOfDay } from "@/domain/time";
 import type { Member } from "./member";
 
-const COMMIT_SOURCES = ["github", "claude_code"];
-
 type ProjectRow = typeof projects.$inferSelect | null;
 type ClientRow = typeof clients.$inferSelect | null;
 
@@ -32,7 +30,7 @@ export async function daysOf(tx: Db, member: Member, from: string, to: string, n
     const day = days.get(localDate(event.happenedAt, member.timezone));
     if (!day) continue;
     const start = minuteOfDay(event.happenedAt, member.timezone);
-    if (COMMIT_SOURCES.includes(event.source)) day.commits.push(start);
+    if (event.source === "github") day.commits.push(start);
     if (event.source !== "calendar" || !event.endedAt || event.happenedAt <= now) continue;
     const minutes = length(event.happenedAt, event.endedAt);
     if (overlapWith(day.blocks, start, minutes)) continue;
