@@ -1,12 +1,16 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useRouter } from "next/navigation";
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import type { ClientSummary } from "@/server/clients";
+import { saveProject } from "../projects/actions";
 import { saveClient } from "./actions";
 import { ClientDialog } from "./client-dialog";
 import { ClientList } from "./client-list";
 
+vi.mock("next/navigation", async () => (await import("@test/address")).navigation());
 vi.mock("./actions", () => ({ saveClient: vi.fn(async () => ({ ok: true, data: "new" })) }));
+vi.mock("../projects/actions", () => ({ saveProject: vi.fn(async () => ({ ok: true, data: "p9" })) }));
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -16,6 +20,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  window.history.replaceState(null, "", "/clients");
 });
 
 const harbor: ClientSummary = {
@@ -83,6 +88,8 @@ describe("adding and changing a client", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add a client" }));
     type("Name", "Marsh Bakery");
     type("Hourly rate", "1,250.50");
+    type("Round time up to", "15");
+    fireEvent.click(screen.getByLabelText("Every entry needs a note"));
     fireEvent.click(screen.getByLabelText("Coral"));
     fireEvent.click(screen.getByRole("button", { name: "Add client" }));
     await vi.waitFor(() =>
@@ -94,6 +101,8 @@ describe("adding and changing a client", () => {
         color: "coral",
         rate: "1,250.50",
         paymentDays: "",
+        roundMinutes: "15",
+        noteRequired: true,
         firstProject: "",
       }),
     );
@@ -122,12 +131,56 @@ describe("adding and changing a client", () => {
           color: "sky",
           rateCents: 9550,
           paymentTermsDays: 14,
+          roundMinutes: 1,
+          noteRequired: true,
         }}
       />,
     );
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Harbor Dental");
     expect((screen.getByLabelText("Hourly rate") as HTMLInputElement).value).toBe("95.5");
     expect((screen.getByLabelText("Sky") as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText("Round time up to") as HTMLSelectElement).value).toBe("1");
+    expect((screen.getByLabelText("Every entry needs a note") as HTMLInputElement).checked).toBe(true);
     expect(screen.queryByLabelText("First project")).toBeNull();
+  });
+});
+
+describe("an address that asks for something new", () => {
+  const open = (what: string, clients = [harbor], canManage = true) => {
+    window.history.replaceState(null, "", `/clients?new=${what}`);
+    show(clients, canManage);
+  };
+  const title = () => screen.queryByRole("dialog")?.querySelector("h2")?.textContent;
+
+  test("opens the client window, and closing it clears the address", () => {
+    open("client");
+    expect(title()).toBe("Add a client");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(window.location.pathname + window.location.search).toBe("/clients");
+    expect(title()).toBeUndefined();
+  });
+
+  test("opens the project window with the clients to choose from, then goes to the new project", async () => {
+    open("project", [harbor, old]);
+    expect(title()).toBe("Add a project");
+    const names = [...(screen.getByLabelText("Client") as HTMLSelectElement).options].map((option) => option.text);
+    expect(names).toEqual(["Choose one", "Harbor Dental"]);
+    fireEvent.change(screen.getByLabelText("Client"), { target: { value: "a1" } });
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Recall emails" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add project" }));
+    await vi.waitFor(() => expect(useRouter().replace).toHaveBeenCalledWith("/projects/p9"));
+    expect(saveProject).toHaveBeenCalledWith(expect.objectContaining({ clientId: "a1", name: "Recall emails" }));
+  });
+
+  test("with no client yet, a project asks for one first", () => {
+    open("project", []);
+    fireEvent.click(screen.getByRole("button", { name: "Add a client" }));
+    expect(title()).toBe("Add a client");
+    expect(window.location.search).toBe("?new=client");
+  });
+
+  test("opens nothing for a member", () => {
+    open("client", [harbor], false);
+    expect(title()).toBeUndefined();
   });
 });

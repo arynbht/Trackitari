@@ -1,174 +1,150 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import type { Route } from "next";
+import Link from "next/link";
+import { useState } from "react";
+import { budgetWarning, standingOf, type ProjectWork } from "@/domain/budget";
 import { formatMoney } from "@/domain/money";
 import { formatMinutes } from "@/domain/time";
-import type { ClientDetails, ProjectSummary } from "@/server/projects";
+import type { ProjectSummary } from "@/server/projects";
 import { Button } from "@/ui/button";
-import { Empty, Problem } from "@/ui/notice";
-import { ClientDialog } from "../client-dialog";
-import { setArchived } from "./actions";
+import { Empty } from "@/ui/notice";
+import parts from "../_parts/parts.module.css";
+import { Section } from "../_parts/section";
+import { ProjectDialog } from "../project-dialog";
 import styles from "./client.module.css";
-import { ProjectDialog } from "./project-dialog";
 
-type Props = { client: ClientDetails; projects: ProjectSummary[]; currency: string; canManage: boolean };
+export type ProjectLine = { project: ProjectSummary; work: ProjectWork };
 
-/** The window that is open: the client's, a new project's, or one project's by its id. */
-type Open = { kind: "client" } | { kind: "new" } | { kind: "project"; id: string } | null;
+type Props = { clientId: string; projects: ProjectLine[]; currency: string; canManage: boolean };
 
-export function ProjectRows({ client, projects, currency, canManage }: Props) {
-  const [open, setOpen] = useState<Open>(null);
-  const [showArchived, setShowArchived] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, startSaving] = useTransition();
-  const shown = projects.filter((project) => showArchived || !project.archived);
-  const editing = open?.kind === "project" ? projects.find((project) => project.id === open.id) : undefined;
-  const close = () => setOpen(null);
-  const addButton = (label: string) =>
+/** How many archived projects stay in sight. More than that wait until they are asked for. */
+const FEW = 2;
+
+export function ProjectRows({ clientId, projects, currency, canManage }: Props) {
+  const [adding, setAdding] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const archived = projects.filter(({ project }) => project.archived).length;
+  const shown = projects.filter(({ project }) => !project.archived || archived <= FEW || showAll);
+  const add = (label: string, look: "main" | "text") =>
     canManage ? (
-      <Button look="main" onClick={() => setOpen({ kind: "new" })}>
+      <Button look={look} onClick={() => setAdding(true)}>
         {label}
       </Button>
     ) : null;
 
-  const archive = (id: string, archived: boolean) =>
-    startSaving(async () => {
-      const result = await setArchived({ id, archived });
-      setError(result.ok ? null : result.error);
-    });
-
   return (
-    <section className={styles.sheet}>
-      <div className={styles.head}>
-        <h2>Projects</h2>
-        {canManage ? (
-          <div className={styles.headActions}>
-            <Button onClick={() => setOpen({ kind: "client" })}>Change client</Button>
-            {projects.length ? addButton("Add a project") : null}
-          </div>
-        ) : null}
-      </div>
-      <Problem>{error}</Problem>
-      {shown.length ? (
+    <Section title="Projects" action={projects.length ? add("Add a project", "text") : null}>
+      {projects.length ? (
         <ul>
-          {shown.map((project) => (
-            <ProjectRow key={project.id} project={project} client={client} currency={currency} showMoney={canManage}>
-              {canManage ? (
-                <span className={styles.actions}>
-                  <Button
-                    look="text"
-                    aria-label={`Change ${project.name}`}
-                    onClick={() => setOpen({ kind: "project", id: project.id })}
-                  >
-                    Change
-                  </Button>
-                  <Button
-                    look="text"
-                    aria-label={`${project.archived ? "Bring back" : "Archive"} ${project.name}`}
-                    disabled={saving}
-                    onClick={() => archive(project.id, !project.archived)}
-                  >
-                    {project.archived ? "Bring back" : "Archive"}
-                  </Button>
-                </span>
-              ) : null}
-            </ProjectRow>
+          {shown.map((line) => (
+            <ProjectRow key={line.project.id} {...line} currency={currency} canManage={canManage} />
           ))}
         </ul>
-      ) : projects.length ? (
-        <p className={styles.none}>Every project here is archived.</p>
       ) : (
-        <Empty action={addButton("Add your first project")}>
+        <Empty action={add("Add your first project", "main")}>
           {canManage
             ? "Time is logged against a project, so add one."
             : "An owner or a manager adds projects. None are here yet."}
         </Empty>
       )}
-      {projects.some((project) => project.archived) ? (
-        <Button look="text" className={styles.toggle} onClick={() => setShowArchived(!showArchived)}>
-          {showArchived ? "Hide archived" : "Show archived"}
+      {archived > FEW ? (
+        <Button look="text" className={parts.more} onClick={() => setShowAll(!showAll)}>
+          {showAll ? "Hide archived projects" : `Show ${archived} archived projects`}
         </Button>
       ) : null}
-      <ClientDialog open={open?.kind === "client"} onClose={close} client={client} />
-      <ProjectDialog
-        open={open?.kind === "new" || editing !== undefined}
-        onClose={close}
-        clientId={client.id}
-        project={editing}
-      />
-    </section>
+      <ProjectDialog open={adding} onClose={() => setAdding(false)} client={clientId} />
+    </Section>
   );
 }
 
-type RowProps = {
-  project: ProjectSummary;
-  client: ClientDetails;
-  currency: string;
-  showMoney: boolean;
-  children: React.ReactNode;
-};
+type RowProps = ProjectLine & { currency: string; canManage: boolean };
 
-function ProjectRow({ project, client, currency, showMoney, children }: RowProps) {
-  const rate =
-    project.rateCents !== null
-      ? `${formatMoney(project.rateCents, currency)} an hour`
-      : client.rateCents !== null
-        ? "At the client's rate"
-        : "At your usual rate";
-  const facts = [
-    project.billable ? (showMoney ? rate : null) : "Not billable",
-    project.archived ? "Archived" : null,
-  ].filter(Boolean);
-
+function ProjectRow({ project, work, currency, canManage }: RowProps) {
+  const facts = [project.code, canManage ? bills(project, work, currency) : "", project.archived ? "archived" : ""];
+  const name = (
+    <div className={styles.who}>
+      <Link href={`/projects/${project.id}` as Route}>{project.name}</Link>
+      <small>{sentence(facts.filter(Boolean).join(", "))}</small>
+    </div>
+  );
+  if (!canManage) {
+    return (
+      <li className={`${styles.project} ${styles.own}`}>
+        {name}
+        <div className={styles.right}>
+          <b>{formatMinutes(work.allMinutes)}</b>
+          <small>logged by you</small>
+        </div>
+      </li>
+    );
+  }
+  const { amount, of } = usedOf(work, currency);
   return (
-    <li className={styles.row}>
-      <span className={styles.who}>
-        <b>{project.name}</b>
-        {facts.length ? <small>{facts.join(", ")}</small> : null}
-        {project.repos.map((name) => (
-          <small key={name}>{name}</small>
-        ))}
-      </span>
-      {showMoney ? (
-        <Budget minutes={project.minutes} budget={project.budgetMinutes} color={client.color} />
-      ) : (
-        <OwnHours minutes={project.minutes} budget={project.budgetMinutes} />
-      )}
-      {project.unbilledCents !== null && showMoney ? (
-        <span className={styles.unbilled}>
-          <b>{formatMoney(project.unbilledCents, currency)}</b> not billed
-        </span>
-      ) : null}
-      {children}
+    <li className={styles.project}>
+      {name}
+      <div className={styles.middle}>
+        <Middle work={work} currency={currency} />
+      </div>
+      <div className={styles.right}>
+        <b>{amount}</b>
+        <small>{of}</small>
+      </div>
+      <div className={`${styles.right} ${styles.money}`}>
+        <b>{formatMoney(project.unbilledCents ?? 0, currency)}</b>
+        <small>not billed</small>
+      </div>
     </li>
   );
 }
 
-function Budget({ minutes, budget, color }: { minutes: number; budget: number | null; color: string }) {
-  if (budget === null) return <span className={styles.budget}>{formatMinutes(minutes)} logged</span>;
-  const over = minutes - budget;
-  return (
-    <span className={styles.budget}>
-      <span className={styles.track} data-bar aria-hidden="true">
-        <i style={{ width: `${Math.min(100, (minutes / budget) * 100)}%`, background: `var(--${color})` }} />
-      </span>
-      <span>
-        {formatMinutes(minutes)} of {formatMinutes(budget)}
-        {over > 0 ? (
-          <>
-            , <em>{formatMinutes(over)} over</em>
-          </>
-        ) : null}
-      </span>
-    </span>
-  );
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** How it bills, in a few words. */
+function bills(
+  { billable, fixedCents, budgetEvery }: ProjectSummary,
+  { budget, rateCents }: ProjectWork,
+  currency: string,
+) {
+  if (fixedCents !== null) return "fixed price";
+  const rate = billable ? (rateCents ? `${formatMoney(rateCents, currency)} an hour` : "no rate yet") : "not billable";
+  return budget.kind !== "none" && budgetEvery === "month" ? `${rate}, repeats monthly` : rate;
 }
 
-/** A member sees only their own time, so a bar against the whole budget would mislead. */
-function OwnHours({ minutes, budget }: { minutes: number; budget: number | null }) {
+function usedOf(work: ProjectWork, currency: string): { amount: string; of: string } {
+  const { budget, finished, minutes, allMinutes } = work;
+  if (finished) return { amount: formatMinutes(allMinutes), of: "worked" };
+  if (budget.kind === "price") return { amount: formatMoney(budget.cents, currency), of: "agreed" };
+  const standing = standingOf(work, currency);
+  if (!standing) return { amount: formatMinutes(minutes), of: "logged" };
+  const { limit, left, say, when } = standing;
+  return { amount: say(limit - left), of: `of ${say(limit)} ${when ? "a month" : "agreed"}` };
+}
+
+/** The budget as a bar, or what there is to say when there is none to fill. */
+function Middle({ work, currency }: { work: ProjectWork; currency: string }) {
+  const { budget, finished, minutes } = work;
+  const standing = standingOf(work, currency);
+  if (budget.kind === "price" && !finished) {
+    return (
+      <span className={styles.words}>{minutes ? `${formatMinutes(minutes)} put in so far` : "Not started yet"}</span>
+    );
+  }
+  if (!standing) return null;
+  const { left, limit, say } = standing;
+  if (finished) {
+    if ("every" in budget && budget.every === "month") return null;
+    const under = `Came in under its ${say(limit)}`;
+    return <span className={styles.words}>{left < 0 ? `Went ${say(-left)} over its ${say(limit)}` : under}</span>;
+  }
+  const warning = budgetWarning(work, currency);
+  const used = Math.min(100, ((limit - left) / limit) * 100);
   return (
-    <span className={styles.budget}>
-      You have logged {formatMinutes(minutes)}.{budget === null ? null : ` The budget is ${formatMinutes(budget)}.`}
-    </span>
+    <>
+      <div className={styles.meter} data-bar data-over={left < 0 || undefined} aria-hidden="true">
+        <i style={{ width: `${used}%` }} />
+      </div>
+      {warning ? <small className={styles.late}>{sentence(warning.slice(work.name.length + 4, -1))}</small> : null}
+    </>
   );
 }

@@ -1,23 +1,15 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useId, useState } from "react";
+import type { ClientDetails } from "@/server/projects";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
-import { TextField } from "@/ui/field";
+import { SelectField, TextField } from "@/ui/field";
 import { Problem } from "@/ui/notice";
+import { useAction } from "@/ui/use-action";
+import parts from "./_parts/parts.module.css";
 import { saveClient } from "./actions";
 import styles from "./clients.module.css";
-
-/** A client as it is now, for changing it. */
-type EditableClient = {
-  id: string;
-  name: string;
-  email: string;
-  address: string;
-  color: string;
-  rateCents: number | null;
-  paymentTermsDays: number | null;
-};
 
 const COLORS = [
   { value: "sun", label: "Yellow" },
@@ -28,7 +20,9 @@ const COLORS = [
   { value: "sand", label: "Sand" },
 ];
 
-type Props = { open: boolean; onClose: () => void; client?: EditableClient };
+type Props = { open: boolean; onClose: () => void; client?: ClientDetails };
+
+const STEPS = [5, 6, 10, 15, 30, 60];
 
 /** Adds a client, or changes `client` when one is given. */
 export function ClientDialog({ open, onClose, client }: Props) {
@@ -39,18 +33,32 @@ export function ClientDialog({ open, onClose, client }: Props) {
   );
 }
 
-function ClientForm({ client, onDone }: { client?: EditableClient; onDone: () => void }) {
-  const [fields, setFields] = useState(() => ({
-    name: client?.name ?? "",
-    email: client?.email ?? "",
-    address: client?.address ?? "",
-    color: client?.color ?? "sun",
-    rate: client?.rateCents == null ? "" : String(client.rateCents / 100),
-    paymentDays: client?.paymentTermsDays?.toString() ?? "",
-    firstProject: "",
-  }));
-  const [error, setError] = useState<string | null>(null);
-  const [saving, startSaving] = useTransition();
+/** A client nothing has been agreed with yet. */
+const NEW: Omit<ClientDetails, "id" | "noteRequired"> = {
+  name: "",
+  email: "",
+  address: "",
+  color: "sun",
+  rateCents: null,
+  paymentTermsDays: null,
+  roundMinutes: null,
+};
+
+const fieldsOf = ({ name, email, address, color, rateCents, paymentTermsDays, roundMinutes }: typeof NEW) => ({
+  name,
+  email,
+  address,
+  color,
+  rate: rateCents === null ? "" : String(rateCents / 100),
+  paymentDays: paymentTermsDays?.toString() ?? "",
+  roundMinutes: roundMinutes?.toString() ?? "",
+  firstProject: "",
+});
+
+function ClientForm({ client, onDone }: { client?: ClientDetails; onDone: () => void }) {
+  const [fields, setFields] = useState(() => fieldsOf(client ?? NEW));
+  const [noteRequired, setNoteRequired] = useState(client?.noteRequired ?? false);
+  const { run, busy, error } = useAction();
   const addressId = useId();
 
   const field = (name: keyof typeof fields) => ({
@@ -58,20 +66,13 @@ function ClientForm({ client, onDone }: { client?: EditableClient; onDone: () =>
     onChange: (event: { target: { value: string } }) => setFields({ ...fields, [name]: event.target.value }),
   });
 
-  const save = () =>
-    startSaving(async () => {
-      const result = await saveClient({ id: client?.id ?? null, ...fields });
-      if (result.ok) onDone();
-      else setError(result.error);
-    });
-
   return (
     <form
       className={styles.form}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        save();
+        run(() => saveClient({ id: client?.id ?? null, ...fields, noteRequired }), onDone);
       }}
     >
       <TextField label="Name" required maxLength={160} {...field("name")} />
@@ -102,6 +103,23 @@ function ClientForm({ client, onDone }: { client?: EditableClient; onDone: () =>
       <p className={styles.aside}>
         Leave the rate or the days empty to use your usual ones.{client ? " Time already logged keeps its rate." : null}
       </p>
+      <SelectField
+        label="Round time up to"
+        hint="Only what they are charged is rounded. Your own hours stay as they were."
+        {...field("roundMinutes")}
+      >
+        <option value="">The same as everyone else</option>
+        <option value="1">Never round</option>
+        {STEPS.map((step) => (
+          <option key={step} value={step}>
+            {step === 60 ? "1 hour" : `${step} minutes`}
+          </option>
+        ))}
+      </SelectField>
+      <label className={parts.check}>
+        <input type="checkbox" checked={noteRequired} onChange={(event) => setNoteRequired(event.target.checked)} />
+        Every entry needs a note
+      </label>
       {client ? null : (
         <TextField
           label="First project"
@@ -113,7 +131,7 @@ function ClientForm({ client, onDone }: { client?: EditableClient; onDone: () =>
       )}
       <Problem>{error}</Problem>
       <div>
-        <Button look="main" type="submit" disabled={saving}>
+        <Button look="main" type="submit" disabled={busy}>
           {client ? "Save client" : "Add client"}
         </Button>
       </div>
