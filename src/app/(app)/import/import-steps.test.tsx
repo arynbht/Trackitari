@@ -153,6 +153,13 @@ describe("bringing in a file", () => {
     expect(previewRows).not.toHaveBeenCalled();
   });
 
+  test("a file with the day written first that is too big to send is refused before any check", async () => {
+    show();
+    choose([HEAD, ...Array.from({ length: 600 }, () => `20/12/2026,A,B,${"x".repeat(1900)},1`)]);
+    expect((await screen.findByRole("alert")).textContent).toContain("too big to bring in");
+    expect(previewRows).not.toHaveBeenCalled();
+  });
+
   test("says it is checking while the check is on its way", async () => {
     vi.mocked(previewRows).mockReturnValue(new Promise(() => {}));
     show();

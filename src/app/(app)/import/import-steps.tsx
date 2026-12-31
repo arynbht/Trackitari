@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { parseCsv } from "@/domain/csv";
-import { guessColumns, readRows } from "@/domain/import-rows";
+import { guessColumns, readRows, type ReadRow } from "@/domain/import-rows";
 import type { ClientNames } from "@/server/imports";
 import { Problem } from "@/ui/notice";
 import { CheckStep, type Chosen } from "./check-step";
@@ -14,6 +14,8 @@ const MOST_ROWS = 5000;
 const MOST_BYTES_SENT = 900_000;
 const MOST_FILE_BYTES = 2_000_000;
 const TOO_BIG = "This file is too big to bring in at once. Split it into smaller files and bring in each one.";
+
+const bytesOf = (rows: ReadRow[]) => new Blob([JSON.stringify(rows)]).size;
 
 /** The file's cells and columns. Throws with what is wrong with it, in words for the person. */
 async function openFile(file: File): Promise<Chosen> {
@@ -29,7 +31,9 @@ async function openFile(file: File): Promise<Chosen> {
   if (rows.length > MOST_ROWS) {
     throw new Error(`A file can bring in at most 5,000 rows, and this one has ${rows.length.toLocaleString("en-US")}.`);
   }
-  if (new Blob([JSON.stringify(rows)]).size > MOST_BYTES_SENT) throw new Error(TOO_BIG);
+  // Which way round the dates are isn't settled yet, and a date read the wrong way shrinks its row to a problem.
+  const dayFirstRows = readRows(cells, columns, { dayFirst: true });
+  if ([rows, dayFirstRows].some((read) => bytesOf(read) > MOST_BYTES_SENT)) throw new Error(TOO_BIG);
   return { name: file.name, cells, columns };
 }
 
