@@ -1,0 +1,81 @@
+.list {
+  padding: 18px var(--gutter) 32px;
+  background: var(--paper);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 18px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--band);
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+.client {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+.client input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--deep);
+}
+
+.client b {
+  font-weight: 650;
+}
+
+.swatch {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 3px;
+}
+
+.amount {
+  font-weight: 650;
+  text-align: right;
+}
+
+/* Lines up under the client's name, past the checkbox and the colour. */
+.looks {
+  grid-column: 1 / -1;
+  padding-left: 68px;
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.looks a {
+  display: inline-block;
+  padding: 3px 0;
+}
+
+.go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+@media (max-width: 760px) {
+  .looks {
+    padding-left: 0;
+  }
+
+  .looks a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

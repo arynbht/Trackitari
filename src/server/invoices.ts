@@ -17,6 +17,7 @@ import { hourlyAmount } from "@/domain/money";
 import { addDays, daysBetween, localDate } from "@/domain/time";
 import { Refusal } from "./action";
 import type { Member } from "./member";
+import { isApproved } from "./unbilled";
 
 type Invoice = typeof invoices.$inferSelect;
 type NewLine = typeof invoiceLines.$inferInsert;
@@ -66,6 +67,7 @@ async function unbilledWork(tx: Db, clientId: string) {
         eq(timeEntries.billable, true),
         sql`${timeEntries.minutes} is not null`,
         isNull(billedTime.id),
+        isApproved,
       ),
     )
     .orderBy(asc(projects.name), asc(timeEntries.workDate), asc(timeEntries.startedAt), asc(timeEntries.id))

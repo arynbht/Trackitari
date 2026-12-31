@@ -4,6 +4,7 @@ import type { Db } from "@/db/client";
 import { profiles, workspaces } from "@/db/schema";
 import { Refusal } from "./action";
 import type { Member } from "./member";
+import { priceUnpriced } from "./rates";
 
 export type ProfileSettings = { name: string; timezone: string; githubLogin: string };
 
@@ -59,12 +60,11 @@ async function businessOf(tx: Db, workspaceId: string) {
 export async function saveWorkspace(tx: Db, member: Member, input: Partial<WorkspaceSettings>): Promise<void> {
   if (input.timezone !== undefined) refuseUnknownTimeZone(input.timezone);
   if (input.currency !== undefined) refuseUnknownCurrency(input.currency);
-  const changed = await tx
-    .update(workspaces)
-    .set(input)
-    .where(eq(workspaces.id, member.workspaceId))
-    .returning({ id: workspaces.id });
+  const mine = eq(workspaces.id, member.workspaceId);
+  const [before] = await tx.select({ rateCents: workspaces.defaultRateCents }).from(workspaces).where(mine);
+  const changed = await tx.update(workspaces).set(input).where(mine).returning({ id: workspaces.id });
   if (!changed.length) throw new Refusal("Only an owner can change the business and invoice settings.");
+  await priceUnpriced(tx, member.workspaceId, before?.rateCents, input.defaultRateCents);
 }
 
 export async function saveProfile(tx: Db, member: Member, input: ProfileSettings): Promise<void> {

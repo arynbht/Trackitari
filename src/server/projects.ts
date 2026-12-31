@@ -7,6 +7,8 @@ import { parseMoney } from "@/domain/money";
 import { Refusal } from "./action";
 import { now } from "./clock";
 import type { Member } from "./member";
+import { isApproved } from "./unbilled";
+import { priceUnpriced } from "./rates";
 
 export type ClientDetails = {
   id: string;
@@ -84,7 +86,7 @@ async function timeByProject(tx: Db, workspaceId: string, clientId: string) {
       minutes: sql<number>`sum(${timeEntries.minutes})`.mapWith(Number),
       unbilledCents: sql<number>`coalesce(
         sum(round(${timeEntries.minutes}::numeric * ${timeEntries.rateCents} / 60))
-          filter (where ${timeEntries.billable} and ${billedTime.timeEntryId} is null),
+          filter (where ${timeEntries.billable} and ${billedTime.timeEntryId} is null and ${isApproved}),
         0
       )`.mapWith(Number),
     })
@@ -169,12 +171,14 @@ export async function saveProject(tx: Db, member: Member, input: ProjectInput): 
     if (!added) throw new Error("The project was not saved");
     return added.id;
   }
+  const [before] = await tx.select({ rateCents: projects.rateCents }).from(projects).where(eq(projects.id, id));
   const changed = await tx
     .update(projects)
     .set(details)
     .where(and(eq(projects.id, id), eq(projects.clientId, clientId), eq(projects.workspaceId, member.workspaceId)))
     .returning({ id: projects.id });
   if (!changed.length) throw new Refusal("That project can't be changed. Reload the page.");
+  await priceUnpriced(tx, member.workspaceId, before?.rateCents, details.rateCents);
   return id;
 }
 

@@ -232,18 +232,13 @@ describe("reading estimates", () => {
 });
 
 describe("starting the project", () => {
-  test("an accepted estimate makes a project with its title and its hours as the budget", async () => {
+  test("an accepted estimate makes a project with its title, its rate, and its hours as the budget", async () => {
     const { ws, start, stored, projectsNamed, answered } = await setUp();
-    const id = await answered(true, {
-      lines: [
-        { description: "Design", minutes: 90, rateCents: 11000 },
-        { description: "Build", minutes: 600, rateCents: 11000 },
-        { description: "Domain name", amountCents: 2500 },
-      ],
-    });
+    const hours = [90, 600].map((minutes) => ({ description: "Work", minutes, rateCents: 11000 }));
+    const id = await answered(true, { lines: [...hours, { description: "Domain name", amountCents: 2500 }] });
     const projectId = await start(id);
     expect(await projectsNamed("Booking page")).toMatchObject([
-      { id: projectId, clientId: ws.clientId, budgetMinutes: 690 },
+      { id: projectId, clientId: ws.clientId, budgetMinutes: 690, rateCents: 11000 },
     ]);
     expect((await stored(id)).projectId).toBe(projectId);
   });
@@ -256,10 +251,13 @@ describe("starting the project", () => {
     expect(await projectsNamed("Booking page")).toHaveLength(1);
   });
 
-  test("an estimate of fixed amounts makes a project with no budget", async () => {
+  test("several rates leave the client's usual one, and fixed amounts give no budget", async () => {
     const { start, projectsNamed, answered } = await setUp();
-    await start(await answered(true, { lines: [{ description: "Logo", amountCents: 50000 }] }));
-    expect(await projectsNamed("Booking page")).toMatchObject([{ budgetMinutes: null }]);
+    const lines = [11000, 9000].map((rateCents) => ({ description: "Work", minutes: 60, rateCents }));
+    await start(await answered(true, { title: "Two", lines }));
+    await start(await answered(true, { title: "Logo", lines: [{ description: "Logo", amountCents: 50000 }] }));
+    expect(await projectsNamed("Two")).toMatchObject([{ budgetMinutes: 120, rateCents: null }]);
+    expect(await projectsNamed("Logo")).toMatchObject([{ budgetMinutes: null, rateCents: null }]);
   });
 
   test("an estimate the client hasn't accepted starts nothing", async () => {
@@ -294,13 +292,13 @@ describe("who can reach an estimate", () => {
       expect(await as((tx) => listEstimates(tx, who))).toEqual([]);
       expect(await as((tx) => estimateOf(tx, who, draft))).toBeNull();
       for (const work of [
-        as((tx) => saveEstimate(tx, who, input)),
-        as((tx) => saveEstimate(tx, who, { ...input, id: draft, title: "Mine" })),
-        as((tx) => sendEstimate(tx, who, draft, SENT_ON)),
-        as((tx) => deleteEstimate(tx, who, draft)),
-        as((tx) => startProject(tx, who, yes)),
+        (tx: Db) => saveEstimate(tx, who, input),
+        (tx: Db) => saveEstimate(tx, who, { ...input, id: draft, title: "Mine" }),
+        (tx: Db) => sendEstimate(tx, who, draft, SENT_ON),
+        (tx: Db) => deleteEstimate(tx, who, draft),
+        (tx: Db) => startProject(tx, who, yes),
       ]) {
-        expect(await refused(work)).toBeTruthy();
+        expect(await refused(as<unknown>(work))).toBeTruthy();
       }
     }
     expect(await list()).toEqual(before);

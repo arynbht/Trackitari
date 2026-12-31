@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { asUser } from "@/db/client";
 import { formatMoney } from "@/domain/money";
 import { formatMinutes, localDate } from "@/domain/time";
@@ -35,7 +36,14 @@ export default async function MoneyPage() {
       </PageTop>
       <section className={styles.ready}>
         <h2 className={styles.heading}>
-          <span>Ready to bill</span>
+          <span>
+            Ready to bill
+            {unbilled.filter((row) => row.cents > 0).length >= 2 ? (
+              <Link href="/money/close" className={styles.everyone}>
+                Bill everyone
+              </Link>
+            ) : null}
+          </span>
           <span>{formatMoney(total(unbilled), member.currency)}</span>
         </h2>
         <Ready rows={unbilled} currency={member.currency} />

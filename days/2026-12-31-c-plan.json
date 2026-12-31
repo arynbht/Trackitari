@@ -1,0 +1,202 @@
+{
+  "date": "2026-12-31",
+  "budget": {
+    "linesPerRun": 1500,
+    "cardsPerRun": 5,
+    "minutesPerDay": 45
+  },
+  "riskPaths": {
+    "auth": [
+      "**/auth/**",
+      "**/oauth/**",
+      "**/auth.*",
+      "**/auth-*",
+      "**/auth_*",
+      "**/*.auth.*",
+      "**/*-auth.*",
+      "**/*_auth.*",
+      "**/oauth.*"
+    ],
+    "personalData": [
+      "**/pii/**",
+      "**/personal-data/**",
+      "**/privacy/**"
+    ],
+    "migrations": [
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql"
+    ],
+    "contracts": [
+      "**/contracts/**",
+      "**/*.proto",
+      "**/openapi.*",
+      "**/*.graphql"
+    ],
+    "ciAgentConfig": [
+      ".github/**",
+      ".claude/**",
+      "**/CLAUDE.md",
+      "**/AGENTS.md",
+      "operatari.json"
+    ],
+    "dependencies": [
+      "**/package.json",
+      "**/pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "pnpm-workspace.yaml",
+      "**/.npmrc",
+      "**/requirements*.txt",
+      "**/pyproject.toml",
+      "**/poetry.lock",
+      "**/uv.lock",
+      "**/go.mod",
+      "**/go.sum",
+      "**/Cargo.toml",
+      "**/Cargo.lock",
+      "**/Gemfile",
+      "**/Gemfile.lock"
+    ]
+  },
+  "cards": [
+    {
+      "id": "T-0016",
+      "title": "feat(billing): bill everyone at the end of the month",
+      "why": "Drafting is one client at a time, and nothing says what would be missing from a bill. Hours with no rate go out at $0, and hours nobody approved are left behind.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/app/(app)/money/close/page.tsx",
+        "src/app/(app)/money/close/close-list.tsx",
+        "src/app/(app)/money/close/close.module.css",
+        "src/app/(app)/money/close/close-list.test.tsx",
+        "src/app/(app)/money/close/actions.ts",
+        "src/server/close.ts",
+        "src/server/close.test.ts",
+        "src/app/(app)/money/page.tsx"
+      ],
+      "creates": [
+        "src/app/(app)/money/close/page.tsx",
+        "src/app/(app)/money/close/close-list.tsx",
+        "src/app/(app)/money/close/close.module.css",
+        "src/app/(app)/money/close/close-list.test.tsx",
+        "src/app/(app)/money/close/actions.ts",
+        "src/server/close.ts",
+        "src/server/close.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`closeList(tx, member)` in `src/server/close.ts` returns every client with something finished and not on an invoice: cents ready to bill (the same number `unbilledByClient` gives), and what needs a look first: billable minutes with a rate of 0, minutes waiting for approval with the names of whose they are, and projects past their budget. A client with only waiting hours is listed with 0 ready.",
+          "check": "`pnpm vitest run src/server/close.test.ts`"
+        },
+        {
+          "text": "`draftAll(tx, member, clientIds, now)` calls `draftInvoice` for each client given and returns how many drafts there are. It refuses anyone who isn't a manager, and one client that can't be billed stops the lot, so nothing is half done.",
+          "check": "`pnpm vitest run src/server/close.test.ts`"
+        },
+        {
+          "text": "`/money/close` lists each client as a row with a checkbox, the client's colour, name, amount, and under it what needs a look, in words with a link to fix it, such as \"5:00 by Sam Whitlow is not approved yet\" to `/team`, or \"2:15 has no rate\" to the client. A client with a rate of 0 or waiting hours starts unticked. The headline is the total of the ticked ones, such as \"$4,180 is ready to bill.\"",
+          "check": "`pnpm vitest run \"src/app/(app)/money/close/close-list.test.tsx\"`"
+        },
+        {
+          "text": "One main button, \"Draft 3 invoices\", follows the ticks, is off when nothing is ticked, and goes to `/money` when done. With nothing to bill the page says so and links back.",
+          "check": "`pnpm vitest run \"src/app/(app)/money/close/close-list.test.tsx\"`"
+        },
+        {
+          "text": "`/money` links to it as \"Bill everyone\" in the \"Ready to bill\" heading, only when two or more clients have something ready.",
+          "check": "`pnpm typecheck`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`src/server/invoices.ts`, `src/server/payments.ts`, `src/server/document.ts` and `src/app/(app)/money/[id]/**`: use them, do not change them.",
+        "`supabase/migrations/**` and `src/db/**`.",
+        "The client's own page under `src/app/c/**`."
+      ],
+      "constraints": [
+        "The page is a server component that starts with `requireMember()`, loads through one `asUser(member.userId, (tx) => …)` and passes plain data to small client parts, the way `src/app/(app)/clients/page.tsx` does. Someone who isn't a manager gets `<PageTop here=\"/money\" title=\"Only owners and managers can see invoices.\" />`, as `src/app/(app)/money/page.tsx` does.",
+        "Look at `DESIGN.md`, `src/app/(app)/money/page.tsx` and `money.module.css` before writing CSS. The page opens with `PageTop`, a headline that is a plain sentence with the one number that matters, and `action={<MoneyLinks here=\"/money\" />}`. Rows, not cards.",
+        "Component tests use `// @vitest-environment happy-dom` and `@testing-library/react`, call `cleanup` in `afterEach`, and mock the actions module with `vi.mock`.",
+        "Changes are `memberAction`s in `actions.ts` that check their input with zod and call `src/server/…`. The client part runs them with `useAction` from `src/ui/use-action.ts`.",
+        "What is ready follows `isApproved` in `src/server/unbilled.ts`: a member's hours need approval, a manager's don't. Use it, and its opposite for waiting hours; do not write the rule again."
+      ],
+      "skills": [
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first"
+      ],
+      "stopAndAsk": [],
+      "lines": 300,
+      "ui": true,
+      "skipSkills": [
+        "docs/native-writing"
+      ]
+    },
+    {
+      "id": "T-0017",
+      "title": "feat(invoices): what happened to an invoice, and who did it",
+      "why": "Every change to money is written to `audit_log`, which nobody can edit, and no page shows it. When a client asks what changed, there is no answer.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/app/(app)/money/[id]/history.tsx",
+        "src/app/(app)/money/[id]/history.module.css",
+        "src/app/(app)/money/[id]/page.tsx",
+        "src/domain/history.ts",
+        "src/domain/history.test.ts",
+        "src/server/history.ts",
+        "src/server/history.test.ts"
+      ],
+      "creates": [
+        "src/app/(app)/money/[id]/history.tsx",
+        "src/app/(app)/money/[id]/history.module.css",
+        "src/domain/history.ts",
+        "src/domain/history.test.ts",
+        "src/server/history.ts",
+        "src/server/history.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`historyOf(tx, member, invoiceId)` in `src/server/history.ts` reads the `audit_log` rows of the invoice and its payments, oldest first, with when it happened and the person's name, or \"The app\" when nobody was signed in. Someone who isn't a manager gets nothing, and so does another workspace.",
+          "check": "`pnpm vitest run src/server/history.test.ts`"
+        },
+        {
+          "text": "`eventsFrom(rows)` in `src/domain/history.ts` turns them into the few things a person cares about: draft made, sent with its number, payment of an amount received or taken back, voided with its reason. Edits to a draft on one day by one person become one \"Draft changed\". Anything else is left out.",
+          "check": "`pnpm vitest run src/domain/history.test.ts`"
+        },
+        {
+          "text": "A sent invoice's page ends with a \"History\" section: one line each, such as \"Dec 2, Jordan Pike sent it as INV-0039\". A draft shows no history. It reads well at 390 pixels wide.",
+          "check": "`pnpm typecheck`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`src/server/invoices.ts`, `src/server/payments.ts` and `src/server/document.ts`: use them, do not change them.",
+        "`supabase/migrations/**` and `src/db/**`.",
+        "The client's own page under `src/app/c/**`: a client never sees history."
+      ],
+      "constraints": [
+        "Look at `DESIGN.md`, `src/app/(app)/money/page.tsx` and `money.module.css` before writing CSS. The page opens with `PageTop`, a headline that is a plain sentence with the one number that matters, . Rows, not cards.",
+        "`audit_log` holds `before` and `after` as whole rows in JSON with snake_case names. Dates and money in them are plain JSON: parse them with zod.",
+        "Dates are shown with `formatDate` in the workspace's time zone and money with `formatMoney`."
+      ],
+      "skills": [
+        "`security/security-and-hardening`: input, sign-in, secrets, limits",
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first"
+      ],
+      "stopAndAsk": [],
+      "lines": 260,
+      "ui": true
+    }
+  ],
+  "questions": [],
+  "pushback": [
+    {
+      "about": "Month close",
+      "problem": "Drafting everyone at once makes it easy to send a client a bill with $0 lines or missing hours.",
+      "evidence": "`draftInvoice` bills an hour with no rate at $0 and leaves out hours that nobody approved, and says neither.",
+      "cost": "A wrong bill goes to a client.",
+      "instead": "Clients with something to look at start unticked, with the reason and a link to fix it."
+    }
+  ]
+}

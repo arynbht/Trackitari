@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import { clients, estimateLines, estimates } from "@/db/schema";
@@ -179,19 +179,25 @@ export async function startProject(tx: Db, member: Member, id: string): Promise<
     id: null,
     clientId,
     name: title,
-    rateCents: null,
-    budgetMinutes: await budgetOf(tx, id),
+    ...(await agreedIn(tx, id)),
     billable: true,
   });
   await tx.update(estimates).set({ projectId: made }).where(eq(estimates.id, id));
   return made;
 }
 
-/** Null when every line is a fixed amount: a project's budget is never zero. */
-async function budgetOf(tx: Db, estimateId: string): Promise<number | null> {
-  const [row] = await tx
-    .select({ minutes: sql<number | null>`sum(${estimateLines.minutes})`.mapWith(Number) })
+/** The hours agreed, and the rate when every line has the same one. With several, the client's usual rate is used. */
+async function agreedIn(
+  tx: Db,
+  estimateId: string,
+): Promise<{ budgetMinutes: number | null; rateCents: number | null }> {
+  const lines = await tx
+    .select({ minutes: estimateLines.minutes, rateCents: estimateLines.rateCents })
     .from(estimateLines)
-    .where(eq(estimateLines.estimateId, estimateId));
-  return row?.minutes ?? null;
+    .where(and(eq(estimateLines.estimateId, estimateId), isNotNull(estimateLines.minutes)));
+  const rates = new Set(lines.map((line) => line.rateCents));
+  return {
+    budgetMinutes: lines.reduce((sum, line) => sum + (line.minutes ?? 0), 0) || null,
+    rateCents: rates.size === 1 ? (lines[0]?.rateCents ?? null) : null,
+  };
 }
