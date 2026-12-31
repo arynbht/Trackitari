@@ -235,7 +235,7 @@ function BudgetFields({ fields, set }: PartProps) {
             onChange={(event) => set({ budgetEvery: event.target.value as Fields["budgetEvery"] })}
           >
             <option value="once">The whole project</option>
-            <option value="month">One month, then starts again</option>
+            <option value="month">Each month</option>
           </SelectField>
         )}
       </div>
