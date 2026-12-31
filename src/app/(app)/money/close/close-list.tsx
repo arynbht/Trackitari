@@ -117,7 +117,7 @@ function Looks({ row }: { row: CloseClient }) {
     ...row.overBudget.map((project) => ({
       key: project.projectId,
       href: client,
-      words: `${project.name} is at ${formatMinutes(project.minutes)}, past its budget of ${formatMinutes(project.budgetMinutes)}`,
+      words: `${project.projectName} is at ${project.used}, past its budget of ${project.budget}`,
     })),
   ];
   return looks.length ? (

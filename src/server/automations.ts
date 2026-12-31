@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import {
   automationRuns,
@@ -15,6 +15,7 @@ import { formatMoney } from "@/domain/money";
 import { ruleOf, RULES, type StoredRule, type Trigger } from "@/domain/rules";
 import { addDays, daysBetween, formatMinutes, instantAt, localDate } from "@/domain/time";
 import { messageFrom, Refusal } from "./action";
+import { budgetsUsed } from "./budgets";
 import type { Member } from "./member";
 import { unbilledByClient } from "./unbilled";
 
@@ -72,34 +73,16 @@ async function overdueInvoices(tx: Db, { workspaceId, timezone, atLeast, now }: 
   });
 }
 
-async function projectsNearBudget(tx: Db, { workspaceId, atLeast }: Search): Promise<Subject[]> {
-  const rows = await tx
-    .select({
-      projectId: projects.id,
-      projectName: projects.name,
-      budgetMinutes: projects.budgetMinutes,
-      clientId: clients.id,
-      clientName: clients.name,
-      minutes: sql<number>`sum(${timeEntries.minutes})`.mapWith(Number),
-    })
-    .from(projects)
-    .innerJoin(clients, eq(clients.id, projects.clientId))
-    .innerJoin(timeEntries, eq(timeEntries.projectId, projects.id))
-    .where(
-      and(
-        eq(projects.workspaceId, workspaceId),
-        isNull(projects.archivedAt),
-        isNotNull(projects.budgetMinutes),
-        isNotNull(timeEntries.minutes),
-      ),
-    )
-    .groupBy(projects.id, clients.id)
-    .orderBy(asc(clients.name), asc(projects.name));
-  return rows
-    .filter((row) => row.minutes * 100 >= atLeast * row.budgetMinutes!)
-    .map(({ projectId, projectName, budgetMinutes, clientId, clientName, minutes }) => ({
-      key: `project:${projectId}:${atLeast}`,
-      label: `${projectName} for ${clientName}, ${formatMinutes(minutes)} of ${formatMinutes(budgetMinutes!)} hours used`,
+/** A monthly budget starts over, so the month is in its key and it is found again. */
+async function projectsNearBudget(tx: Db, search: Search): Promise<Subject[]> {
+  const { workspaceId, currency, timezone, atLeast, now } = search;
+  const month = localDate(now, timezone).slice(0, 7);
+  const budgets = await budgetsUsed(tx, { workspaceId, currency, monthFrom: `${month}-01` });
+  return budgets
+    .filter(({ percent }) => percent >= atLeast)
+    .map(({ projectId, projectName, clientId, clientName, monthly, used, budget }) => ({
+      key: `project:${projectId}:${atLeast}${monthly ? `:${month}` : ""}`,
+      label: `${projectName} for ${clientName}, ${used} of ${budget} used`,
       projectId,
       clientId,
     }));

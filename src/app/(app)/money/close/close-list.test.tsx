@@ -63,7 +63,7 @@ describe("the list", () => {
   });
 
   test("says what needs a look, with a link to fix it", () => {
-    const over = { projectId: "p1", name: "Website", minutes: 720, budgetMinutes: 600 };
+    const over = { projectId: "p1", projectName: "Website", used: "12:00", budget: "10:00" };
     show([mill, { ...studio, overBudget: [over] }]);
     expect(linkTo("2:15 has no rate")).toBe("/clients/c3");
     expect(linkTo("5:00 by Sam Whitlow is not approved yet")).toBe("/team?week=2026-11-23");
@@ -71,7 +71,7 @@ describe("the list", () => {
   });
 
   test("leaves unticked a client with no rate or with waiting hours, but not one over budget", () => {
-    const over = { projectId: "p1", name: "Website", minutes: 720, budgetMinutes: 600 };
+    const over = { projectId: "p1", projectName: "Website", used: "12:00", budget: "10:00" };
     show([{ ...harbor, overBudget: [over] }, mill, studio]);
     expect(box("Harbor Dental").checked).toBe(true);
     expect(box("Old Mill").checked).toBe(false);

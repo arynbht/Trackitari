@@ -4,6 +4,7 @@ import type { Db } from "@/db/client";
 import { billedTime, clients, profiles, projects, timeEntries } from "@/db/schema";
 import { weekStart } from "@/domain/time";
 import { Refusal } from "./action";
+import { budgetsUsed, monthStart, type UsedBudget } from "./budgets";
 import { draftInvoice } from "./invoices";
 import type { Member } from "./member";
 import { isApproved, unbilledByClient } from "./unbilled";
@@ -11,7 +12,7 @@ import { isApproved, unbilledByClient } from "./unbilled";
 /** One person's hours for a client that nobody has approved. `week` is the Monday of the oldest. */
 export type Waiting = { userId: string; name: string; minutes: number; week: string };
 
-export type OverBudget = { projectId: string; name: string; minutes: number; budgetMinutes: number };
+export type OverBudget = Pick<UsedBudget, "projectId" | "projectName" | "used" | "budget">;
 
 export type CloseClient = {
   clientId: string;
@@ -29,7 +30,9 @@ export type CloseClient = {
 export async function closeList(tx: Db, member: Member): Promise<CloseClient[]> {
   const ready = await unbilledByClient(tx, member.workspaceId);
   const time = await unbilledTime(tx, member.workspaceId);
-  const over = await projectsOverBudget(tx, member.workspaceId);
+  const { workspaceId, currency } = member;
+  const budgets = await budgetsUsed(tx, { workspaceId, currency, monthFrom: monthStart(member) });
+  const over = budgets.filter(({ percent }) => percent > 100);
   const readyFor = new Map(ready.map((row) => [row.clientId, row.cents]));
   const listed = new Map([...ready, ...time].map((row) => [row.clientId, row]));
 
@@ -43,7 +46,9 @@ export async function closeList(tx: Db, member: Member): Promise<CloseClient[]> 
       canDraft: readyFor.has(clientId),
       noRateMinutes: theirs.reduce((sum, row) => sum + row.noRateMinutes, 0),
       waiting: waitingIn(theirs),
-      overBudget: over.filter((project) => project.clientId === clientId).map(({ clientId: _, ...rest }) => rest),
+      overBudget: over
+        .filter((project) => project.clientId === clientId)
+        .map(({ projectId, projectName, used, budget }) => ({ projectId, projectName, used, budget })),
     };
   });
   return rows.sort((a, b) => b.readyCents - a.readyCents || a.clientName.localeCompare(b.clientName));
@@ -88,26 +93,6 @@ function waitingIn(rows: Awaited<ReturnType<typeof unbilledTime>>): Waiting[] {
   return rows.flatMap(({ userId, name, email, waitingMinutes, waitingSince }) =>
     waitingSince ? [{ userId, name: name || email || "", minutes: waitingMinutes, week: weekStart(waitingSince) }] : [],
   );
-}
-
-/** Open projects with more finished time than their budget, billable or not. */
-async function projectsOverBudget(tx: Db, workspaceId: string) {
-  const spent = sql<number>`sum(${timeEntries.minutes})`.mapWith(Number);
-  const rows = await tx
-    .select({
-      clientId: projects.clientId,
-      projectId: projects.id,
-      name: projects.name,
-      minutes: spent,
-      budgetMinutes: sql<number>`${projects.budgetMinutes}`,
-    })
-    .from(projects)
-    .innerJoin(timeEntries, eq(timeEntries.projectId, projects.id))
-    .where(and(eq(projects.workspaceId, workspaceId), isNull(projects.archivedAt), isNotNull(projects.budgetMinutes)))
-    .groupBy(projects.id)
-    .having(sql`sum(${timeEntries.minutes}) > ${projects.budgetMinutes}`)
-    .orderBy(asc(projects.name));
-  return rows;
 }
 
 /** Drafts an invoice for each client. It runs in the caller's transaction, so one refusal undoes them all. */

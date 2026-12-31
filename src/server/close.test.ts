@@ -98,8 +98,22 @@ describe("the month-end list", () => {
     expect((await list())[0]?.overBudget).toEqual([]);
     await log(ws.owner, ws.projectId, 30);
     expect((await list())[0]?.overBudget).toEqual([
-      { projectId: ws.projectId, name: "Project", minutes: 90, budgetMinutes: 60 },
+      { projectId: ws.projectId, projectName: "Project", used: "1:30", budget: "1:00" },
     ]);
+  });
+
+  test("a monthly budget counts only this month, and one in dollars what is charged", async () => {
+    const { ws, run, log, list } = await setUp();
+    const change = (terms: Partial<typeof projects.$inferInsert>) =>
+      run((tx) => tx.update(projects).set(terms).where(eq(projects.id, ws.projectId)));
+    const over = async () => (await list())[0]?.overBudget.map(({ used, budget }) => `${used} of ${budget}`);
+    await change({ budgetMinutes: 60, budgetEvery: "month" });
+    await log(ws.owner, ws.projectId, 600, "2026-11-04");
+    expect(await over()).toEqual([]);
+    await log(ws.owner, ws.projectId, 90, new Date().toISOString().slice(0, 10));
+    expect(await over()).toEqual(["1:30 of 1:00 a month"]);
+    await change({ budgetMinutes: null, budgetCents: 100_000, budgetEvery: "once" });
+    expect(await over()).toEqual(["$1,150 of $1,000"]);
   });
 
   test("leaves out clients whose work is all on an invoice", async () => {

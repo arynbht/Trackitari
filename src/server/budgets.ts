@@ -1,9 +1,10 @@
 import "server-only";
-import { and, asc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { expenses, projects, tasks, timeEntries } from "@/db/schema";
+import { clients, expenses, projects, tasks, timeEntries } from "@/db/schema";
 import type { Budget, ProjectWork } from "@/domain/budget";
-import { localDate } from "@/domain/time";
+import { formatMoney } from "@/domain/money";
+import { formatMinutes, localDate } from "@/domain/time";
 import { now } from "./clock";
 import type { Member } from "./member";
 
@@ -128,4 +129,72 @@ async function tasksByProject(tx: Db, member: Member, chosen?: SQL) {
     byProject.set(projectId, [...(byProject.get(projectId) ?? []), work]);
   }
   return byProject;
+}
+
+export type UsedBudget = {
+  projectId: string;
+  projectName: string;
+  clientId: string;
+  clientName: string;
+  monthly: boolean;
+  /** 100 when all of it is gone. */
+  percent: number;
+  /** In the budget's own terms: "5:00" of "4:00 a month", or "$1,200" of "$1,000". */
+  used: string;
+  budget: string;
+};
+
+/** Every open project with a budget, and how much of it is gone. A monthly one counts from `monthFrom`. */
+export async function budgetsUsed(
+  tx: Db,
+  { workspaceId, currency, monthFrom }: { workspaceId: string; currency: string; monthFrom: string },
+): Promise<UsedBudget[]> {
+  const counts = (day: SQL) => sql`(${projects.budgetEvery} = 'once' or ${day} >= ${monthFrom}::date)`;
+  const sum = (value: SQL, from: SQL) => sql<number>`(select coalesce(sum(${value}), 0) ${from})`.mapWith(Number);
+  const rows = await tx
+    .select({
+      project: projects,
+      clientName: clients.name,
+      minutes: sum(
+        sql`t.minutes`,
+        sql`from public.time_entries t where t.project_id = ${projects.id} and ${counts(sql`t.work_date`)}`,
+      ),
+      charged: sum(
+        sql`round(t.charge_minutes::numeric * t.rate_cents / 60)`,
+        sql`from public.time_entries t
+          where t.project_id = ${projects.id} and t.billable and t.minutes is not null and ${counts(sql`t.work_date`)}`,
+      ),
+      spent: sum(
+        sql`e.amount_cents`,
+        sql`from public.expenses e where e.project_id = ${projects.id} and e.billable and ${counts(sql`e.spent_on`)}`,
+      ),
+    })
+    .from(projects)
+    .innerJoin(clients, eq(clients.id, projects.clientId))
+    .where(
+      and(
+        eq(projects.workspaceId, workspaceId),
+        isNull(projects.archivedAt),
+        or(isNotNull(projects.budgetMinutes), isNotNull(projects.budgetCents)),
+      ),
+    )
+    .orderBy(asc(clients.name), asc(projects.name));
+  return rows.map(({ project, clientName, minutes, charged, spent }) => {
+    const { budgetMinutes, budgetCents } = project;
+    const monthly = project.budgetEvery === "month";
+    const [used, limit, say] =
+      budgetMinutes === null
+        ? [charged + spent, budgetCents ?? 0, (cents: number) => formatMoney(cents, currency)]
+        : [minutes, budgetMinutes, formatMinutes];
+    return {
+      projectId: project.id,
+      projectName: project.name,
+      clientId: project.clientId,
+      clientName,
+      monthly,
+      percent: limit ? (used * 100) / limit : 0,
+      used: say(used),
+      budget: monthly ? `${say(limit)} a month` : say(limit),
+    };
+  });
 }

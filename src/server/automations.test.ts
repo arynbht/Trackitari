@@ -113,7 +113,7 @@ describe("what matches right now", () => {
   test("a project that has used that much of its budget, but not an archived one", async () => {
     const { ws, matches, log, changeProject } = await setUp();
     const { projectId, clientId } = ws;
-    const label = "Project for Test workspace client, 8:00 of 10:00 hours used";
+    const label = "Project for Test workspace client, 8:00 of 10:00 used";
     await changeProject({ budgetMinutes: 600 });
     await log(479);
     expect(await matches(BUDGET)).toEqual([]);
