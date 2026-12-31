@@ -1,0 +1,175 @@
+.sheet {
+  padding: 18px var(--gutter) 32px;
+  background: var(--paper);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+}
+
+.headActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 160px 150px;
+  gap: 4px 24px;
+  align-items: center;
+  min-height: 64px;
+  padding: 10px 0;
+  border-top: 1px solid var(--band);
+  font-variant-numeric: tabular-nums;
+}
+
+.who {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.who b {
+  font-weight: 650;
+}
+
+.who small {
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.budget {
+  display: grid;
+  gap: 4px;
+}
+
+.track {
+  height: 22px;
+  border-radius: 3px;
+  background: var(--band);
+}
+
+.track i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+}
+
+.budget em {
+  color: var(--late);
+  font-style: normal;
+  font-weight: 650;
+}
+
+.unbilled {
+  text-align: right;
+  color: var(--sub);
+}
+
+.unbilled b {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  grid-column: 4;
+}
+
+.actions button {
+  min-height: 44px;
+}
+
+.none {
+  padding: 16px 0;
+}
+
+.toggle {
+  min-height: 44px;
+  margin-top: 8px;
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.aside {
+  margin-top: -8px;
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 650;
+}
+
+.check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--deep);
+}
+
+.repos {
+  display: grid;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.repos h3 {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.repos li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--edge);
+}
+
+@media (max-width: 1000px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .unbilled {
+    text-align: left;
+  }
+
+  .actions {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 760px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 6px;
+  }
+
+  .actions {
+    grid-column: 1;
+    justify-content: flex-start;
+  }
+}
