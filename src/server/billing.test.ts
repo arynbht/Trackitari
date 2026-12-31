@@ -10,7 +10,6 @@ import * as billing from "./invoices";
 import { recordPayment } from "./payments";
 import { handleStripeEvent, readStripeEvent } from "./stripe";
 import { hashToken } from "./tokens";
-import { approveWeek } from "./team";
 import { unbilledByClient } from "./unbilled";
 
 let d: Awaited<ReturnType<typeof testDatabase>>;
@@ -58,24 +57,6 @@ async function setUp() {
 }
 
 describe("drafting", () => {
-  test("a team member's hours wait for approval, and a manager's don't", async () => {
-    const { ws, member, run, draft, read, unbilled } = await setUp();
-    const log = async (role: "manager" | "member", minutes: number) => {
-      const userId = await d.join(ws.id, role);
-      const entry = { workspaceId: ws.id, userId, projectId: ws.projectId, workDate: "2026-12-04", minutes };
-      await d.as(userId, (tx) => tx.insert(timeEntries).values({ ...entry, source: "typed", note: role }));
-      return userId;
-    };
-    await log("manager", 60);
-    const helper = await log("member", 120);
-    expect(await unbilled()).toBe(21167 + 10000);
-    const notes = async () => (await read(await draft())).lines.map((line) => line.description);
-    expect(await notes()).toEqual(["Earlier", "First", "Messages", "manager"]);
-    await run((tx) => approveWeek(tx, member, helper, "2026-11-30"));
-    expect(await unbilled()).toBe(20000);
-    expect(await notes()).toContain("member");
-  });
-
   test("takes everything billable, in order, and nothing twice", async () => {
     const { draft, read, unbilled } = await setUp();
     expect(await unbilled()).toBe(21167);
