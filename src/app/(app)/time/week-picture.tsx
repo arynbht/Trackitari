@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { DayBlocks } from "@/domain/day";
+import { EVEN, type Block, type DayBlocks } from "@/domain/day";
 import { formatMoney } from "@/domain/money";
 import { formatDate, formatMinutes } from "@/domain/time";
 import styles from "./week-picture.module.css";
@@ -18,7 +18,8 @@ export function WeekPicture({ days, today, currency }: Props) {
   const all = logged.flatMap((day) => day.blocks);
   if (!all.length) return null;
   const longest = Math.max(...logged.map(({ blocks }) => blocks.reduce((sum, b) => sum + b.minutes, 0)));
-  const top = Math.max(1, ...all.map((b) => b.rateCents));
+  const top = Math.max(0, ...all.map((b) => b.rateCents));
+  const tall = ({ rateCents }: Block) => (top ? Math.max(0.24, rateCents / top) : EVEN);
   const seen = logged.filter((day, i) => i < 5 || day.blocks.length);
   return (
     <ol className={styles.week}>
@@ -28,10 +29,10 @@ export function WeekPicture({ days, today, currency }: Props) {
             {blocks.map((b) => (
               <i
                 key={b.id}
-                title={`${b.clientName}, ${formatMinutes(b.minutes)} at ${formatMoney(b.rateCents, currency)}`}
+                title={`${b.clientName}, ${formatMinutes(b.minutes)}${b.rateCents ? ` at ${formatMoney(b.rateCents, currency)}` : ""}`}
                 style={{
                   width: `${(b.minutes / longest) * 100}%`,
-                  height: `${Math.max(0.24, b.rateCents / top) * 100}%`,
+                  height: `${tall(b) * 100}%`,
                   background: `var(--${b.color})`,
                 }}
               />

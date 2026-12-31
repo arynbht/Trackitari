@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { dayTotals, type Block, type DayBlocks } from "@/domain/day";
+import { dayTotals, EVEN, type Block, type DayBlocks } from "@/domain/day";
 import { formatMoney } from "@/domain/money";
 import { formatDate, formatMinutes } from "@/domain/time";
 import styles from "./week-strip.module.css";
@@ -59,7 +59,7 @@ function Mini({ blocks, topRateCents }: { blocks: Block[]; topRateCents: number 
             style={{
               left: `${(Math.max(0, (block.start ?? FROM) - FROM) / SPAN) * 100}%`,
               width: `${(block.minutes / SPAN) * 100}%`,
-              height: `${Math.max(0.3, topRateCents ? block.rateCents / topRateCents : 0) * 84}%`,
+              height: `${(topRateCents ? Math.max(0.3, block.rateCents / topRateCents) : EVEN) * 84}%`,
               background: block.kind === "missing" ? undefined : `var(--${block.color})`,
             }}
           />

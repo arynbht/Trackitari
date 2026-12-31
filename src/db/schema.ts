@@ -176,6 +176,16 @@ export const recurringInvoices = pgTable("recurring_invoices", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+export const mailCounts = pgTable(
+  "mail_counts",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    day: date().notNull(),
+    sent: integer().default(0).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.workspaceId, table.day] })],
+);
+
 export const reminders = pgTable("reminders", {
   id: uuid().defaultRandom().primaryKey().notNull(),
   workspaceId: uuid("workspace_id").notNull(),

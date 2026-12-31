@@ -9,6 +9,7 @@ import { env } from "./env";
 import { catchUp } from "./github/sync";
 import { peopleOf } from "./people";
 import { billRepeating } from "./repeating";
+import { logFailure } from "./log";
 
 /** A bill that was missed for longer than this was missed on purpose. */
 const MOST_MONTHS = 12;
@@ -22,10 +23,10 @@ export async function nightly(now: Date): Promise<number> {
       await work();
     } catch (error) {
       failed += 1;
-      console.error(`Nightly ${what} failed for workspace ${workspaceId}`, error);
+      logFailure(`Nightly ${what} failed for workspace ${workspaceId}`, error);
     }
   };
-  for (const { id, timezone } of all) {
+  const oneWorkspace = async ({ id, timezone }: (typeof all)[number]) => {
     const people = await asService((tx) => peopleOf(tx, id));
     if (env.github) await attempt("GitHub check", id, () => catchUp(id, now));
     for (const person of people) await attempt("calendar check", id, () => syncCalendar(person, now));
@@ -38,7 +39,8 @@ export async function nightly(now: Date): Promise<number> {
     for (const automation of await switchedOn(id)) {
       await attempt("automation", id, () => asService((tx) => runAutomation(tx, automation, people, now)));
     }
-  }
+  };
+  for (const workspace of all) await attempt("run", workspace.id, () => oneWorkspace(workspace));
   return failed;
 }
 

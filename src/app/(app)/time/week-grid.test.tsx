@@ -29,6 +29,7 @@ const block = (over: Partial<Block>): Block => ({
   color: "sun",
   start: 540,
   minutes: 180,
+  billable: true,
   rateCents: 12000,
   note: "Booking calendar",
   source: "",
@@ -44,7 +45,7 @@ WEEK[1]?.blocks.push(
 );
 
 const show = (days: DayBlocks[] = WEEK) => {
-  render(<WeekGrid week={weekGrid(days)} today={TODAY} currency="USD" />);
+  render(<WeekGrid week={weekGrid(days)} today={TODAY} currency="USD" showMoney />);
   return userEvent.setup();
 };
 const table = () => within(screen.getByRole("table"));

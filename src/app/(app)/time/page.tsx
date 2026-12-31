@@ -30,7 +30,7 @@ export default async function TimePage({ searchParams }: PageProps<"/time">) {
       >
         <WeekPicture days={days} today={today} currency={member.currency} />
       </PageTop>
-      <WeekGrid key={monday} week={week} today={today} currency={member.currency} />
+      <WeekGrid key={monday} week={week} today={today} currency={member.currency} showMoney={member.canManage} />
     </main>
   );
 }

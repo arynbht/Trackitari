@@ -98,3 +98,10 @@ describe("whose meeting it is", () => {
     expect(projectNamed("Walk by the bay", projects)).toBeNull();
   });
 });
+
+test("a calendar made to repeat without end is refused, not counted", () => {
+  const endless = Array.from({ length: 10 }, (_, i) =>
+    event(`UID:${i}`, "SUMMARY:Tick", "DTSTART:20200101T000000Z", "DURATION:PT1M", "RRULE:FREQ=MINUTELY"),
+  );
+  expect(() => starts(wrap(...endless))).toThrow(/too many/);
+});

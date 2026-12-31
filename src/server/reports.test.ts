@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { first, testDatabase } from "@test/database";
 import type { Db } from "@/db/client";
-import { billedTime, clients, invoiceLines, invoices, memberships, projects, timeEntries } from "@/db/schema";
+import { billedTime, clients, invoiceLines, invoices, memberships, profiles, projects, timeEntries } from "@/db/schema";
 import type { Member } from "./member";
 import { report, reportAsked, toCsv, type Grouping, type ReportRow } from "./reports";
 
@@ -183,9 +183,10 @@ describe("a report", () => {
     const { ws, hour, grouped } = await setUp();
     const gone = await d.join(ws.id, "member");
     await hour({ minutes: 45 }, gone);
+    await d.db.update(profiles).set({ name: "Sam Reed" }).where(eq(profiles.id, gone));
     await d.db.delete(memberships).where(and(eq(memberships.workspaceId, ws.id), eq(memberships.userId, gone)));
 
-    expect(await grouped("person")).toMatchObject([{ id: gone, name: "Someone who left", minutes: 45 }]);
+    expect(await grouped("person")).toMatchObject([{ id: gone, name: "Sam Reed", minutes: 45 }]);
   });
 
   test("another workspace's hours stay out", async () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type CSSProperties } from "react";
-import { pictureOf, type DayBlocks } from "@/domain/day";
+import { EVEN, pictureOf, type DayBlocks } from "@/domain/day";
 import { formatClock } from "@/domain/time";
 import { EntryDialog, type Editing } from "../_time/entry-dialog";
 import { BlockShape } from "./block-shape";
@@ -43,7 +43,7 @@ export function DayView({ day, currency, topRateCents, nowMinute, ticking }: Pro
       "--long": `${((end - start) / (to - from)) * 100}%`,
       "--at-px": `${(start - from) * PHONE_PX}px`,
       "--long-px": `${(end - start) * PHONE_PX}px`,
-      "--tall": Math.max(0.3, topRateCents ? rateCents / topRateCents : 0),
+      "--tall": topRateCents ? Math.max(0.3, rateCents / topRateCents) : EVEN,
     }) as CSSProperties;
 
   return (

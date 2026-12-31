@@ -13,6 +13,7 @@ const block = (over: Partial<Block>): Block => ({
   rateCents: 10000,
   note: "",
   source: "",
+  billable: true,
   billed: false,
   ...over,
 });

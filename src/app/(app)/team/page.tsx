@@ -47,5 +47,6 @@ function headline(people: Teammate[], { canManage, userId }: Member, when: strin
   }
   const waiting = people.reduce((sum, person) => sum + person.waitingMinutes, 0);
   if (waiting) return `${formatMinutes(waiting)} ${when} is waiting for approval.`;
-  return people.length === 1 ? "You are the only one on the team." : `${people.length} people are on the team.`;
+  const size = people.filter((person) => person.role).length;
+  return size === 1 ? "You are the only one on the team." : `${size} people are on the team.`;
 }

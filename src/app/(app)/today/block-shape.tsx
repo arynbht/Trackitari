@@ -64,11 +64,13 @@ function Words({ block, currency }: { block: Placed; currency: string }) {
       </>
     );
   }
+  const atRate = block.rateCents ? `${length} at ${formatMoney(block.rateCents, currency)}` : block.projectName;
+  const detail = block.billable ? atRate : "Not billable";
   return (
     <>
       <b>{block.clientName}</b>
       <span className={styles.amount}>{block.rateCents ? formatMoney(blockAmount(block), currency) : length}</span>
-      <small>{block.rateCents ? `${length} at ${formatMoney(block.rateCents, currency)}` : "Not billable"}</small>
+      <small>{detail}</small>
     </>
   );
 }

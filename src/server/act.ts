@@ -57,6 +57,7 @@ async function remindClient(tx: Db, subject: Subject, { owner, now }: Job): Prom
     ],
     link: { label: "See the invoice and pay", url: await newClientLink(tx, owner, clientId, now) },
     key: `reminder/${invoiceId}/${daysLate}`,
+    workspaceId: owner.workspaceId,
   });
 }
 
@@ -73,6 +74,7 @@ async function tellTeam(_: Db, subject: Subject, { automation, people, owner }: 
       paragraphs: [`${subject.label}.`, `You asked to be told: ${sayRule(automation, owner.currency)}`],
       link: { label, url: `${env.appUrl}${path}` },
       key: `told/${automation.id}/${subject.key}/${person.userId}`,
+      workspaceId: owner.workspaceId,
     });
   }
 }

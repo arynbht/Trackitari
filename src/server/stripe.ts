@@ -4,9 +4,12 @@ import Stripe from "stripe";
 import type { Db } from "@/db/client";
 import { invoices, payments } from "@/db/schema";
 import { localDate } from "@/domain/time";
+import { now } from "./clock";
 import type { InvoiceDocument } from "./document";
 import { env } from "./env";
 import { recordStripeMoney } from "./payments";
+
+const AN_HOUR = 60 * 60;
 
 /** Card payments go to one Stripe account, so only its own workspace may offer them. */
 export const takesCards = (workspaceId: string): boolean => env.demo || env.stripe?.workspaceId === workspaceId;
@@ -16,6 +19,8 @@ export async function checkoutUrl(invoice: InvoiceDocument, workspaceId: string,
   if (!env.stripe || !takesCards(workspaceId)) throw new Error("This workspace doesn't take cards");
   const session = await new Stripe(env.stripe.secretKey).checkout.sessions.create({
     mode: "payment",
+    // What is owed can change, so the page doesn't stay open for the usual day.
+    expires_at: Math.floor(now().getTime() / 1000) + AN_HOUR,
     line_items: [
       {
         quantity: 1,
@@ -33,6 +38,15 @@ export async function checkoutUrl(invoice: InvoiceDocument, workspaceId: string,
   });
   if (!session.url) throw new Error("Stripe gave no payment page");
   return session.url;
+}
+
+/** Closes the payment pages still open for an invoice, so a void one can't be paid. */
+export async function closeCheckouts(invoiceId: string, workspaceId: string): Promise<void> {
+  if (!env.stripe || !takesCards(workspaceId)) return;
+  const { sessions } = new Stripe(env.stripe.secretKey).checkout;
+  for await (const session of sessions.list({ status: "open", limit: 100 })) {
+    if (session.metadata?.invoice === invoiceId) await sessions.expire(session.id);
+  }
 }
 
 /** A message from Stripe, or null when it wasn't signed by Stripe. */
@@ -56,6 +70,10 @@ export async function handleStripeEvent(service: Db, event: Stripe.Event): Promi
     case "refund.created":
     case "refund.updated":
       return refunded(service, event.data.object, event.created);
+    case "charge.dispute.funds_withdrawn":
+      return disputed(service, event.data.object, event.created, -1);
+    case "charge.dispute.funds_reinstated":
+      return disputed(service, event.data.object, event.created, 1);
   }
 }
 
@@ -73,8 +91,10 @@ const dayOf = (seconds: number) => localDate(new Date(seconds * 1000), "UTC");
 
 async function paid(service: Db, session: Stripe.Checkout.Session, created: number): Promise<void> {
   const externalId = idOf(session.payment_intent);
+  // A payment page this app didn't open.
+  if (!session.metadata?.invoice) return;
   if (session.payment_status !== "paid" || !externalId || !session.amount_total) return;
-  const invoice = await invoiceFor(service, session.metadata?.invoice);
+  const invoice = await invoiceFor(service, session.metadata.invoice);
   if (!invoice) throw new Error(`Stripe payment ${externalId} is for no invoice here`);
   if (invoice.currency.toLowerCase() !== session.currency) {
     throw new Error(`Stripe payment ${externalId} is in ${session.currency}, not ${invoice.currency}`);
@@ -89,14 +109,25 @@ async function paid(service: Db, session: Stripe.Checkout.Session, created: numb
   });
 }
 
-async function refunded(service: Db, refund: Stripe.Refund, created: number): Promise<void> {
-  const payment = idOf(refund.payment_intent);
-  if (refund.status !== "succeeded" || !payment) return;
-  const [original] = await service
+/**
+ * The invoice a card payment was for. Stripe can tell of a refund before the payment itself, so a payment
+ * not written down yet is looked up there. Null for money this app never asked for.
+ */
+async function paidFor(service: Db, payment: string) {
+  const [known] = await service
     .select({ invoiceId: payments.invoiceId, workspaceId: payments.workspaceId })
     .from(payments)
     .where(eq(payments.externalId, payment));
-  // Money this app never recorded, such as a payment taken in Stripe by hand.
+  if (known || !env.stripe) return known ?? null;
+  const { metadata } = await new Stripe(env.stripe.secretKey).paymentIntents.retrieve(payment);
+  const invoice = await invoiceFor(service, metadata.invoice);
+  return invoice ? { invoiceId: invoice.id, workspaceId: invoice.workspaceId } : null;
+}
+
+async function refunded(service: Db, refund: Stripe.Refund, created: number): Promise<void> {
+  const payment = idOf(refund.payment_intent);
+  if (refund.status !== "succeeded" || !payment) return;
+  const original = await paidFor(service, payment);
   if (!original) return;
   await recordStripeMoney(service, {
     ...original,
@@ -104,5 +135,19 @@ async function refunded(service: Db, refund: Stripe.Refund, created: number): Pr
     amountCents: -refund.amount,
     receivedOn: dayOf(created),
     note: "Refunded to the card",
+  });
+}
+
+/** The client's bank took a payment back, or gave it back after the dispute was won. */
+async function disputed(service: Db, dispute: Stripe.Dispute, created: number, sign: 1 | -1): Promise<void> {
+  const payment = idOf(dispute.payment_intent);
+  const original = payment ? await paidFor(service, payment) : null;
+  if (!original) return;
+  await recordStripeMoney(service, {
+    ...original,
+    externalId: `${dispute.id}/${sign < 0 ? "taken" : "returned"}`,
+    amountCents: sign * dispute.amount,
+    receivedOn: dayOf(created),
+    note: sign < 0 ? "Taken back by the client's bank after a dispute" : "Returned after the dispute was won",
   });
 }

@@ -18,6 +18,9 @@ const belongsTo = (project: ProjectRow, client: ClientRow) => ({
   color: client?.color ?? "sand",
 });
 
+/** What an hour is billed at is between the people who run the workspace and the client. */
+const rateFor = (member: Member, billable: boolean, cents: number) => (member.canManage && billable ? cents : 0);
+
 /** One person's days: what they logged, what the app thinks is missing, and what is still to come. */
 export async function daysOf(tx: Db, member: Member, from: string, to: string, now: Date): Promise<DayBlocks[]> {
   const days = new Map<string, DayBlocks>();
@@ -40,7 +43,8 @@ export async function daysOf(tx: Db, member: Member, from: string, to: string, n
       kind: "planned",
       start,
       minutes,
-      rateCents: client?.rateCents ?? 0,
+      billable: true,
+      rateCents: rateFor(member, true, client?.rateCents ?? 0),
       note: event.title,
       source: "From your calendar",
       billed: false,
@@ -73,7 +77,8 @@ async function loggedBlocks(tx: Db, member: Member, from: string, to: string, no
       ...belongsTo(project, client),
       id: entry.id,
       start,
-      rateCents: entry.billable ? entry.rateCents : 0,
+      billable: entry.billable,
+      rateCents: rateFor(member, entry.billable, entry.rateCents),
       note: entry.note,
       billed: invoiceId !== null,
     };
@@ -115,7 +120,8 @@ async function missingBlocks(tx: Db, member: Member, from: string, to: string): 
       kind: "missing",
       start: minuteOfDay(draft.startedAt, member.timezone),
       minutes: length(draft.startedAt, draft.endedAt),
-      rateCents: project?.billable ? Number(rate ?? 0) : 0,
+      billable: project?.billable ?? true,
+      rateCents: rateFor(member, project?.billable ?? false, Number(rate ?? 0)),
       note: draft.note,
       source: draft.sourceLabel,
       billed: false,

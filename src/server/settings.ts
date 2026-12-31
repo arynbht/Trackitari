@@ -5,6 +5,7 @@ import { profiles, workspaces } from "@/db/schema";
 import { Refusal } from "./action";
 import type { Member } from "./member";
 import { priceUnpriced } from "./rates";
+import { CURRENCIES } from "@/domain/money";
 
 export type ProfileSettings = { name: string; timezone: string; githubLogin: string };
 
@@ -89,7 +90,7 @@ function refuseUnknownTimeZone(timeZone: string) {
 }
 
 function refuseUnknownCurrency(currency: string) {
-  if (!Intl.supportedValuesOf("currency").includes(currency)) throw new Refusal("Choose a currency from the list.");
+  if (!CURRENCIES.includes(currency)) throw new Refusal("Choose a currency from the list.");
 }
 
 function refuseBadGithubLogin(login: string) {
