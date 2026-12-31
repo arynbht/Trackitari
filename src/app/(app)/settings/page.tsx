@@ -5,6 +5,7 @@ import { env } from "@/server/env";
 import { requireMember, type Member } from "@/server/member";
 import { takesCards } from "@/server/stripe";
 import { loadSettings, type Settings } from "@/server/settings";
+import { Button } from "@/ui/button";
 import { CopyLink } from "@/ui/copy-link";
 import { PageTop } from "@/ui/page-top";
 import { SettingsForms } from "./settings-forms";
@@ -21,6 +22,7 @@ export default async function SettingsPage() {
       <PageTop here="/settings" title={headline(settings, member)} />
       <SettingsForms {...settings} timeZones={timeZones()} currencies={currencies()} />
       {settings.business && !env.demo ? <CardPayments workspaceId={member.workspaceId} /> : null}
+      {env.demo ? null : <Devices />}
     </main>
   );
 }
@@ -41,6 +43,23 @@ function CardPayments({ workspaceId }: { workspaceId: string }) {
           <CopyLink label="Workspace id" url={workspaceId} />
         </div>
       )}
+    </section>
+  );
+}
+
+/** For a lost phone or a shared computer. */
+function Devices() {
+  return (
+    <section className={styles.part}>
+      <h2>Devices</h2>
+      <form action="/sign-out" method="post" className={styles.form}>
+        <p>Lost a device? This signs you out on all of them, this one too. The others stop working within an hour.</p>
+        <div className={styles.save}>
+          <Button type="submit" name="where" value="everywhere">
+            Sign out everywhere
+          </Button>
+        </div>
+      </form>
     </section>
   );
 }

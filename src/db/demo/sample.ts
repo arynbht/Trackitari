@@ -217,7 +217,7 @@ export async function fillSample(db: Db): Promise<void> {
       .where(eq(t.invoices.id, invoice.id));
     return invoice.id;
   };
-  await bill("marsh", "INV-0038", "2026-10-31", "2026-11-30");
+  const late = await bill("marsh", "INV-0038", "2026-10-31", "2026-11-30");
   const paid = await bill("harbor", "INV-0039", "2026-11-30", "2026-12-30");
   await bill("northline", "INV-0040", "2026-11-30", "2026-12-30");
   await db.insert(t.payments).values({
@@ -310,15 +310,53 @@ export async function fillSample(db: Db): Promise<void> {
     .update(t.estimates)
     .set({ sentAt: instantAt("2026-12-08", 960, TZ) })
     .where(eq(t.estimates.id, estimate.id));
-  await db.insert(t.automations).values([
+  await db.insert(t.recurringInvoices).values([
     {
       workspaceId: ws,
-      name: "Remind clients who are late",
-      trigger: "invoice.overdue",
-      conditions: [{ field: "days_late", is: "at_least", value: 7 }],
-      action: "email_reminder",
-      enabled: true,
+      clientId: clientIds.get("harbor") ?? "",
+      description: "Hosting and backups",
+      amountCents: 12000,
+      dayOfMonth: 1,
+      nextOn: "2027-01-01",
     },
+    {
+      workspaceId: ws,
+      clientId: clientIds.get("northline") ?? "",
+      description: "Support, up to 3 hours",
+      amountCents: 28500,
+      dayOfMonth: 15,
+      nextOn: "2026-12-15",
+    },
+  ]);
+  const remindedAt = instantAt("2026-12-07", 70, TZ);
+  const reminder = one(
+    await db
+      .insert(t.automations)
+      .values({
+        workspaceId: ws,
+        name: "Remind clients who are late",
+        trigger: "invoice.overdue",
+        conditions: [{ field: "days_late", is: "at_least", value: 7 }],
+        action: "email_reminder",
+        enabled: true,
+      })
+      .returning(),
+  );
+  await db.insert(t.reminders).values({
+    workspaceId: ws,
+    invoiceId: late,
+    daysLate: 7,
+    sentTo: CLIENTS.marsh.email,
+    sentAt: remindedAt,
+  });
+  await db.insert(t.automationRuns).values({
+    workspaceId: ws,
+    automationId: reminder.id,
+    subjectKey: `invoice:${late}:7`,
+    outcome: "done",
+    ranAt: remindedAt,
+  });
+  await db.insert(t.automations).values([
     {
       workspaceId: ws,
       name: "Warn me at 80% of a budget",
