@@ -1,8 +1,8 @@
-import Link from "next/link";
+import { Link } from "@/ui/link";
 import { addDays, formatDate, weekStart } from "@/domain/time";
 import styles from "./week-links.module.css";
 
-type Props = { path: "/time" | "/team"; monday: string; today: string };
+type Props = { path: "/time"; monday: string; today: string };
 
 /** Steps through the weeks up to this one. */
 export function WeekLinks({ path, monday, today }: Props) {

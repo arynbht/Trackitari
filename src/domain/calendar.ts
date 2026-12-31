@@ -13,7 +13,7 @@ const TOO_MANY = "The calendar has too many repeating meetings";
  */
 export function meetingsIn(ics: string, from: Date, to: Date, timezone: string): Meeting[] {
   // Each calendar brings its own zones. They are never shared, or one person's file could shift another's.
-  const calendar = new ICAL.Component(ICAL.parse(ics));
+  const calendar = new ICAL.Component(ICAL.parse(ics) as unknown[]);
   const events = calendar.getAllSubcomponents("vevent").map((part) => new ICAL.Event(part));
   const moved = events.filter((event) => event.isRecurrenceException());
   const meetings: Meeting[] = [];

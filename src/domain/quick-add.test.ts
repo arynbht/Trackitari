@@ -47,8 +47,8 @@ test("a project's own words choose between one client's projects", () => {
 });
 
 test("what is missing is asked for in plain words", () => {
-  expect(add("call with Harbor")).toMatchObject({ ok: false, error: expect.stringMatching(/How long/) });
-  expect(add("45m lunch")).toMatchObject({ ok: false, error: expect.stringMatching(/such as Northline/) });
-  expect(add("45m harbor at 25")).toMatchObject({ ok: false, error: expect.stringMatching(/isn't a time/) });
+  expect(add("call with Harbor")).toMatchObject({ ok: false, error: expect.stringMatching(/How long/) as string });
+  expect(add("45m lunch")).toMatchObject({ ok: false, error: expect.stringMatching(/such as Northline/) as string });
+  expect(add("45m harbor at 25")).toMatchObject({ ok: false, error: expect.stringMatching(/isn't a time/) as string });
   expect(parseQuickAdd("45m call", [])).toEqual({ ok: false, error: "Add a client first." });
 });

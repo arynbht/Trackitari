@@ -16,13 +16,11 @@ export type Block = {
   /** What the client is charged for: the minutes, rounded up the way that was agreed. */
   chargeMinutes: number;
   billable: boolean;
-  /** Zero when the time isn't billable, has no rate yet, or belongs to someone who isn't shown money. */
+  /** Zero when the time isn't billable, or has no rate yet. */
   rateCents: number;
   note: string;
   source: string;
   billed: boolean;
-  /** Approved time is final too. */
-  approved?: boolean;
   /** Left out where the page didn't look it up. */
   task?: { id: string; name: string } | null;
 };

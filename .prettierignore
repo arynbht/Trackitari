@@ -1,10 +1,7 @@
-.next
 design
 pnpm-lock.yaml
 playwright-report
 test-results
-next-env.d.ts
-supabase/.temp
 skills
 .claude
 cards
@@ -16,3 +13,7 @@ nights
 .github
 operatari.json
 results.sarif
+dist
+src-tauri/target
+src-tauri/gen
+src-tauri/icons

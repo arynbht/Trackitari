@@ -1,5 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/native/installed.ts", "e2e/**/*.ts", "extension/*.js"],
+  "project": ["src/**/*.{ts,tsx}", "test/**/*.ts", "e2e/**/*.ts"],
   "ignoreExportsUsedInFile": true,
-  "project": ["src/**/*.{ts,tsx}", "test/**/*.ts", "e2e/**/*.ts"]
+  "ignoreDependencies": ["sql.js"]
 }
