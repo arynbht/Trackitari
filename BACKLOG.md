@@ -25,3 +25,6 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2026-12-31 Import reads "1,5" hours, "09.12.2026" dates and "1:30:00" durations as problems; spreadsheets set to European formats and some time tracker exports may write them (`src/domain/import-rows.ts`). · seen on T-0005
 - 2026-12-31 `suggestDay` gives an unchanged draft a new id, so Accept or "It was a break" on a page opened before the refresh does nothing and says nothing (`acceptSuggestion` in `src/server/time.ts` returns quietly). · seen on T-0007
 - 2026-12-31 A timer left running since two or more days before isn't cut out of a day's suggestions, because `daysOf` files it under the day it started (`src/server/activity.ts` looks one day back). · seen on T-0007
+- 2026-12-31 `src/server/projects.ts` repeats the "unbilled" sum of `src/server/unbilled.ts`; the two could drift apart. · seen on T-0003
+- 2026-12-31 `src/server/projects.ts` repeats the hourly-rate form rule of `src/app/(app)/clients/actions.ts`. · seen on T-0003
+- 2026-12-31 `src/app/(app)/clients/client-list.tsx` still says the client's page doesn't exist and casts its link with `as Route`. · seen on T-0003
