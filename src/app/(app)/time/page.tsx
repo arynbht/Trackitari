@@ -7,6 +7,8 @@ import { daysOf } from "@/server/days";
 import { requireMember } from "@/server/member";
 import { PageTop } from "@/ui/page-top";
 import { WeekLinks } from "@/ui/week-links";
+import { TimeTabs } from "./time-tabs";
+import tabs from "./time-tabs.module.css";
 import { WeekGrid } from "./week-grid";
 import { WeekPicture } from "./week-picture";
 
@@ -26,7 +28,12 @@ export default async function TimePage({ searchParams }: PageProps<"/time">) {
       <PageTop
         here="/time"
         title={weekHeadline(week, monday, today, member.currency)}
-        action={<WeekLinks path="/time" monday={monday} today={today} />}
+        action={
+          <div className={tabs.aside}>
+            <TimeTabs here="Week" />
+            <WeekLinks path="/time" monday={monday} today={today} />
+          </div>
+        }
       >
         <WeekPicture days={days} today={today} currency={member.currency} />
       </PageTop>

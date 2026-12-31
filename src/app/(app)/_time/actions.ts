@@ -21,23 +21,50 @@ const entry = z.object({
     .min(1, "Enter how long it took.")
     .max(1440, "That is longer than a day."),
   note,
+  taskId: id.nullable().optional(),
 });
 
-export const quickAdd = memberAction(z.object({ text: z.string().max(300), date }), async (tx, member, input) => {
-  const read = parseQuickAdd(input.text, await time.openProjects(tx, member));
-  if (!read.ok) throw new Refusal(read.error);
-  return time.addEntry(tx, member, { ...read, date: input.date }, now());
-});
+/** `newId` is made by the device, so time it sends twice is logged once. */
+const newId = id.optional();
 
-export const saveEntry = memberAction(entry.extend({ id: id.nullable() }), async (tx, member, { id, ...input }) => {
-  if (id) await time.changeEntry(tx, member, id, input, now());
-  else await time.addEntry(tx, member, input, now());
-});
+export const quickAdd = memberAction(
+  z.object({ text: z.string().max(300), date }),
+  async (tx, member, { text, date }) => {
+    const read = parseQuickAdd(text, await time.openProjects(tx, member));
+    if (!read.ok) throw new Refusal(read.error);
+    return time.addEntry(tx, member, { ...read, date }, now());
+  },
+);
+
+export const saveEntry = memberAction(
+  entry.extend({ id: id.nullable(), newId }),
+  async (tx, member, { id, newId, ...input }) => {
+    if (id) await time.changeEntry(tx, member, id, input, now());
+    else await time.addEntry(tx, member, input, now(), undefined, newId);
+  },
+);
+
+/**
+ * Logs time a device kept while it was offline. False when someone else has signed in since, or
+ * another workspace is open: then it isn't theirs to log.
+ */
+export const sendKept = memberAction(
+  entry.extend({ newId: id, userId: id, workspaceId: id }),
+  async (tx, member, { newId, userId, workspaceId, ...input }) => {
+    if (member.userId !== userId || member.workspaceId !== workspaceId) return false;
+    await time.addEntry(tx, member, input, now(), undefined, newId);
+    return true;
+  },
+);
+
+export const setLength = memberAction(entry.pick({ minutes: true }).extend({ id }), (tx, member, input) =>
+  time.changeLength(tx, member, input.id, input.minutes, now()),
+);
 
 export const removeEntry = memberAction(id, (tx, member, entryId) => time.deleteEntry(tx, member, entryId));
 
-export const start = memberAction(z.object({ projectId: z.uuid("Choose a client."), note }), (tx, member, input) =>
-  time.startTimer(tx, member, input.projectId, input.note, now()),
+export const start = memberAction(entry.pick({ projectId: true, note: true, taskId: true }), (tx, member, input) =>
+  time.startTimer(tx, member, input.projectId, input.note, now(), input.taskId ?? null),
 );
 
 export const stop = memberAction(z.null(), (tx, member) => time.stopTimer(tx, member, now()));
@@ -48,8 +75,8 @@ export const accept = memberAction(z.object({ id, projectId: id.optional() }), (
 
 export const dismiss = memberAction(id, (tx, member, draftId) => time.dismissSuggestion(tx, member, draftId, now()));
 
-/** The list behind the project picker, loaded when a window that needs it opens. */
+/** The list behind the project picker, with each project's unfinished tasks, loaded when a window that needs it opens. */
 export async function projectChoices() {
   const member = await requireMember();
-  return asUser(member.userId, (tx) => time.openProjects(tx, member));
+  return asUser(member.userId, (tx) => time.timeProjects(tx, member));
 }

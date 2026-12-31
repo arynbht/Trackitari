@@ -5,21 +5,23 @@ import { asUser } from "@/db/client";
 import { localDate } from "@/domain/time";
 import { now } from "@/server/clock";
 import { requireMember } from "@/server/member";
-import { openProjects } from "@/server/time";
+import { timeProjects } from "@/server/time";
 import { workspacesOf } from "@/server/workspaces";
 import { BarToolsProvider } from "@/ui/bar-tools";
 import { FindBox } from "./_find/find-box";
 import { NewMenu } from "./_find/new-menu";
 import { WorkspaceSwitch } from "./_find/workspace-switch";
+import { TimeKeeper } from "./_time/time-keeper";
 import styles from "./layout.module.css";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const member = await requireMember();
-  const { recent, workspaces } = await asUser(member.userId, async (tx) => ({
-    recent: (await openProjects(tx, member))[0],
-    workspaces: await workspacesOf(tx, member.userId),
+  const { userId, workspaceId, workspaceName } = member;
+  const { projects, workspaces } = await asUser(userId, async (tx) => ({
+    projects: await timeProjects(tx, member),
+    workspaces: await workspacesOf(tx, userId),
   }));
-  const who = recent?.clientName.split(" ")[0] ?? "a client";
+  const who = projects[0]?.clientName.split(" ")[0] ?? "a client";
   const tools = (
     <>
       <FindBox example={`45m call with ${who} at 2`} />
@@ -28,12 +30,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   );
   return (
     <BarToolsProvider tools={tools}>
-      {children}
+      <TimeKeeper owner={{ userId, workspaceId, workspaceName }} projects={projects}>
+        {children}
+      </TimeKeeper>
       <footer className={styles.footer}>
         {workspaces.length > 1 ? (
-          <WorkspaceSwitch mine={workspaces} open={member.workspaceId} />
+          <WorkspaceSwitch mine={workspaces} open={workspaceId} />
         ) : (
-          <b>{member.workspaceName}</b>
+          <b>{workspaceName}</b>
         )}
         <Link href="/settings">Settings</Link>
         <Link href="/connections">Connections</Link>

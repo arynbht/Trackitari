@@ -101,7 +101,7 @@ function CaptionText({ block }: { block: Placed }) {
   return (
     <>
       <b>{block.kind === "running" ? "Running now" : block.clientName}</b>
-      <p>{block.note || block.projectName}</p>
+      <p>{block.note || block.task?.name || block.projectName}</p>
       <small>{block.billed ? "On an invoice" : block.source}</small>
     </>
   );
