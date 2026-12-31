@@ -19,7 +19,8 @@ beforeAll(() => {
 });
 afterEach(() => {
   cleanup();
-  vi.clearAllMocks();
+  // Back to the answers above. Clearing alone would leave an unused answer for the next test.
+  vi.resetAllMocks();
 });
 
 const marsh: Chore = { action: "email_reminder", kind: "invoice", named: { who: "Marsh Bakery", about: "INV-0038" } };
@@ -146,9 +147,9 @@ describe("adding and changing one", () => {
     expect(saveAutomation).not.toHaveBeenCalled();
 
     // A second press in the same place asks again, and switches nothing on.
-    press("Show what it would do");
+    await pressWhenReady("Show what it would do");
+    expect(tryAutomation).toHaveBeenCalledTimes(2);
     expect(saveAutomation).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(button("Switch it on").disabled).toBe(false));
     await pressWhenReady("Switch it on");
     await vi.waitFor(() => expect(saveAutomation).toHaveBeenCalledWith({ ...terms, switchOn: true }));
   });
