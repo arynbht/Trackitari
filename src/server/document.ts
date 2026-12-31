@@ -84,6 +84,8 @@ async function documentOf(tx: Db, id: string, parties: Parties): Promise<Invoice
     periodStart: invoice.periodStart,
     periodEnd: invoice.periodEnd,
     ...parties,
+    // It says how to pay, and nobody pays a credit.
+    footer: invoice.kind === "credit" ? "" : parties.footer,
     note: invoice.note,
     voidReason: invoice.voidReason,
     lines,

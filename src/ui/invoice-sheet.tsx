@@ -23,7 +23,7 @@ export function InvoiceSheet({ invoice, color = "deep", lineAction, children }: 
   const money = (cents: number) => formatMoney(cents, invoice.currency);
   const credit = invoice.kind === "credit";
   return (
-    <article className={styles.sheet} aria-label={titleOf(invoice)}>
+    <article className={styles.sheet} data-look="light" aria-label={titleOf(invoice)}>
       <header className={styles.head}>
         <address>
           <b>{invoice.from.name}</b>

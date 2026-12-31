@@ -70,6 +70,7 @@ describe("a credit for part of an invoice", () => {
     expect(await read(creditId)).toMatchObject({
       kind: "credit",
       number: "INV-0002",
+      footer: "",
       status: "credit",
       issueDate: TODAY,
       creditFor: { id, number: "INV-0001" },

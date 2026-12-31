@@ -62,6 +62,9 @@ async function documents(tx: Db, member: Member, { from, to }: Period): Promise<
       credits: sql<
         string | null
       >`(select i.number from public.invoices i where i.id = ${invoiceTotals.creditsInvoiceId})`,
+      /** A credit says what it is for on its first line. What an invoice is for is on the invoice. */
+      reason: sql<string | null>`(select l.description from public.invoice_lines l
+        where l.invoice_id = ${invoiceTotals.invoiceId} and ${invoiceTotals.kind} = 'credit' order by l.position limit 1)`,
       issueDate: invoiceTotals.issueDate,
       dueDate: invoiceTotals.dueDate,
       totalCents: invoiceTotals.totalCents,
@@ -89,6 +92,7 @@ async function documents(tx: Db, member: Member, { from, to }: Period): Promise<
       Number: row.number,
       "For invoice": row.credits,
       Client: row.client,
+      Description: row.reason,
       "Due date": credit ? null : row.dueDate,
       ...amounts(sign * (totalCents - taxCents), sign * taxCents),
       Currency: row.currency,

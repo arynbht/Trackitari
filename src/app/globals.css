@@ -1,4 +1,5 @@
-:root {
+:root,
+[data-look] {
   color-scheme: light dark;
 
   --deep: #0b3a44;
@@ -36,7 +37,8 @@
 }
 
 @media (max-width: 760px) {
-  :root {
+  :root,
+  [data-look] {
     --gutter: 16px;
   }
 }
@@ -108,7 +110,7 @@ a {
   outline-offset: 2px;
 }
 
-/* Someone can choose a look in Settings. Without a choice the device decides. */
+/* Someone can choose a look in Settings. Without a choice the device decides. An invoice stays paper. */
 [data-look="light"] {
   color-scheme: light;
 }

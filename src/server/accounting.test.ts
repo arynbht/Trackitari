@@ -78,6 +78,7 @@ describe("the file for accounting", () => {
         Type: "Credit note",
         Number: "INV-0002",
         "For invoice": "INV-0001",
+        Description: "Too much",
         Net: "-200.00",
         Tax: "-20.00",
         Total: "-220.00",

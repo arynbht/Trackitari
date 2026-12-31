@@ -24,7 +24,7 @@ export async function clientOverview(token: string) {
         balanceCents,
         /** The invoice a credit is for. */
         creditFor: sql<string | null>`(select i.number from public.invoices i
-          where i.id = ${invoiceTotals.creditsInvoiceId})`,
+          where i.id = invoice_totals.credits_invoice_id)`,
         currency,
         status: sql<InvoiceStatus>`${status}`,
       })

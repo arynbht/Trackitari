@@ -40,7 +40,9 @@ export function ReceiptsPart({ address, setUp, waiting, canManage }: Props) {
           </p>
         ) : address ? (
           <>
-            <CopyLink url={address} label="Your address for receipts" />
+            <div className={styles.form}>
+              <CopyLink url={address} label="Your address for receipts" />
+            </div>
             <p>Anyone who has it can send you receipts. A new address stops this one at once.</p>
             <Button look="text" disabled={busy} onClick={change}>
               Get a new address
