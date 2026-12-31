@@ -609,6 +609,51 @@ end $$;
 create trigger lock_billed before update or delete on public.time_entries
   for each row execute function private.lock_billed_entry();
 
+-- So does an expense.
+create function private.lock_billed_expense() returns trigger language plpgsql
+security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.billed_expenses b where b.expense_id = old.id and b.released_at is null) then
+    raise exception 'This expense is on an invoice, so it can''t be changed.' using errcode = 'P0001';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+create trigger lock_billed before update or delete on public.expenses
+  for each row execute function private.lock_billed_expense();
+
+-- A client answers the estimate they were sent, so it stays as it was. The answer is given once.
+create function private.lock_sent_estimate() returns trigger language plpgsql set search_path = '' as $$
+declare may_change text[] := case when old.accepted_at is null and old.declined_at is null
+  then array['accepted_at', 'declined_at', 'project_id'] else array['project_id'] end;
+begin
+  if old.sent_at is null then
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
+  if tg_op = 'DELETE' then
+    -- It still goes when its whole client or workspace does.
+    if pg_trigger_depth() > 1 then return old; end if;
+    raise exception 'A sent estimate can''t be deleted.' using errcode = 'P0001';
+  end if;
+  if (to_jsonb(new) - may_change) <> (to_jsonb(old) - may_change) then
+    raise exception 'A sent estimate can''t be changed.' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+create trigger lock_sent before update or delete on public.estimates
+  for each row execute function private.lock_sent_estimate();
+
+create function private.lock_sent_estimate_lines() returns trigger language plpgsql set search_path = '' as $$
+declare target uuid := case when tg_op = 'DELETE' then old.estimate_id else new.estimate_id end;
+begin
+  if exists (select 1 from public.estimates e where e.id = target and e.sent_at is not null)
+    or (tg_op = 'UPDATE' and old.estimate_id <> new.estimate_id) then
+    raise exception 'The lines of a sent estimate can''t be changed.' using errcode = 'P0001';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+create trigger lock_sent before insert or update or delete on public.estimate_lines
+  for each row execute function private.lock_sent_estimate_lines();
+
 -- One counter per workspace, taken under a row lock: two people can't get the same number.
 create function public.take_invoice_number(ws uuid) returns text
 language plpgsql security definer set search_path = '' as $$

@@ -283,7 +283,6 @@ export async function fillSample(db: Db): Promise<void> {
         clientId: clientIds.get("calloway") ?? "",
         title: "Client login for drawings",
         validUntil: "2027-01-08",
-        sentAt: instantAt("2026-12-08", 960, TZ),
       })
       .returning(),
   );
@@ -307,6 +306,10 @@ export async function fillSample(db: Db): Promise<void> {
       amountCents: 132000,
     },
   ]);
+  await db
+    .update(t.estimates)
+    .set({ sentAt: instantAt("2026-12-08", 960, TZ) })
+    .where(eq(t.estimates.id, estimate.id));
   await db.insert(t.automations).values([
     {
       workspaceId: ws,

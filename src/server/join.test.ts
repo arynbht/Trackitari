@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { refusal, testDatabase } from "@test/database";
 import { estimateLines, estimates, invites, memberships, profiles } from "@/db/schema";
+import type { Db } from "@/db/client";
 import { acceptInvite, TOKEN } from "./join";
 import { hashToken, newToken } from "./tokens";
 
@@ -63,7 +64,7 @@ describe("a client's answer to an estimate", () => {
         values (${ws.id}, ${ws.clientId}, ${hashToken(token)}, now() + interval '1 day')`);
       const [estimate] = await tx
         .insert(estimates)
-        .values({ workspaceId: ws.id, clientId: ws.clientId, title: "Login", sentAt: new Date(), validUntil })
+        .values({ workspaceId: ws.id, clientId: ws.clientId, title: "Login", validUntil })
         .returning();
       if (!estimate) throw new Error("No estimate");
       await tx.insert(estimateLines).values({
@@ -73,12 +74,13 @@ describe("a client's answer to an estimate", () => {
         description: "All of it",
         amountCents: 1000,
       });
+      await tx.update(estimates).set({ sentAt: new Date() }).where(eq(estimates.id, estimate.id));
       return estimate.id;
     });
     const answer = (accept: boolean, estimate = id) =>
       d.asLink(hashToken(token), (tx) => tx.execute(sql`select public.answer_estimate(${estimate}, ${accept})`));
     const read = () => d.as(ws.owner, (tx) => tx.select().from(estimates).where(eq(estimates.id, id)));
-    return { id, answer, read };
+    return { ws, id, answer, read };
   }
   const CLOSED = "This estimate can't be answered any more.";
 
@@ -91,6 +93,19 @@ describe("a client's answer to an estimate", () => {
 
   test("comes too late once the estimate has run out", async () => {
     expect(await refusal((await offered("2020-01-01")).answer(true))).toBe(CLOSED);
+  });
+
+  test("is to what was sent, which nobody can change or delete", async () => {
+    const { ws, id, answer, read } = await offered();
+    const change = (work: (tx: Db) => Promise<unknown>) => refusal(d.as(ws.owner, work));
+    const mine = eq(estimates.id, id);
+    expect(await change((tx) => tx.update(estimates).set({ title: "More" }).where(mine))).toMatch(/can't be changed/);
+    expect(await change((tx) => tx.delete(estimates).where(mine))).toMatch(/can't be deleted/);
+    expect(await change((tx) => tx.update(estimateLines).set({ amountCents: 1 }))).toMatch(/can't be changed/);
+    await answer(true);
+    expect(await change((tx) => tx.update(estimates).set({ acceptedAt: null }).where(mine))).toMatch(/be changed/);
+    await d.as(ws.owner, (tx) => tx.update(estimates).set({ projectId: ws.projectId }).where(mine));
+    expect((await read())[0]?.projectId).toBe(ws.projectId);
   });
 
   test("can't be given for another client's estimate", async () => {
