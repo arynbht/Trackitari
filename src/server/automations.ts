@@ -313,7 +313,7 @@ export async function tryOut(
 }
 
 const mine = (member: Member, id: string) =>
-  and(eq(automations.id, id), eq(automations.workspaceId, member.workspaceId));
+  and(eq(automations.id, id), eq(automations.workspaceId, member.workspaceId), isNull(automations.removedAt));
 
 function checkedValues(input: AutomationInput) {
   const { trigger, action, atLeast } = checkedRule(input);
@@ -347,11 +347,21 @@ export async function setEnabled(tx: Db, member: Member, id: string, enabled: bo
   if (!changed.length) throw new Refusal(GONE);
 }
 
-/** Removes an automation, and with it the record of what it did. */
-export async function removeAutomation(tx: Db, member: Member, id: string): Promise<void> {
+/**
+ * Takes an automation off the list for good. What it did stays on record, with the rule it did it by, so
+ * one that has done something is only marked. One that never did anything is really gone.
+ */
+export async function removeAutomation(tx: Db, member: Member, id: string, now: Date): Promise<void> {
   refuseUnlessManager(member);
-  const removed = await tx.delete(automations).where(mine(member, id)).returning();
-  if (!removed.length) throw new Refusal(GONE);
+  // Held, so a run that is under way finishes first and is counted.
+  const [held] = await tx.select({ id: automations.id }).from(automations).where(mine(member, id)).for("update");
+  if (!held) throw new Refusal(GONE);
+  const ran = await tx.$count(
+    automationRuns,
+    and(eq(automationRuns.automationId, id), eq(automationRuns.trial, false)),
+  );
+  if (ran) await tx.update(automations).set({ enabled: false, removedAt: now }).where(eq(automations.id, id));
+  else await tx.delete(automations).where(eq(automations.id, id));
 }
 
 export async function switchAllOff(tx: Db, member: Member): Promise<void> {

@@ -2,10 +2,11 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import type { AutomationRow, Chore, PastRun } from "@/server/automation-record";
-import { saveAutomation, setAutomation, switchAllOff, tryAutomation } from "./actions";
+import { deleteAutomation, saveAutomation, setAutomation, switchAllOff, tryAutomation } from "./actions";
 import { AutomationList } from "./automation-list";
 
 vi.mock("./actions", () => ({
+  deleteAutomation: vi.fn(async () => ({ ok: true })),
   saveAutomation: vi.fn(async () => ({ ok: true, data: "new" })),
   setAutomation: vi.fn(async () => ({ ok: true })),
   switchAllOff: vi.fn(async () => ({ ok: true })),
@@ -41,6 +42,7 @@ const late: AutomationRow = {
   atLeast: 7,
   enabled: true,
   dailyLimit: 20,
+  removed: false,
   runs: [emailed, failed, held],
 };
 const budget: AutomationRow = {
@@ -71,6 +73,28 @@ const offered = (label: string) =>
     .map((option) => option.textContent);
 const wouldDo = (act: Chore[], overLimit = 0) =>
   vi.mocked(tryAutomation).mockResolvedValueOnce({ ok: true, data: { act, overLimit } });
+
+describe("deleting one", () => {
+  test("asks first, and says that what it did stays", async () => {
+    show([late, budget]);
+    press(`Delete: ${LATE}`);
+    expect(screen.getByRole("dialog").textContent).toContain("What it already did stays on record");
+    expect(deleteAutomation).not.toHaveBeenCalled();
+    press("Delete it");
+    await vi.waitFor(() => expect(deleteAutomation).toHaveBeenCalledWith("a1"));
+  });
+
+  test("leaves its past runs to read, with nothing to switch on or change", () => {
+    show([{ ...late, enabled: false, removed: true }]);
+    expect(screen.getByRole("heading", { name: "Deleted" })).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Change|Delete)/ })).toBeNull();
+    press(`Show what it did: ${LATE}`);
+    expect(screen.getByRole("list", { name: "What it did" }).textContent).toContain(
+      "Emailed Marsh Bakery about INV-0038.",
+    );
+  });
+});
 
 describe("the rows", () => {
   test("read as their sentence, with a real switch and what they did last", () => {

@@ -91,6 +91,21 @@
   gap: 18px;
 }
 
+.removed {
+  margin: 28px 0 8px;
+}
+
+.gone {
+  display: grid;
+  grid-column: 1 / 3;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+
+.gone span + span {
+  font-size: 13px;
+}
+
 .act button {
   min-height: 44px;
 }
@@ -168,7 +183,8 @@
     gap: 24px;
   }
 
-  .under {
+  .under,
+  .gone {
     grid-column: 1 / -1;
   }
 

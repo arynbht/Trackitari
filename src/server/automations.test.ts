@@ -305,7 +305,7 @@ describe("trying a rule first", () => {
 
 describe("keeping a rule", () => {
   test("starts switched off, can be changed, switched on and removed", async () => {
-    const { owner, run, save, all, stored, runs } = await setUp();
+    const { owner, run, save, stored, runs } = await setUp();
     const id = await save({ ...LATE, name: "  Chase late clients  " });
     expect(await stored(id)).toMatchObject({ name: "Chase late clients", enabled: false, dailyLimit: 20 });
 
@@ -316,9 +316,11 @@ describe("keeping a rule", () => {
     expect(changed).toMatchObject({ trigger, conditions, enabled: true, dailyLimit: 3 });
 
     await run((tx) => a.fire(tx, changed, [subject("a")], async () => {}, NOW));
-    await run((tx) => a.removeAutomation(tx, owner, id));
-    expect(await all()).toEqual([]);
-    expect(await runs()).toEqual([]);
+    await run((tx) => a.removeAutomation(tx, owner, id, NOW));
+    expect(await stored(id)).toMatchObject({ enabled: false, removedAt: NOW });
+    expect(await runs()).toHaveLength(1);
+    const gone = "That automation isn't there any more. Reload the page.";
+    expect(await refused(run((tx) => a.setEnabled(tx, owner, id, true)))).toBe(gone);
   });
 
   test.each([
@@ -354,7 +356,7 @@ describe("keeping a rule", () => {
 
     expect(await refused(save(LATE, member))).toBe(NOT_ALLOWED);
     expect(await refused(asMember((tx) => a.setEnabled(tx, member, id, true)))).toBe(NOT_ALLOWED);
-    expect(await refused(asMember((tx) => a.removeAutomation(tx, member, id)))).toBe(NOT_ALLOWED);
+    expect(await refused(asMember((tx) => a.removeAutomation(tx, member, id, NOW)))).toBe(NOT_ALLOWED);
     expect(await refusal(asMember((tx) => tx.insert(automations).values(direct)))).toMatch(/row-level security/);
     expect(await all()).toHaveLength(1);
 
@@ -371,7 +373,7 @@ describe("keeping a rule", () => {
 
     expect(await refused(mine.save({ ...LATE, id }))).toBe(gone);
     expect(await refused(mine.run((tx) => a.setEnabled(tx, mine.owner, id, true)))).toBe(gone);
-    expect(await refused(mine.run((tx) => a.removeAutomation(tx, mine.owner, id)))).toBe(gone);
+    expect(await refused(mine.run((tx) => a.removeAutomation(tx, mine.owner, id, NOW)))).toBe(gone);
     expect(await theirs.stored(id)).toMatchObject({ enabled: false });
   });
 });

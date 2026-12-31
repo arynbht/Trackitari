@@ -16,7 +16,13 @@ export default async function AutomationsPage() {
   const { rules, doneThisMonth } = await asUser(member.userId, (tx) => listAutomations(tx, member, now()));
   return (
     <main>
-      <PageTop here="/automations" title={choresHeadline(rules, doneThisMonth)} />
+      <PageTop
+        here="/automations"
+        title={choresHeadline(
+          rules.filter((rule) => !rule.removed),
+          doneThisMonth,
+        )}
+      />
       <AutomationList rules={rules} currency={member.currency} />
     </main>
   );

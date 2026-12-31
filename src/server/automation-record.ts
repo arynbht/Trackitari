@@ -26,6 +26,8 @@ export type AutomationRow = NonNullable<ReturnType<typeof ruleOf>> & {
   id: string;
   enabled: boolean;
   dailyLimit: number;
+  /** Deleted, and kept for the record of what it did. */
+  removed: boolean;
   /** The newest first. */
   runs: PastRun[];
 };
@@ -125,11 +127,12 @@ export async function listAutomations(
   }
   const keys = found.flatMap(({ runs }) => runs.map((run) => run.subjectKey));
   const choreOf = await choresFor(tx, member.workspaceId, keys);
-  const rules = found.map(({ automation: { id, enabled, dailyLimit }, rule, runs }) => ({
+  const rules = found.map(({ automation: { id, enabled, dailyLimit, removedAt }, rule, runs }) => ({
     ...rule,
     id,
     enabled,
     dailyLimit,
+    removed: removedAt !== null,
     runs: runs.map(({ id, outcome, detail, ranAt, subjectKey }) => ({
       ...choreOf(subjectKey),
       id,
