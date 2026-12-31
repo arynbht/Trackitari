@@ -1,0 +1,36 @@
+"use server";
+
+import { eq, sql } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { asUser } from "@/db/client";
+import { profiles } from "@/db/schema";
+import { currentUserId } from "@/server/member";
+
+const isTimezone = (value: string) => {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const input = z.object({
+  name: z.string().trim().min(1).max(120),
+  workspace: z.string().trim().min(1).max(120),
+  timezone: z.string().refine(isTimezone).catch("UTC"),
+});
+
+export async function createWorkspace(_: string | null, form: FormData): Promise<string | null> {
+  const userId = await currentUserId();
+  if (!userId) redirect("/sign-in");
+  const parsed = input.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return "Fill in both names.";
+  const { name, workspace, timezone } = parsed.data;
+  await asUser(userId, async (tx) => {
+    await tx.update(profiles).set({ name, timezone }).where(eq(profiles.id, userId));
+    await tx.execute(sql`select public.create_workspace(${workspace}, ${timezone})`);
+  });
+  redirect("/today");
+}

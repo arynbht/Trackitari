@@ -1,0 +1,32 @@
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.when {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: 12px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 4px;
+}
+
+.aside {
+  color: var(--sub);
+}
+
+@media (max-width: 420px) {
+  .when {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .when > :first-child {
+    grid-column: 1 / -1;
+  }
+}

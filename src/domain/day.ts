@@ -1,0 +1,87 @@
+import { hourlyAmount } from "./money";
+
+/** One stretch of a day, as every picture of time in the app draws it. */
+export type Block = {
+  id: string;
+  /** `missing` is work the app saw and nobody logged. `planned` hasn't happened yet. */
+  kind: "done" | "running" | "missing" | "planned";
+  projectId: string | null;
+  projectName: string;
+  clientName: string;
+  color: string;
+  /** Minutes after midnight, or null when only a length was given. */
+  start: number | null;
+  minutes: number;
+  /** Zero when the time isn't billable. */
+  rateCents: number;
+  note: string;
+  source: string;
+  billed: boolean;
+};
+
+/** One person's day: its blocks, and the minutes at which they made a commit. */
+export type DayBlocks = { date: string; blocks: Block[]; commits: number[] };
+
+export type Placed = Block & { from: number; to: number };
+
+export type DayPicture = { from: number; to: number; hours: number[]; blocks: Placed[]; looseFrom: number | null };
+
+const FIRST = 8 * 60 + 15;
+const LAST = 17 * 60 + 30;
+const ROOM = 15;
+
+export const blockAmount = (block: Pick<Block, "minutes" | "rateCents">): number =>
+  hourlyAmount(block.minutes, block.rateCents);
+
+const logged = (block: Block) => block.kind === "done" || block.kind === "running";
+
+export function dayTotals(blocks: Block[]) {
+  let minutes = 0;
+  let cents = 0;
+  let missingCents = 0;
+  let missingMinutes = 0;
+  for (const block of blocks) {
+    if (logged(block)) {
+      minutes += block.minutes;
+      cents += blockAmount(block);
+    } else if (block.kind === "missing") {
+      missingMinutes += block.minutes;
+      missingCents += blockAmount(block);
+    }
+  }
+  return { minutes, cents, missingCents, missingMinutes };
+}
+
+/**
+ * Where each block stands on the day. A working day always looks the same width, and grows to fit
+ * early or late work. Time with no clock time stands after the day, in the order it was added.
+ */
+export function pictureOf(blocks: Block[]): DayPicture {
+  const timed = blocks
+    .filter((b): b is Block & { start: number } => b.start !== null)
+    .map((b) => ({ ...b, from: b.start, to: b.start + b.minutes }))
+    .sort((a, b) => a.from - b.from);
+  const loose = blocks.filter((b) => b.start === null);
+  const from = Math.min(FIRST, ...timed.map((b) => b.from - ROOM));
+  let to = Math.max(LAST, ...timed.map((b) => b.to + ROOM));
+  const hours: number[] = [];
+  for (let hour = Math.ceil((from + 1) / 60) * 60; hour < to - 20; hour += 60) hours.push(hour);
+
+  const looseFrom = loose.length ? to : null;
+  const placedLoose = loose.map((b) => {
+    const placed = { ...b, from: to, to: to + b.minutes };
+    to = placed.to + 5;
+    return placed;
+  });
+  return { from, to: loose.length ? to + ROOM : to, hours, blocks: [...timed, ...placedLoose], looseFrom };
+}
+
+/** The first logged block that shares a minute with this stretch, if any. */
+export function overlapWith(blocks: Block[], start: number, minutes: number, except?: string): Block | null {
+  return (
+    blocks.find(
+      (b) =>
+        logged(b) && b.id !== except && b.start !== null && b.start < start + minutes && b.start + b.minutes > start,
+    ) ?? null
+  );
+}

@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "kit": "0.4.0",
+  "commands": {
+    "lint": [
+      "pnpm",
+      "lint"
+    ],
+    "typecheck": [
+      "pnpm",
+      "typecheck"
+    ],
+    "tests": [
+      "pnpm",
+      "test"
+    ]
+  },
+  "userOwned": [
+    "commands.lint",
+    "commands.typecheck",
+    "commands.tests"
+  ],
+  "reviewBudget": {
+    "linesPerRun": 1500,
+    "cardsPerRun": 5,
+    "minutesPerDay": 45
+  },
+  "riskPaths": {
+    "auth": [
+      "**/auth/**",
+      "**/oauth/**",
+      "**/auth.*",
+      "**/auth-*",
+      "**/auth_*",
+      "**/*.auth.*",
+      "**/*-auth.*",
+      "**/*_auth.*",
+      "**/oauth.*"
+    ],
+    "personalData": [
+      "**/pii/**",
+      "**/personal-data/**",
+      "**/privacy/**"
+    ],
+    "migrations": [
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql"
+    ],
+    "contracts": [
+      "**/contracts/**",
+      "**/*.proto",
+      "**/openapi.*",
+      "**/*.graphql"
+    ],
+    "ciAgentConfig": [
+      ".github/**",
+      ".claude/**",
+      "**/CLAUDE.md",
+      "**/AGENTS.md",
+      "operatari.json"
+    ],
+    "dependencies": [
+      "**/package.json",
+      "**/pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "pnpm-workspace.yaml",
+      "**/.npmrc",
+      "**/requirements*.txt",
+      "**/pyproject.toml",
+      "**/poetry.lock",
+      "**/uv.lock",
+      "**/go.mod",
+      "**/go.sum",
+      "**/Cargo.toml",
+      "**/Cargo.lock",
+      "**/Gemfile",
+      "**/Gemfile.lock"
+    ]
+  },
+  "models": {
+    "budget": "medium",
+    "roles": {
+      "planner": {
+        "model": "opus",
+        "effort": "high"
+      },
+      "builder": {
+        "model": "sonnet",
+        "effort": "medium"
+      },
+      "reviewer": {
+        "model": "opus",
+        "effort": "high"
+      },
+      "builderHard": {
+        "model": "opus",
+        "effort": "high"
+      },
+      "narrator": {
+        "model": "haiku",
+        "effort": "low"
+      }
+    }
+  },
+  "ci": {
+    "policy": "cheap"
+  },
+  "branches": {
+    "staging": true
+  },
+  "integration": "develop",
+  "agentPermissions": {
+    "mode": "acceptEdits"
+  }
+}

@@ -1,0 +1,56 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  height: 62px;
+}
+
+.brand {
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+
+.nav {
+  display: flex;
+  gap: 4px;
+}
+
+.nav a {
+  color: var(--pale);
+  text-decoration: none;
+  padding: 9px 13px;
+  border-radius: 9px;
+}
+
+.nav a[aria-current] {
+  background: var(--deep-2);
+  color: #fff;
+  font-weight: 650;
+}
+
+@media (hover: hover) {
+  .nav a:hover {
+    color: #fff;
+  }
+}
+
+@media (max-width: 760px) {
+  .bar {
+    gap: 6px;
+    height: 58px;
+  }
+
+  .brand {
+    display: none;
+  }
+
+  .nav {
+    flex: 1;
+    justify-content: space-between;
+    margin: 0 -10px;
+  }
+
+  .nav a {
+    padding: 12px 10px;
+  }
+}

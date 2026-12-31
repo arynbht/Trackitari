@@ -1,20 +1,55 @@
 {
-  "name": "invoiceos",
-  "version": "1.0.0",
+  "name": "trackitari",
+  "version": "0.1.0",
   "private": true,
+  "description": "Time tracking and invoicing for people who bill by the hour: every hour worked gets billed, and every bill gets paid.",
+  "packageManager": "pnpm@10.32.1",
+  "author": "Aryan Bhatia",
+  "type": "module",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22"
   },
   "scripts": {
-    "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
-    "dev:server": "cd server && npm run dev",
-    "dev:client": "cd client && npm run dev",
-    "postinstall": "cd server && npm install && cd ../client && npm install",
-    "build": "cd client && npm run build",
-    "start": "node server/index.js",
-    "install:all": "npm install && cd server && npm install && cd ../client && npm install"
+    "dev": "next dev",
+    "demo": "TRACKITARI_DEMO=1 next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "deadcode": "knip",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm deadcode"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@react-pdf/renderer": "^4.9.2",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.121.0",
+    "drizzle-orm": "^0.45.4",
+    "next": "^16.5.3",
+    "postgres": "^4.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "resend": "^6.51.3",
+    "stripe": "^23.4.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "concurrently": "^8.2.2"
+    "@playwright/test": "1.63.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "happy-dom": "^21.0.4",
+    "knip": "^6.59.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.12"
   }
 }

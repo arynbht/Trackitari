@@ -1,0 +1,65 @@
+.button {
+  min-height: 42px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-weight: 650;
+  white-space: nowrap;
+  transition:
+    transform var(--press),
+    background-color 150ms ease;
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.main {
+  background: var(--deep);
+  color: #fff;
+}
+
+.second {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+
+.text {
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+:global(.field) .main {
+  background: var(--sun);
+  color: var(--ink);
+}
+
+@media (hover: hover) {
+  .main:hover:not(:disabled) {
+    background: var(--deep-2);
+  }
+
+  .second:hover:not(:disabled) {
+    background: var(--band);
+  }
+
+  :global(.field) .main:hover:not(:disabled) {
+    background: #ffd767;
+  }
+
+  :global(.field) .second:hover:not(:disabled) {
+    background: var(--deep-2);
+  }
+}
+
+@media (max-width: 760px) {
+  .button {
+    min-height: 44px;
+  }
+}

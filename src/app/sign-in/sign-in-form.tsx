@@ -1,0 +1,65 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { Button } from "@/ui/button";
+import { TextField } from "@/ui/field";
+import { Problem } from "@/ui/notice";
+import { checkCode, sendCode, type SignInState } from "./actions";
+import styles from "./sign-in.module.css";
+
+const START: SignInState = { step: "email", email: "", error: null };
+
+export function SignInForm() {
+  const [again, setAgain] = useState(0);
+  return <Steps key={again} startOver={() => setAgain((n) => n + 1)} />;
+}
+
+function Steps({ startOver }: { startOver: () => void }) {
+  const [sent, send, sending] = useActionState(sendCode, START);
+  const [checked, check, checking] = useActionState(checkCode, START);
+
+  if (sent.step === "email") {
+    return (
+      <form action={send} className={styles.steps}>
+        <h2 className={styles.heading}>Sign in</h2>
+        <TextField
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          autoFocus
+          defaultValue={sent.email}
+        />
+        <Problem>{sent.error}</Problem>
+        <Button look="main" type="submit" disabled={sending}>
+          {sending ? "Sending your code" : "Email me a code"}
+        </Button>
+        <p className={styles.small}>New here? The same code makes your account. There is no password to remember.</p>
+      </form>
+    );
+  }
+  return (
+    <form action={check} className={styles.steps}>
+      <h2 className={styles.heading}>Check your email</h2>
+      <p>We sent a six-digit code to {sent.email}. It works for ten minutes.</p>
+      <input type="hidden" name="email" value={sent.email} />
+      <TextField
+        label="Code"
+        name="code"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9 ]{6,7}"
+        required
+        autoFocus
+      />
+      <Problem>{checked.error}</Problem>
+      <Button look="main" type="submit" disabled={checking}>
+        {checking ? "Checking" : "Sign in"}
+      </Button>
+      <Button look="text" onClick={startOver}>
+        Use another email
+      </Button>
+    </form>
+  );
+}

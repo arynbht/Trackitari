@@ -1,0 +1,12 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreExportsUsedInFile": true,
+  "ignoreDependencies": [
+    "resend",
+    "stripe",
+    "@react-pdf/renderer",
+    "@testing-library/react",
+    "@testing-library/user-event"
+  ],
+  "project": ["src/**/*.{ts,tsx}", "test/**/*.ts", "e2e/**/*.ts"]
+}

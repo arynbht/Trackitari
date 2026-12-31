@@ -1,0 +1,51 @@
+.rows {
+  display: grid;
+  gap: 5px;
+}
+
+.rows li {
+  display: grid;
+  grid-template-columns: 148px 1fr 84px;
+  gap: 12px;
+  align-items: center;
+  min-height: 36px;
+}
+
+.rows b {
+  font-weight: 600;
+  text-align: right;
+}
+
+.track {
+  height: 22px;
+}
+
+.track i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+}
+
+.late {
+  margin-top: 6px;
+  color: #1d3a42;
+  font-size: 14px;
+}
+
+.late b {
+  color: var(--late);
+}
+
+@media (max-width: 760px) {
+  .rows li {
+    grid-template-columns: 1fr auto;
+    row-gap: 2px;
+    margin-bottom: 8px;
+  }
+
+  .track {
+    grid-column: 1 / -1;
+    order: -1;
+    height: 12px;
+  }
+}

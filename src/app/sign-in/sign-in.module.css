@@ -1,0 +1,93 @@
+.page {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  min-height: 100dvh;
+  background: var(--paper);
+}
+
+.story {
+  display: flex;
+  flex-direction: column;
+  padding-top: 20px;
+}
+
+.brand {
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+
+.title {
+  margin: auto 0 48px;
+  max-width: 14ch;
+  font-size: clamp(36px, 4.6vw, 62px);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  font-weight: 560;
+}
+
+.title span {
+  display: block;
+}
+
+.yellow {
+  color: var(--sun);
+}
+
+.skyline {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 34vh;
+}
+
+.skyline i {
+  border-radius: 6px 6px 0 0;
+}
+
+.skyline .hole {
+  border: 2px dashed var(--sun);
+  border-bottom: 0;
+}
+
+.form {
+  display: grid;
+  align-content: center;
+  padding: 40px var(--gutter);
+}
+
+.steps {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  max-width: 380px;
+  justify-items: stretch;
+}
+
+.heading {
+  font-size: 28px;
+  letter-spacing: -0.025em;
+}
+
+.small {
+  color: var(--sub);
+}
+
+@media (max-width: 760px) {
+  .page {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .title {
+    margin: 28px 0 24px;
+  }
+
+  .skyline {
+    height: 72px;
+  }
+
+  .form {
+    align-content: start;
+    padding-top: 28px;
+  }
+}

@@ -1,0 +1,37 @@
+.top {
+  overflow: hidden;
+}
+
+.say {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 40px;
+  padding: 8px 0 26px;
+}
+
+.title {
+  font-size: clamp(31px, 3.8vw, 52px);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  font-weight: 560;
+}
+
+.title span {
+  display: block;
+}
+
+.attention {
+  color: var(--sun);
+}
+
+@media (max-width: 760px) {
+  .say {
+    display: block;
+    padding: 10px 0 18px;
+  }
+
+  .say > * + * {
+    margin-top: 14px;
+  }
+}
