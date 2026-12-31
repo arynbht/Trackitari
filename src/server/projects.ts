@@ -7,6 +7,7 @@ import { parseMoney } from "@/domain/money";
 import { Refusal } from "./action";
 import { now } from "./clock";
 import type { Member } from "./member";
+import { isApproved } from "./unbilled";
 
 export type ClientDetails = {
   id: string;
@@ -84,7 +85,7 @@ async function timeByProject(tx: Db, workspaceId: string, clientId: string) {
       minutes: sql<number>`sum(${timeEntries.minutes})`.mapWith(Number),
       unbilledCents: sql<number>`coalesce(
         sum(round(${timeEntries.minutes}::numeric * ${timeEntries.rateCents} / 60))
-          filter (where ${timeEntries.billable} and ${billedTime.timeEntryId} is null),
+          filter (where ${timeEntries.billable} and ${billedTime.timeEntryId} is null and ${isApproved}),
         0
       )`.mapWith(Number),
     })
