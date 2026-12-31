@@ -30,7 +30,7 @@ export async function runAutomation(tx: Db, automation: Automation, people: Pers
 }
 
 /** Emails a client about a late invoice. An invoice gets one reminder a day, whatever rules match it. */
-async function remindClient(tx: Db, subject: Subject, { owner, now }: Job): Promise<void> {
+async function remindClient(tx: Db, subject: Subject, { owner, now }: Job): Promise<void | "nothing_to_do"> {
   if (!("invoiceId" in subject)) throw new Error("A reminder needs an invoice");
   const { invoiceId, clientId } = subject;
   const [invoice] = await tx.select().from(invoiceTotals).where(eq(invoiceTotals.invoiceId, invoiceId));
@@ -43,7 +43,7 @@ async function remindClient(tx: Db, subject: Subject, { owner, now }: Job): Prom
     .values({ workspaceId: owner.workspaceId, invoiceId, daysLate, sentTo: client.email })
     .onConflictDoNothing()
     .returning({ id: reminders.id });
-  if (!first.length) return;
+  if (!first.length) return "nothing_to_do";
   const owed = formatMoney(Number(invoice.balanceCents), invoice.currency);
   await sendMail({
     to: client.email,

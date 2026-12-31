@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { parseMoney } from "@/domain/money";
-import { RULES, sayRule, type Trigger } from "@/domain/rules";
+import { RULES, sayRule, THEN, type Trigger } from "@/domain/rules";
 import type { AutomationRow, Chore } from "@/server/automation-record";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
@@ -11,6 +11,7 @@ import { Problem } from "@/ui/notice";
 import { useAction } from "@/ui/use-action";
 import { saveAutomation, tryAutomation } from "./actions";
 import styles from "./automations.module.css";
+import { choreWords } from "./chore-words";
 
 export type Terms = Pick<AutomationRow, "trigger" | "action" | "atLeast">;
 
@@ -21,38 +22,8 @@ const WHEN: Record<Trigger, { choice: string; number: string; usual: number }> =
   "timer.running": { choice: "a timer keeps running", number: "Hours running", usual: 8 },
 };
 
-const THEN: Record<AutomationRow["action"], string> = {
-  email_reminder: "email the client a reminder",
-  notify_me: "tell me",
-  draft_invoice: "draft their invoice",
-};
-
 const DAILY_LIMIT = 20;
 const LISTED = 3;
-
-const VERBS: Record<AutomationRow["action"], [did: string, todo: string]> = {
-  email_reminder: ["Emailed", "email"],
-  draft_invoice: ["Drafted", "draft"],
-  notify_me: ["Told", "tell"],
-};
-
-function whatOf({ action, kind, named }: Chore): string {
-  if (!named) return `${action === "notify_me" ? "you " : ""}about something since deleted`;
-  const { who, about } = named;
-  if (action === "email_reminder") return `${who} about ${about}`;
-  if (action === "draft_invoice") return `an invoice for ${who}`;
-  // A timer's message goes to the person whose timer it is.
-  if (kind === "timer") return `${who} about a timer on ${about}`;
-  return `you about ${about ? `${about} for ${who}` : who}`;
-}
-
-/** One chore in words: as done, as done in short, and as something still to do. */
-export function choreWords(chore: Chore): { did: string; brief: string; todo: string } {
-  const [did, todo] = VERBS[chore.action as AutomationRow["action"]];
-  const what = whatOf(chore);
-  const short = chore.action === "email_reminder" && chore.named ? chore.named.who : what;
-  return { did: `${did} ${what}`, brief: `${did} ${short}`, todo: `${todo} ${what}` };
-}
 
 function wouldDo({ act, overLimit }: { act: Chore[]; overLimit: number }, dailyLimit: number): string {
   if (!act.length) {
@@ -137,8 +108,7 @@ function AutomationForm({ currency, rule, start, onDone }: FormProps) {
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (shown) save(!rule);
-        else tryIt();
+        tryIt();
       }}
     >
       <SelectField label="When" value={trigger} onChange={(event) => chooseWhen(event.target.value as Trigger)}>
@@ -186,17 +156,25 @@ function AutomationForm({ currency, rule, start, onDone }: FormProps) {
 
 type ButtonsProps = { tried: boolean; rule?: AutomationRow; busy: boolean; save: (switchOn: boolean) => void };
 
-/** Nothing can be saved before it was tried. The main button is the form's own. */
+/**
+ * Nothing can be saved before it was tried. The first button only ever tries, so a second press by
+ * accident can't switch on something nobody has read.
+ */
 function Buttons({ tried, rule, busy, save }: ButtonsProps) {
-  const main = !tried ? "Show what it would do" : rule ? "Save changes" : "Switch it on";
+  const leaveSwitch = rule?.enabled ? "Save changes" : "Save it switched off";
   return (
     <div className={styles.buttons}>
-      <Button look="main" type="submit" disabled={busy}>
-        {main}
+      <Button look={tried ? undefined : "main"} type="submit" disabled={busy}>
+        Show what it would do
       </Button>
       {tried && !rule?.enabled ? (
-        <Button disabled={busy} onClick={() => save(Boolean(rule))}>
-          {rule ? "Switch it on" : "Save it switched off"}
+        <Button look="main" disabled={busy} onClick={() => save(true)}>
+          Switch it on
+        </Button>
+      ) : null}
+      {tried ? (
+        <Button look={rule?.enabled ? "main" : undefined} disabled={busy} onClick={() => save(false)}>
+          {leaveSwitch}
         </Button>
       ) : null}
     </div>

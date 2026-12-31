@@ -54,3 +54,14 @@ test("an estimate is written and sent @phone", async ({ page }) => {
   await page.goto("/money/estimates");
   await expect(page.getByRole("link", { name: "Marsh Bakery Loyalty cards" })).toBeVisible();
 });
+
+test("an automation shows what it would do before it can be switched on @phone", async ({ page }) => {
+  await page.goto("/automations");
+  await page.getByRole("button", { name: "Add an automation" }).click();
+  await page.getByRole("textbox", { name: "Days late" }).fill("1");
+  await expect(page.getByRole("button", { name: "Switch it on" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Show what it would do" }).click();
+  await expect(page.getByText("Right now this would email Marsh Bakery about INV-0038.")).toBeVisible();
+  await page.getByRole("button", { name: "Switch it on" }).click();
+  await expect(page.getByRole("switch", { name: /1 day late/ })).toBeChecked();
+});

@@ -46,7 +46,7 @@ const WHEN: Record<Trigger, (atLeast: number, currency: string) => string> = {
   "timer.running": (hours) => `a timer has run for ${count(hours, "hour")}`,
 };
 
-const THEN: Record<Action, string> = {
+export const THEN: Record<Action, string> = {
   email_reminder: "email the client a reminder",
   notify_me: "tell me",
   draft_invoice: "draft their invoice",
