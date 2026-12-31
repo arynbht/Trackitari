@@ -292,13 +292,13 @@ describe("who can reach an estimate", () => {
       expect(await as((tx) => listEstimates(tx, who))).toEqual([]);
       expect(await as((tx) => estimateOf(tx, who, draft))).toBeNull();
       for (const work of [
-        as((tx) => saveEstimate(tx, who, input)),
-        as((tx) => saveEstimate(tx, who, { ...input, id: draft, title: "Mine" })),
-        as((tx) => sendEstimate(tx, who, draft, SENT_ON)),
-        as((tx) => deleteEstimate(tx, who, draft)),
-        as((tx) => startProject(tx, who, yes)),
+        (tx: Db) => saveEstimate(tx, who, input),
+        (tx: Db) => saveEstimate(tx, who, { ...input, id: draft, title: "Mine" }),
+        (tx: Db) => sendEstimate(tx, who, draft, SENT_ON),
+        (tx: Db) => deleteEstimate(tx, who, draft),
+        (tx: Db) => startProject(tx, who, yes),
       ]) {
-        expect(await refused(work)).toBeTruthy();
+        expect(await refused(as<unknown>(work))).toBeTruthy();
       }
     }
     expect(await list()).toEqual(before);
