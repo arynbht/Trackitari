@@ -1,0 +1,160 @@
+.list {
+  padding: 18px var(--gutter) 28px;
+  background: var(--paper);
+}
+
+.invited {
+  padding: 22px var(--gutter) 26px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.row,
+.invite {
+  display: grid;
+  gap: 4px 16px;
+  align-items: center;
+  min-height: 62px;
+  padding: 8px 0;
+  border-top: 1px solid var(--band);
+}
+
+.row {
+  grid-template-columns: minmax(0, 1fr) 140px 150px 300px;
+}
+
+.plain .row {
+  grid-template-columns: minmax(0, 1fr) 140px 150px;
+}
+
+.invite {
+  grid-template-columns: minmax(0, 1fr) 140px 200px auto;
+  border-top-color: var(--edge);
+}
+
+.who,
+.invite b {
+  overflow-wrap: anywhere;
+}
+
+.who {
+  display: grid;
+}
+
+.who b,
+.invite b {
+  font-weight: 650;
+}
+
+.who small,
+.roleName,
+.hours,
+.invite span {
+  color: var(--sub);
+}
+
+.who small {
+  font-size: 13px;
+}
+
+/* The row says whose role this is, so the label is only read out. */
+.role label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.hours {
+  text-align: right;
+}
+
+.hours b {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.remove {
+  color: var(--sub);
+}
+
+.problem {
+  grid-column: 1 / -1;
+}
+
+.problem:empty {
+  display: none;
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.copy {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.copy button {
+  flex: 1;
+}
+
+@media (max-width: 760px) {
+  .row,
+  .plain .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 12px 0;
+  }
+
+  .hours {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .role,
+  .roleName {
+    grid-column: 1 / -1;
+    justify-self: start;
+    min-width: 140px;
+  }
+
+  .acts {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .acts button,
+  .invite button {
+    min-height: 44px;
+  }
+
+  .invite {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .invite b {
+    grid-column: 1 / -1;
+  }
+
+  .invite button {
+    justify-self: start;
+  }
+}
