@@ -9,3 +9,4 @@ most three under "Skills" (a redesign, four); the builder and the reviewer get t
 - security/client-confidentiality: what may be stored or sent to an AI
 - ux/flows-and-states: empty, loading, error and done states
 - security/security-and-hardening: input, sign-in, secrets, limits
+- accessibility/accessibility-engineering: keyboard, names, contrast, WCAG

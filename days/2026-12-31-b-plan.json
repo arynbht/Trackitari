@@ -1,0 +1,447 @@
+{
+  "date": "2026-12-31",
+  "budget": {
+    "linesPerRun": 1500,
+    "cardsPerRun": 5,
+    "minutesPerDay": 45
+  },
+  "riskPaths": {
+    "auth": [
+      "**/auth/**",
+      "**/oauth/**",
+      "**/auth.*",
+      "**/auth-*",
+      "**/auth_*",
+      "**/*.auth.*",
+      "**/*-auth.*",
+      "**/*_auth.*",
+      "**/oauth.*"
+    ],
+    "personalData": [
+      "**/pii/**",
+      "**/personal-data/**",
+      "**/privacy/**"
+    ],
+    "migrations": [
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql"
+    ],
+    "contracts": [
+      "**/contracts/**",
+      "**/*.proto",
+      "**/openapi.*",
+      "**/*.graphql"
+    ],
+    "ciAgentConfig": [
+      ".github/**",
+      ".claude/**",
+      "**/CLAUDE.md",
+      "**/AGENTS.md",
+      "operatari.json"
+    ],
+    "dependencies": [
+      "**/package.json",
+      "**/pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "pnpm-workspace.yaml",
+      "**/.npmrc",
+      "**/requirements*.txt",
+      "**/pyproject.toml",
+      "**/poetry.lock",
+      "**/uv.lock",
+      "**/go.mod",
+      "**/go.sum",
+      "**/Cargo.toml",
+      "**/Cargo.lock",
+      "**/Gemfile",
+      "**/Gemfile.lock"
+    ]
+  },
+  "cards": [
+    {
+      "id": "T-0010",
+      "title": "feat(expenses): write down what was spent for a client",
+      "why": "Expenses can be billed, but there is no way to enter one. Money spent for a client and forgotten is money lost.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/app/(app)/money/expenses/page.tsx",
+        "src/app/(app)/money/expenses/expense-list.tsx",
+        "src/app/(app)/money/expenses/expense-dialog.tsx",
+        "src/app/(app)/money/expenses/expenses.module.css",
+        "src/app/(app)/money/expenses/expense-list.test.tsx",
+        "src/app/(app)/money/expenses/actions.ts",
+        "src/server/expenses.ts",
+        "src/server/expenses.test.ts"
+      ],
+      "creates": [
+        "src/app/(app)/money/expenses/expense-list.tsx",
+        "src/app/(app)/money/expenses/expense-dialog.tsx",
+        "src/app/(app)/money/expenses/expenses.module.css",
+        "src/app/(app)/money/expenses/expense-list.test.tsx",
+        "src/app/(app)/money/expenses/actions.ts",
+        "src/server/expenses.ts",
+        "src/server/expenses.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`listExpenses(tx, member)` returns each expense with its day, words, amount, project, client, client colour, whether it is billable, and which invoice it is on (null when it is on none), newest first.",
+          "check": "`pnpm vitest run src/server/expenses.test.ts`"
+        },
+        {
+          "text": "`saveExpense(tx, member, input)` adds or changes one, and `deleteExpense` removes one. Both refuse an expense that is on an invoice, naming the invoice, and refuse a day in the future.",
+          "check": "`pnpm vitest run src/server/expenses.test.ts`"
+        },
+        {
+          "text": "The page groups expenses by month with the month's total. A row shows the client's colour, the words, the project, \"On INV-0040\" or \"Not billed\" or \"Not billable\", and the amount. The headline says what is waiting, such as \"$45 spent and not billed.\"",
+          "check": "`pnpm vitest run \"src/app/(app)/money/expenses/expense-list.test.tsx\"`"
+        },
+        {
+          "text": "\"Add an expense\" opens a dialog with the day (today), amount, what it was for, project and \"Bill the client for this\" (on). Delete asks once, in the row or the dialog. A refusal keeps what was typed.",
+          "check": "`pnpm vitest run \"src/app/(app)/money/expenses/expense-list.test.tsx\"`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`src/server/invoices.ts`, `src/server/payments.ts`, `src/server/document.ts` and `src/app/(app)/money/[id]/**`: use them, do not change them.",
+        "`supabase/migrations/**` and `src/db/**`.",
+        "The client's own page under `src/app/c/**`."
+      ],
+      "constraints": [
+        "The page is a server component that starts with `requireMember()`, loads through one `asUser(member.userId, (tx) => …)` and passes plain data to small client parts, the way `src/app/(app)/clients/page.tsx` does. Someone who isn't a manager gets `<PageTop here=\"/money\" title=\"Only owners and managers can see invoices.\" />`, as `src/app/(app)/money/page.tsx` does.",
+        "Look at `DESIGN.md`, `src/app/(app)/money/page.tsx` and `money.module.css` before writing CSS. The page opens with `PageTop`, a headline that is a plain sentence with the one number that matters, and `action={<MoneyLinks here=\"…\" />}`. Rows, not cards.",
+        "Component tests use `// @vitest-environment happy-dom` and `@testing-library/react`, call `cleanup` in `afterEach`, and mock the actions module with `vi.mock`.",
+        "Changes are `memberAction`s in `actions.ts` that check their input with zod and call `src/server/…`. The client part runs them with `useAction` from `src/ui/use-action.ts`.",
+        "Tables: `expenses` and `billed_expenses` in `src/db/schema.ts`. An expense is on an invoice when a `billed_expenses` row has it with `released_at` null.",
+        "Projects to choose from come from `src/server/days.ts` or `src/server/projects.ts`, whichever already lists them for the time dialog. Do not write a second query for the same list."
+      ],
+      "skills": [
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first",
+        "`docs/native-writing`: words people will read"
+      ],
+      "stopAndAsk": [],
+      "lines": 300,
+      "ui": true
+    },
+    {
+      "id": "T-0011",
+      "title": "feat(estimates): write an estimate, send it, and turn a yes into a project",
+      "why": "The tables are there and nothing uses them. An agreed estimate is what a budget should come from. This card is the server part only.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/server/estimates.ts",
+        "src/server/estimates.test.ts"
+      ],
+      "creates": [
+        "src/server/estimates.ts",
+        "src/server/estimates.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`saveEstimate(tx, member, input)` adds or changes an unsent estimate: client, title, valid-until day and 1 to 50 lines. A line is hours at a rate, whose amount is worked out as `round(minutes * rate / 60)`, or a fixed amount. Lines are replaced as a set, in the order given.",
+          "check": "`pnpm vitest run src/server/estimates.test.ts`"
+        },
+        {
+          "text": "`sendEstimate(tx, member, id, now)` stamps `sent_at` once. After that the estimate can't be changed or deleted, and the refusal says why. `deleteEstimate` removes an unsent one.",
+          "check": "`pnpm vitest run src/server/estimates.test.ts`"
+        },
+        {
+          "text": "`listEstimates(tx, member)` and `estimateOf(tx, member, id)` give the client, colour, title, total cents, total minutes and a status: \"draft\", \"sent\", \"expired\" (past valid-until and unanswered), \"accepted\" or \"declined\".",
+          "check": "`pnpm vitest run src/server/estimates.test.ts`"
+        },
+        {
+          "text": "`startProject(tx, member, id)` makes one project for an accepted estimate, named by its title, with the estimate's hours as its budget, and links the two. Asking twice returns the same project. An unanswered estimate is refused.",
+          "check": "`pnpm vitest run src/server/estimates.test.ts`"
+        },
+        {
+          "text": "Someone who isn't a manager can't read or change an estimate, and an estimate in another workspace is as if it weren't there.",
+          "check": "`pnpm vitest run src/server/estimates.test.ts`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`src/server/invoices.ts`, `src/server/payments.ts`, `src/server/document.ts` and `src/app/(app)/money/[id]/**`: use them, do not change them.",
+        "`supabase/migrations/**` and `src/db/**`.",
+        "The client's own page under `src/app/c/**`."
+      ],
+      "constraints": [
+        "Tables: `estimates` and `estimate_lines`. The client answers through the database function `answer_estimate`; do not write a second way to accept.",
+        "Work out amounts with `amountCents` from `src/domain/money.ts` if it is there, never with floating point.",
+        "Follow `src/server/clients.ts` for the shape of the file and `src/server/clients.test.ts` for the tests."
+      ],
+      "skills": [
+        "`testing/test-driven-development`: a failing test first"
+      ],
+      "stopAndAsk": [],
+      "lines": 290
+    },
+    {
+      "id": "T-0012",
+      "title": "feat(estimates): the estimates list and editor",
+      "why": "T-0011 can save and send estimates, and no page shows them.",
+      "priority": "must",
+      "dependsOn": [
+        "T-0011"
+      ],
+      "files": [
+        "src/app/(app)/money/estimates/page.tsx",
+        "src/app/(app)/money/estimates/estimate-list.tsx",
+        "src/app/(app)/money/estimates/estimate-editor.tsx",
+        "src/app/(app)/money/estimates/estimates.module.css",
+        "src/app/(app)/money/estimates/estimate-list.test.tsx",
+        "src/app/(app)/money/estimates/estimate-editor.test.tsx",
+        "src/app/(app)/money/estimates/actions.ts",
+        "src/app/(app)/money/estimates/[id]/page.tsx"
+      ],
+      "creates": [
+        "src/app/(app)/money/estimates/estimate-list.tsx",
+        "src/app/(app)/money/estimates/estimate-editor.tsx",
+        "src/app/(app)/money/estimates/estimates.module.css",
+        "src/app/(app)/money/estimates/estimate-list.test.tsx",
+        "src/app/(app)/money/estimates/estimate-editor.test.tsx",
+        "src/app/(app)/money/estimates/actions.ts",
+        "src/app/(app)/money/estimates/[id]/page.tsx"
+      ],
+      "criteria": [
+        {
+          "text": "`/money/estimates` lists estimates as rows with the client's colour, client, title, where it stands (\"Sent Dec 2, waiting\", \"Accepted\", \"Ran out Dec 1\") and total. The headline says what is waiting for an answer, such as \"$2,860 is waiting for a yes.\"",
+          "check": "`pnpm vitest run \"src/app/(app)/money/estimates/estimate-list.test.tsx\"`"
+        },
+        {
+          "text": "`/money/estimates/new` and `/money/estimates/<id>` for a draft show the editor: client, title, good until, and lines. Each line is a description with hours and a rate, or a fixed amount. The total updates as you type, and lines can be added and removed with the keyboard.",
+          "check": "`pnpm vitest run \"src/app/(app)/money/estimates/estimate-editor.test.tsx\"`"
+        },
+        {
+          "text": "\"Save draft\" keeps it; \"Send estimate\" sends it after asking once, and the page then shows the client's link with a Copy button. A sent one is shown as words and lines, not fields.",
+          "check": "`pnpm vitest run \"src/app/(app)/money/estimates/estimate-editor.test.tsx\"`"
+        },
+        {
+          "text": "An accepted estimate has one main button, \"Start the project\", which makes the project and goes to that client's page.",
+          "check": "`pnpm vitest run \"src/app/(app)/money/estimates/estimate-list.test.tsx\"`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`src/server/invoices.ts`, `src/server/payments.ts`, `src/server/document.ts` and `src/app/(app)/money/[id]/**`: use them, do not change them.",
+        "`supabase/migrations/**` and `src/db/**`.",
+        "The client's own page under `src/app/c/**`."
+      ],
+      "constraints": [
+        "The page is a server component that starts with `requireMember()`, loads through one `asUser(member.userId, (tx) => …)` and passes plain data to small client parts, the way `src/app/(app)/clients/page.tsx` does. Someone who isn't a manager gets `<PageTop here=\"/money\" title=\"Only owners and managers can see invoices.\" />`, as `src/app/(app)/money/page.tsx` does.",
+        "Look at `DESIGN.md`, `src/app/(app)/money/page.tsx` and `money.module.css` before writing CSS. The page opens with `PageTop`, a headline that is a plain sentence with the one number that matters, and `action={<MoneyLinks here=\"…\" />}`. Rows, not cards.",
+        "Something that answers the headline stands on the bottom edge of the dark field, as the unpaid invoices do on `/money` (`due-picture.tsx`): blocks or bars in the clients' colours, read out in words for a screen reader.",
+        "Component tests use `// @vitest-environment happy-dom` and `@testing-library/react`, call `cleanup` in `afterEach`, and mock the actions module with `vi.mock`.",
+        "Changes are `memberAction`s in `actions.ts` that check their input with zod and call `src/server/…`. The client part runs them with `useAction` from `src/ui/use-action.ts`.",
+        "The client's link comes from `newClientLink` in `src/server/client-links.ts`, and `src/app/(app)/money/[id]/copy-link.tsx` shows it.",
+        "Hours are read with the same parser the quick-add box uses, and money with `parseMoney`."
+      ],
+      "skills": [
+        "`accessibility/accessibility-engineering`: keyboard, names, contrast, WCAG",
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first"
+      ],
+      "stopAndAsk": [],
+      "lines": 300,
+      "ui": true
+    },
+    {
+      "id": "T-0013",
+      "title": "feat(repeating): the same bill every month",
+      "why": "A retainer is billed by hand every month, and the old app's repeating invoices never ran. This makes the list and the step that bills one; the nightly job that calls it is built by hand elsewhere.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/app/(app)/money/repeating/page.tsx",
+        "src/app/(app)/money/repeating/repeating-list.tsx",
+        "src/app/(app)/money/repeating/repeating-dialog.tsx",
+        "src/app/(app)/money/repeating/repeating.module.css",
+        "src/app/(app)/money/repeating/repeating-list.test.tsx",
+        "src/app/(app)/money/repeating/actions.ts",
+        "src/server/repeating.ts",
+        "src/server/repeating.test.ts"
+      ],
+      "creates": [
+        "src/app/(app)/money/repeating/repeating-list.tsx",
+        "src/app/(app)/money/repeating/repeating-dialog.tsx",
+        "src/app/(app)/money/repeating/repeating.module.css",
+        "src/app/(app)/money/repeating/repeating-list.test.tsx",
+        "src/app/(app)/money/repeating/actions.ts",
+        "src/server/repeating.ts",
+        "src/server/repeating.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`saveRepeating(tx, member, input)` adds or changes a repeating bill: client, words, amount and day of the month (1 to 28). A new one is next due on the first such day from today on. `pauseRepeating` and `resumeRepeating` work, and resuming never bills the months it was paused.",
+          "check": "`pnpm vitest run src/server/repeating.test.ts`"
+        },
+        {
+          "text": "`billRepeating(tx, id, today)` locks the row, does nothing and returns null when it is paused or not due yet, and otherwise puts one line on the client's draft invoice (making the draft if there is none), moves `next_on` one month on, and returns the invoice id. Running it twice on the same day bills once.",
+          "check": "`pnpm vitest run src/server/repeating.test.ts`"
+        },
+        {
+          "text": "When three months were missed, three calls bill three lines, each saying its month, such as \"Hosting, October 2026\".",
+          "check": "`pnpm vitest run src/server/repeating.test.ts`"
+        },
+        {
+          "text": "The page lists each one: client, words, \"On the 1st, next Jan 1\" or \"Paused\", and amount, with Change and Pause or Resume. The headline is the month's total, such as \"$450 comes in every month.\"",
+          "check": "`pnpm vitest run \"src/app/(app)/money/repeating/repeating-list.test.tsx\"`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`src/server/invoices.ts`, `src/server/payments.ts`, `src/server/document.ts` and `src/app/(app)/money/[id]/**`: use them, do not change them.",
+        "`supabase/migrations/**` and `src/db/**`.",
+        "The client's own page under `src/app/c/**`."
+      ],
+      "constraints": [
+        "The page is a server component that starts with `requireMember()`, loads through one `asUser(member.userId, (tx) => …)` and passes plain data to small client parts, the way `src/app/(app)/clients/page.tsx` does. Someone who isn't a manager gets `<PageTop here=\"/money\" title=\"Only owners and managers can see invoices.\" />`, as `src/app/(app)/money/page.tsx` does.",
+        "Look at `DESIGN.md`, `src/app/(app)/money/page.tsx` and `money.module.css` before writing CSS. The page opens with `PageTop`, a headline that is a plain sentence with the one number that matters, and `action={<MoneyLinks here=\"…\" />}`. Rows, not cards.",
+        "Component tests use `// @vitest-environment happy-dom` and `@testing-library/react`, call `cleanup` in `afterEach`, and mock the actions module with `vi.mock`.",
+        "Changes are `memberAction`s in `actions.ts` that check their input with zod and call `src/server/…`. The client part runs them with `useAction` from `src/ui/use-action.ts`.",
+        "Table: `recurring_invoices`. Look at `openDraft` and `saveLine` in `src/server/invoices.ts` for how a draft and its lines are made; if `openDraft` isn't exported, use what is, or insert the draft the same way.",
+        "Dates are \"2026-12-09\" strings; use `addDays` and friends from `src/domain/time.ts`."
+      ],
+      "skills": [
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first",
+        "`docs/native-writing`: words people will read"
+      ],
+      "stopAndAsk": [],
+      "lines": 300,
+      "ui": true,
+      "skipSkills": [
+        "cloud/hosting-changes"
+      ]
+    },
+    {
+      "id": "T-0014",
+      "title": "feat(automations): rules that watch, act once, and can be tried first",
+      "why": "People want the app to do the chores: chase a late client, warn before a budget runs out, draft the month's invoice. This card is the engine, with no page and no email.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/domain/rules.ts",
+        "src/domain/rules.test.ts",
+        "src/server/automations.ts",
+        "src/server/automations.test.ts"
+      ],
+      "creates": [
+        "src/domain/rules.ts",
+        "src/domain/rules.test.ts",
+        "src/server/automations.ts",
+        "src/server/automations.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`RULES` in `src/domain/rules.ts` lists what can be watched, with its one number and the actions allowed: `invoice.overdue` (`days_late`; `email_reminder`, `notify_me`), `project.budget` (`percent_used`; `notify_me`), `client.unbilled` (`cents`; `draft_invoice`, `notify_me`), `timer.running` (`hours`; `notify_me`). `sayRule(automation, currency)` turns any of them into one plain sentence: \"When an invoice is 7 days late, email the client a reminder.\"",
+          "check": "`pnpm vitest run src/domain/rules.test.ts`"
+        },
+        {
+          "text": "`subjectsOf(tx, workspaceId, automation, now)` finds what matches right now, each with a stable `key` (such as `invoice:<id>:7`), a label for a person, and the ids an action needs. Void, paid and draft invoices, archived projects and stopped timers never match.",
+          "check": "`pnpm vitest run src/server/automations.test.ts`"
+        },
+        {
+          "text": "`fire(tx, automation, subjects, perform, now)` calls `perform` once per subject, records each in `automation_runs`, skips a subject already done, records \"over_limit\" past `daily_limit` in a day, and records \"failed\" with a short reason when `perform` throws, so that it is tried again next time. One failure does not stop the others.",
+          "check": "`pnpm vitest run src/server/automations.test.ts`"
+        },
+        {
+          "text": "`tryOut(tx, member, automation, now)` returns what would happen and calls nothing. `saveAutomation`, `setEnabled` and `removeAutomation` are for managers, and a new automation starts switched off. A trigger, number or action that isn't in `RULES` is refused.",
+          "check": "`pnpm vitest run src/server/automations.test.ts`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`src/server/invoices.ts`, `src/server/payments.ts`, `src/server/document.ts` and `src/app/(app)/money/[id]/**`: use them, do not change them.",
+        "`supabase/migrations/**` and `src/db/**`.",
+        "The client's own page under `src/app/c/**`.",
+        "Sending email, and the nightly job."
+      ],
+      "constraints": [
+        "Tables: `automations` and `automation_runs`. `conditions` is `[{ field, is: \"at_least\", value }]`; there is exactly one condition.",
+        "`automation_runs` has a unique index on (automation, subject) for finished runs, so two jobs at once can't act twice: claim the subject before performing.",
+        "A person's text is never run as code and never builds a query."
+      ],
+      "skills": [
+        "`testing/test-driven-development`: a failing test first"
+      ],
+      "stopAndAsk": [],
+      "lines": 300
+    },
+    {
+      "id": "T-0015",
+      "title": "feat(automations): choose, try and switch on an automation",
+      "why": "The engine from T-0014 has no page. A person has to be able to see what a rule would do before letting it loose, and what it did after.",
+      "priority": "must",
+      "dependsOn": [
+        "T-0014"
+      ],
+      "files": [
+        "src/app/(app)/automations/page.tsx",
+        "src/app/(app)/automations/automation-list.tsx",
+        "src/app/(app)/automations/automation-dialog.tsx",
+        "src/app/(app)/automations/automations.module.css",
+        "src/app/(app)/automations/automation-list.test.tsx",
+        "src/app/(app)/automations/actions.ts"
+      ],
+      "creates": [
+        "src/app/(app)/automations/automation-list.tsx",
+        "src/app/(app)/automations/automation-dialog.tsx",
+        "src/app/(app)/automations/automations.module.css",
+        "src/app/(app)/automations/automation-list.test.tsx",
+        "src/app/(app)/automations/actions.ts"
+      ],
+      "criteria": [
+        {
+          "text": "Each automation is a row that reads as its sentence, with a real switch (`role=\"switch\"`), what it did last (\"Emailed Marsh Bakery, Dec 7\") and Change. The headline counts what they did, such as \"3 chores done for you this month.\"",
+          "check": "`pnpm vitest run \"src/app/(app)/automations/automation-list.test.tsx\"`"
+        },
+        {
+          "text": "\"Add an automation\" opens a dialog that builds the sentence from choices: when, the number, and then what. Only the actions that rule allows are offered. It shows what would happen right now before it can be switched on: \"Right now this would email Marsh Bakery about INV-0038.\"",
+          "check": "`pnpm vitest run \"src/app/(app)/automations/automation-list.test.tsx\"`"
+        },
+        {
+          "text": "\"Switch everything off\" turns all of them off at once, after asking once. Each automation can show its last 20 runs in words, with failures and their reasons.",
+          "check": "`pnpm vitest run \"src/app/(app)/automations/automation-list.test.tsx\"`"
+        },
+        {
+          "text": "With none, `Empty` offers three to start from: remind late clients after 7 days, warn at 80% of a budget, draft an invoice when a client passes $1,000 unbilled.",
+          "check": "`pnpm vitest run \"src/app/(app)/automations/automation-list.test.tsx\"`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`src/server/invoices.ts`, `src/server/payments.ts`, `src/server/document.ts` and `src/app/(app)/money/[id]/**`: use them, do not change them.",
+        "`supabase/migrations/**` and `src/db/**`.",
+        "The client's own page under `src/app/c/**`."
+      ],
+      "constraints": [
+        "The page is a server component that starts with `requireMember()`, loads through one `asUser(member.userId, (tx) => …)` and passes plain data to small client parts, the way `src/app/(app)/clients/page.tsx` does. Someone who isn't a manager gets `<PageTop here=\"/automations\" title=\"Only owners and managers can set up automations.\" />`, as `src/app/(app)/money/page.tsx` does.",
+        "Look at `DESIGN.md` and `src/app/(app)/clients/clients.module.css` before writing CSS. Rows, not cards.",
+        "Component tests use `// @vitest-environment happy-dom` and `@testing-library/react`, call `cleanup` in `afterEach`, and mock the actions module with `vi.mock`.",
+        "Changes are `memberAction`s in `actions.ts` that check their input with zod and call `src/server/…`. The client part runs them with `useAction` from `src/ui/use-action.ts`."
+      ],
+      "skills": [
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first",
+        "`docs/native-writing`: words people will read"
+      ],
+      "stopAndAsk": [],
+      "lines": 300,
+      "ui": true
+    }
+  ],
+  "questions": [],
+  "pushback": [
+    {
+      "about": "Six more cards on the same night",
+      "problem": "The first cards were merged while the full check could not run, because of how the runner links packages.",
+      "evidence": "`.operatari/run-report.md` said the build could not find Next.js in the card's folder.",
+      "cost": "A page that builds but breaks in a browser would have gone in.",
+      "instead": "The packages are now installed in each card's folder, and the full check (build and browser tests) runs every three merges."
+    }
+  ]
+}
