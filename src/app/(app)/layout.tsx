@@ -5,16 +5,18 @@ import { asUser } from "@/db/client";
 import { localDate } from "@/domain/time";
 import { now } from "@/server/clock";
 import { requireMember } from "@/server/member";
-import { openProjects } from "@/server/time";
+import { timeProjects } from "@/server/time";
 import { BarToolsProvider } from "@/ui/bar-tools";
 import { FindBox } from "./_find/find-box";
 import { NewMenu } from "./_find/new-menu";
+import { TimeKeeper } from "./_time/time-keeper";
 import styles from "./layout.module.css";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const member = await requireMember();
-  const [recent] = await asUser(member.userId, (tx) => openProjects(tx, member));
-  const who = recent?.clientName.split(" ")[0] ?? "a client";
+  const { userId, workspaceId, workspaceName } = member;
+  const projects = await asUser(userId, (tx) => timeProjects(tx, member));
+  const who = projects[0]?.clientName.split(" ")[0] ?? "a client";
   const tools = (
     <>
       <FindBox example={`45m call with ${who} at 2`} />
@@ -23,7 +25,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   );
   return (
     <BarToolsProvider tools={tools}>
-      {children}
+      <TimeKeeper owner={{ userId, workspaceId, workspaceName }} projects={projects}>
+        {children}
+      </TimeKeeper>
       <footer className={styles.footer}>
         <b>{member.workspaceName}</b>
         <Link href="/settings">Settings</Link>

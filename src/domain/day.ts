@@ -21,6 +21,10 @@ export type Block = {
   note: string;
   source: string;
   billed: boolean;
+  /** Approved time is final too. */
+  approved?: boolean;
+  /** Left out where the page didn't look it up. */
+  task?: { id: string; name: string } | null;
 };
 
 /** One person's day: its blocks, and the minutes at which they made a commit. */

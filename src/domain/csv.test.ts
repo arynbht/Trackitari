@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCsv } from "./csv";
+import { parseCsv, writeCsv } from "./csv";
 
 describe("reading a spreadsheet file", () => {
   it("splits lines into cells", () => {
@@ -65,4 +65,21 @@ describe("reading a spreadsheet file", () => {
   it("refuses a quoted cell with more text after its closing quote", () => {
     expect(() => parseCsv('"a,1\n"b",2')).toThrow("line 1");
   });
+});
+
+describe("writing a spreadsheet file", () => {
+  it("can be read back the same", () => {
+    const rows = [
+      ["Note", "Hours"],
+      ['Calls, then "notes"; done\nlater', "1:30"],
+    ];
+    expect(parseCsv(writeCsv(rows))).toEqual(rows);
+  });
+
+  it.each(["=1+1", "+1", "-1", "@SUM(A1)", "\t=1", "\r=1", "\n=1"])(
+    "a note starting like a formula, %j, is text",
+    (note) => {
+      expect(parseCsv(writeCsv([[note]]))[0]?.[0]).toBe(`'${note}`);
+    },
+  );
 });

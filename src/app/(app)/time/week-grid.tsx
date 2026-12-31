@@ -2,26 +2,32 @@
 
 import { useState } from "react";
 import type { Block } from "@/domain/day";
+import { whyLocked } from "@/domain/locked";
 import { formatMoney } from "@/domain/money";
 import { formatClock, formatDate, formatMinutes } from "@/domain/time";
 import type { Cell, ProjectWeek, Week } from "@/domain/week";
+import type { TimeProject } from "@/server/time";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
+import { Problem } from "@/ui/notice";
+import { reach, UNREACHED, useAddTime } from "../_time/add-time";
+import { setLength } from "../_time/actions";
 import { EntryDialog, type Editing } from "../_time/entry-dialog";
+import { ProjectSelect } from "../_time/project-select";
 import styles from "./week-grid.module.css";
+import { WeekTable } from "./week-table";
+import { cellName, ProjectName, weekday } from "./week-words";
 
 type Listing = { title: string; date: string; blocks: Block[] };
 
-type Actions = {
+type ViewProps = {
+  week: Week;
+  today: string;
+  currency: string;
+  showMoney: boolean;
   onOpen: (row: ProjectWeek, cell: Cell) => void;
   onAdd: (date: string) => void;
 };
-
-type ViewProps = Actions & { week: Week; today: string; currency: string; showMoney: boolean };
-
-const weekday = (date: string) => formatDate(date, "long").split(",")[0];
-
-const cellName = (row: ProjectWeek, date: string) => `${row.clientName}, ${row.projectName}, ${weekday(date)}`;
 
 function clockTimes({ kind, start, minutes }: Block) {
   if (start === null) return "No set time";
@@ -29,7 +35,18 @@ function clockTimes({ kind, start, minutes }: Block) {
   return `${formatClock(start, true)} to ${until}`;
 }
 
-/** The week by project and day. A wide screen gets a table, a phone one list per day. */
+/** A project with nothing on it this week yet, as a row to type into. */
+const emptyRow = ({ id, name, clientName, color }: TimeProject, week: Week): ProjectWeek => ({
+  projectId: id,
+  projectName: name,
+  clientName,
+  color,
+  cells: week.days.map(({ date }) => ({ date, minutes: 0, blocks: [] })),
+  minutes: 0,
+  cents: 0,
+});
+
+/** The week by project and day. A wide screen gets a table to type into, a phone one list per day. */
 export function WeekGrid({
   week,
   today,
@@ -41,8 +58,11 @@ export function WeekGrid({
   currency: string;
   showMoney: boolean;
 }) {
+  const { projects, addTime } = useAddTime();
   const [listing, setListing] = useState<Listing | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [added, setAdded] = useState<TimeProject[]>([]);
 
   const edit = (date: string, block: Block) => {
     setListing(null);
@@ -55,30 +75,57 @@ export function WeekGrid({
     else if (more.length) setListing({ title: cellName(row, date), date, blocks });
     else edit(date, only);
   };
+
+  const onType = ({ projectId, clientName }: ProjectWeek, { date, blocks: [only] }: Cell, minutes: number) => {
+    if (only) return changeLength(only.id, minutes);
+    const draft = { projectId: projectId ?? "", minutes, start: null, note: "", taskId: null };
+    if (projects.find(({ id }) => id === projectId)?.noteRequired) {
+      setEditing({ kind: "new", date, draft });
+      return null;
+    }
+    return addTime({ id: crypto.randomUUID(), clientName, entry: { ...draft, date } });
+  };
+
+  const rows = [
+    ...week.rows,
+    ...added.filter(({ id }) => !week.rows.some((row) => row.projectId === id)).map((p) => emptyRow(p, week)),
+  ];
   const view = { week, today, currency, showMoney, onOpen, onAdd };
   const firstDay = week.days.some((day) => day.date === today) ? today : (week.days[0]?.date ?? today);
+  const hasLocked = week.rows.some((row) => row.cells.some(({ blocks }) => blocks.some((block) => whyLocked(block))));
 
   return (
     <div className={styles.sheet}>
+      {rows.length ? <WeekTable {...view} week={{ ...week, rows }} onType={onType} onProblem={setProblem} /> : null}
       {week.rows.length ? (
-        <>
-          <Table {...view} />
-          <DayLists {...view} />
-        </>
+        <DayLists {...view} />
       ) : (
-        <div className={styles.nothing}>
+        <div className={`${styles.nothing} ${rows.length ? styles.phoneOnly : ""}`}>
           <p>Add the first piece of time and it shows up here.</p>
           <Button look="main" onClick={() => onAdd(firstDay)}>
             Add time
           </Button>
         </div>
       )}
+      <Problem>{problem}</Problem>
+      <div className={styles.under}>
+        <AddRow
+          projects={projects.filter(({ id }) => !rows.some((row) => row.projectId === id))}
+          onAdd={(project) => setAdded([...added, project])}
+        />
+        {rows.length ? (
+          <p>
+            Type hours into any cell, such as 1:30, 1.5 or 90m. The arrow keys and Tab move between cells.
+            {hasLocked ? " Quieter hours are on an invoice or approved, so they can't change." : ""}
+          </p>
+        ) : null}
+      </div>
       <Dialog open={listing !== null} onClose={() => setListing(null)} title={listing?.title ?? ""}>
         <ul className={styles.entries}>
           {listing?.blocks.map((block) => (
             <li key={block.id}>
               <button type="button" onClick={() => edit(listing.date, block)}>
-                <b>{block.note || "No note"}</b>
+                <b>{block.note || block.task?.name || "No note"}</b>
                 <span>{clockTimes(block)}</span>
                 <b>{formatMinutes(block.minutes)}</b>
               </button>
@@ -91,68 +138,46 @@ export function WeekGrid({
   );
 }
 
-function ProjectName({ row }: { row: ProjectWeek }) {
-  return (
-    <span className={styles.project}>
-      <i style={{ background: `var(--${row.color})` }} />
-      <b>{row.clientName}</b> <span>{row.projectName}</span>
-    </span>
-  );
+async function changeLength(id: string, minutes: number) {
+  const answer = await reach(() => setLength({ id, minutes }));
+  return answer.reached ? answer.result : { ok: false as const, error: UNREACHED };
 }
 
-function Table({ week, today, currency, showMoney, onOpen }: ViewProps) {
+/** Gives a project a row to type into before it has any time this week. */
+function AddRow({ projects, onAdd }: { projects: TimeProject[]; onAdd: (project: TimeProject) => void }) {
+  const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState("");
+  if (!projects.length) return null;
   return (
-    <table className={styles.table}>
-      <thead>
-        <tr>
-          <th scope="col">Project</th>
-          {week.days.map(({ date }) => (
-            <th key={date} scope="col" aria-current={date === today ? "date" : undefined}>
-              {formatDate(date, "weekday")} {Number(date.slice(8))}
-            </th>
-          ))}
-          <th scope="col">Total</th>
-          {showMoney ? <th scope="col">Amount</th> : null}
-        </tr>
-      </thead>
-      <tbody>
-        {week.rows.map((row) => (
-          <tr key={row.projectId}>
-            <th scope="row">
-              <ProjectName row={row} />
-            </th>
-            {row.cells.map((cell) => (
-              <td key={cell.date} className={cell.date === today ? styles.today : undefined}>
-                {cell.minutes || cell.date <= today ? (
-                  <button
-                    type="button"
-                    className={cell.minutes ? styles.time : styles.add}
-                    aria-label={`${cellName(row, cell.date)}, ${cell.minutes ? formatMinutes(cell.minutes) : "add time"}`}
-                    onClick={() => onOpen(row, cell)}
-                  >
-                    {cell.minutes ? formatMinutes(cell.minutes) : "Add"}
-                  </button>
-                ) : null}
-              </td>
-            ))}
-            <td className={styles.total}>{formatMinutes(row.minutes)}</td>
-            {showMoney ? <td className={styles.total}>{formatMoney(row.cents, currency)}</td> : null}
-          </tr>
-        ))}
-      </tbody>
-      <tfoot>
-        <tr>
-          <th scope="row">All projects</th>
-          {week.days.map(({ date, minutes }) => (
-            <td key={date} className={date === today ? styles.today : undefined}>
-              {minutes ? formatMinutes(minutes) : ""}
-            </td>
-          ))}
-          <td>{formatMinutes(week.minutes)}</td>
-          {showMoney ? <td>{formatMoney(week.cents, currency)}</td> : null}
-        </tr>
-      </tfoot>
-    </table>
+    <>
+      <Button
+        look="text"
+        onClick={() => {
+          setChosen("");
+          setOpen(true);
+        }}
+      >
+        Add a row
+      </Button>
+      <Dialog open={open} onClose={() => setOpen(false)} title="Add a row">
+        <form
+          className={styles.addRow}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const project = projects.find(({ id }) => id === chosen);
+            if (project) onAdd(project);
+            setOpen(false);
+          }}
+        >
+          <ProjectSelect projects={projects} value={chosen} onChange={setChosen} />
+          <div>
+            <Button look="main" type="submit">
+              Add this row
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </>
   );
 }
 

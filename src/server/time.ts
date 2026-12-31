@@ -1,12 +1,13 @@
 import "server-only";
 import { and, asc, desc, eq, isNull, max, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { clients, projects, suggestions, timeEntries } from "@/db/schema";
+import { clients, projects, suggestions, tasks, timeEntries } from "@/db/schema";
 import { overlapWith } from "@/domain/day";
 import type { QuickAddProject } from "@/domain/quick-add";
 import { formatClock, instantAt, localDate, minuteOfDay } from "@/domain/time";
 import { Refusal } from "./action";
 import { daysOf } from "./days";
+import { changeable } from "./locked-time";
 import type { Member } from "./member";
 
 /** Projects time can go on, the last worked on first. Old time brought in today doesn't count as used today. */
@@ -23,6 +24,37 @@ export async function openProjects(tx: Db, member: Member): Promise<QuickAddProj
     .orderBy(sql`${worked} desc nulls last`, sql`${logged} desc nulls last`, asc(clients.name), asc(projects.name));
 }
 
+/** A project as the time window needs it. */
+export type TimeProject = QuickAddProject & {
+  color: string;
+  noteRequired: boolean;
+  /** Only the ones still to do. */
+  tasks: { id: string; name: string }[];
+};
+
+/** The projects time can go on, with what is left to do on each. */
+export async function timeProjects(tx: Db, member: Member): Promise<TimeProject[]> {
+  const open = await openProjects(tx, member);
+  const about = await tx
+    .select({ id: clients.id, color: clients.color, noteRequired: clients.noteRequired })
+    .from(clients)
+    .where(eq(clients.workspaceId, member.workspaceId));
+  const left = await tx
+    .select({ id: tasks.id, name: tasks.name, projectId: tasks.projectId })
+    .from(tasks)
+    .where(and(eq(tasks.workspaceId, member.workspaceId), isNull(tasks.doneAt)))
+    .orderBy(asc(tasks.position), asc(tasks.name));
+  return open.map((project) => {
+    const client = about.find(({ id }) => id === project.clientId);
+    return {
+      ...project,
+      color: client?.color ?? "sand",
+      noteRequired: client?.noteRequired ?? false,
+      tasks: left.filter((task) => task.projectId === project.id).map(({ id, name }) => ({ id, name })),
+    };
+  });
+}
+
 export type EntryInput = {
   projectId: string;
   date: string;
@@ -30,15 +62,25 @@ export type EntryInput = {
   start: number | null;
   minutes: number;
   note: string;
+  /** Null for none. Left out, time keeps the task it has as long as it stays on the project. */
+  taskId?: string | null;
 };
 
-async function refuseOverlap(tx: Db, member: Member, input: EntryInput, now: Date, except?: string) {
+async function refuseOverlap(
+  tx: Db,
+  member: Member,
+  input: EntryInput,
+  now: Date,
+  except: string,
+  whose = member.userId,
+) {
   if (input.start === null) return;
-  const [day] = await daysOf(tx, member, input.date, input.date, now);
+  const [day] = await daysOf(tx, { ...member, userId: whose }, input.date, input.date, now);
   const other = overlapWith(day?.blocks ?? [], input.start, input.minutes, except);
   if (!other || other.start === null) return;
   const until = other.kind === "running" ? "now" : formatClock(other.start + other.minutes);
-  throw new Refusal(`You already have ${other.clientName} from ${formatClock(other.start)} to ${until}.`);
+  const who = whose === member.userId ? "You" : "They";
+  throw new Refusal(`${who} already have ${other.clientName} from ${formatClock(other.start)} to ${until}.`);
 }
 
 const clockTimes = (member: Member, { date, start, minutes }: EntryInput) => {
@@ -56,14 +98,17 @@ export async function addEntry(
     source: "typed",
     label: "Typed by you",
   },
+  id: string = crypto.randomUUID(),
 ): Promise<string> {
-  await refuseOverlap(tx, member, input, now);
+  await refuseOverlap(tx, member, input, now, id);
   const [row] = await tx
     .insert(timeEntries)
     .values({
+      id,
       workspaceId: member.workspaceId,
       userId: member.userId,
       projectId: input.projectId,
+      taskId: input.taskId ?? null,
       workDate: input.date,
       minutes: input.minutes,
       note: input.note,
@@ -72,36 +117,83 @@ export async function addEntry(
       billable: sql`(select billable from public.projects where id = ${input.projectId})`,
       ...clockTimes(member, input),
     })
+    .onConflictDoNothing({ target: timeEntries.id })
     .returning({ id: timeEntries.id });
-  if (!row) throw new Error("The entry was not saved");
-  return row.id;
+  if (!row) await refuseUnlessMine(tx, member, id);
+  return id;
 }
 
+/** The device sent this before and never heard back. Anyone else's id is a mistake. */
+async function refuseUnlessMine(tx: Db, member: Member, id: string) {
+  const [before] = await tx
+    .select({ id: timeEntries.id })
+    .from(timeEntries)
+    .where(
+      and(
+        eq(timeEntries.id, id),
+        eq(timeEntries.workspaceId, member.workspaceId),
+        eq(timeEntries.userId, member.userId),
+      ),
+    );
+  if (!before) throw new Refusal("That time couldn't be saved. Add it again.");
+}
+
+/** Time that was as billable as its project follows the new project. Time someone set by hand stays as they set it. */
+export const billableOn = (projectId: string) => sql`(
+  select case
+    when p.fixed_cents is not null then false
+    when ${timeEntries.billable} = (select b.billable from public.projects b where b.id = ${timeEntries.projectId}) then p.billable
+    else ${timeEntries.billable}
+  end
+  from public.projects p where p.id = ${projectId}
+)`;
+
 export async function changeEntry(tx: Db, member: Member, id: string, input: EntryInput, now: Date): Promise<void> {
-  await refuseOverlap(tx, member, input, now, id);
-  const changed = await tx
+  const [entry] = await changeable(tx, member, [id]);
+  if (!entry) throw new Refusal("That time isn't there any more. Reload the page.");
+  await refuseOverlap(tx, member, input, now, id, entry.userId);
+  const moved = entry.projectId !== input.projectId;
+  await tx
     .update(timeEntries)
     .set({
       projectId: input.projectId,
+      taskId: input.taskId === undefined && !moved ? entry.taskId : (input.taskId ?? null),
+      billable: moved ? billableOn(input.projectId) : entry.billable,
       workDate: input.date,
       minutes: input.minutes,
       note: input.note,
       ...clockTimes(member, input),
     })
-    .where(and(eq(timeEntries.id, id), eq(timeEntries.workspaceId, member.workspaceId)))
-    .returning({ id: timeEntries.id });
-  if (!changed.length) throw new Refusal("That time isn't there any more. Reload the page.");
+    .where(eq(timeEntries.id, id));
+}
+
+/** A new length for time that keeps everything else, including when it started. */
+export async function changeLength(tx: Db, member: Member, id: string, minutes: number, now: Date): Promise<void> {
+  const [entry] = await changeable(tx, member, [id]);
+  if (!entry) throw new Refusal("That time isn't there any more. Reload the page.");
+  if (entry.minutes === null) throw new Refusal("This timer is still running. Stop it first.");
+  const start = entry.startedAt && minuteOfDay(entry.startedAt, member.timezone);
+  await changeEntry(tx, member, id, { ...entry, date: entry.workDate, start, minutes }, now);
 }
 
 export async function deleteEntry(tx: Db, member: Member, id: string): Promise<void> {
+  await changeable(tx, member, [id]);
   await tx.delete(timeEntries).where(and(eq(timeEntries.id, id), eq(timeEntries.workspaceId, member.workspaceId)));
 }
 
-export async function startTimer(tx: Db, member: Member, projectId: string, note: string, now: Date): Promise<void> {
+export async function startTimer(
+  tx: Db,
+  member: Member,
+  projectId: string,
+  note: string,
+  now: Date,
+  taskId: string | null = null,
+): Promise<void> {
   await tx.insert(timeEntries).values({
     workspaceId: member.workspaceId,
     userId: member.userId,
     projectId,
+    taskId,
     workDate: localDate(now, member.timezone),
     startedAt: now,
     note,

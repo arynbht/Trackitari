@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { activityEvents, billedTime, clients, projects, suggestions, timeEntries } from "@/db/schema";
+import { activityEvents, billedTime, clients, projects, suggestions, tasks, timeEntries } from "@/db/schema";
 import { roundUp } from "@/domain/money";
 import { overlapWith, type Block, type DayBlocks } from "@/domain/day";
 import { addDays, formatClock, instantAt, localDate, minuteOfDay } from "@/domain/time";
@@ -75,11 +75,18 @@ async function loggedBlocks(
   stepFor: StepFor,
 ): Promise<Dated[]> {
   const rows = await tx
-    .select({ entry: timeEntries, project: projects, client: clients, invoiceId: billedTime.invoiceId })
+    .select({
+      entry: timeEntries,
+      project: projects,
+      client: clients,
+      invoiceId: billedTime.invoiceId,
+      task: { id: tasks.id, name: tasks.name },
+    })
     .from(timeEntries)
     .innerJoin(projects, eq(projects.id, timeEntries.projectId))
     .innerJoin(clients, eq(clients.id, projects.clientId))
     .leftJoin(billedTime, and(eq(billedTime.timeEntryId, timeEntries.id), isNull(billedTime.releasedAt)))
+    .leftJoin(tasks, eq(tasks.id, timeEntries.taskId))
     .where(
       and(
         eq(timeEntries.workspaceId, member.workspaceId),
@@ -89,7 +96,7 @@ async function loggedBlocks(
       ),
     )
     .orderBy(asc(timeEntries.startedAt), asc(timeEntries.createdAt));
-  return rows.map(({ entry, project, client, invoiceId }) => {
+  return rows.map(({ entry, project, client, invoiceId, task }) => {
     const start = entry.startedAt && minuteOfDay(entry.startedAt, member.timezone);
     const shared = {
       ...belongsTo(project, client),
@@ -99,6 +106,8 @@ async function loggedBlocks(
       rateCents: rateFor(member, entry.billable, entry.rateCents),
       note: entry.note,
       billed: invoiceId !== null,
+      approved: entry.approvedAt !== null,
+      task,
     };
     if (entry.minutes !== null) {
       return {

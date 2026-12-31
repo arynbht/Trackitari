@@ -1,4 +1,4 @@
-/** Reads the text of a CSV file, or one separated by semicolons or tabs, into rows of cells. */
+/** Reads and writes CSV files. One separated by semicolons or tabs can be read too. */
 
 const DELIMITERS = [",", ";", "\t"];
 
@@ -34,3 +34,12 @@ export function parseCsv(text: string): string[][] {
   }
   return rows;
 }
+
+/** A spreadsheet runs a cell that starts like a formula, so such a cell is marked as text. */
+function writeCell(text: string): string {
+  const safe = /^[=+\-@\t\r\n]/.test(text) ? `'${text}` : text;
+  return /[",;\t\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+}
+
+/** Rows of cells as the text of a CSV file. */
+export const writeCsv = (rows: string[][]): string => rows.map((row) => `${row.map(writeCell).join(",")}\r\n`).join("");
