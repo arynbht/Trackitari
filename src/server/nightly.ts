@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, isNull, lte } from "drizzle-orm";
 import { asService, type Db } from "@/db/client";
 import { automations, clients, recurringInvoices, workspaces } from "@/db/schema";
+import { A_YEAR_OF, type Every } from "@/domain/repeat";
 import { localDate } from "@/domain/time";
 import { runAutomation } from "./act";
 import { syncCalendar } from "./calendar";
@@ -10,9 +11,6 @@ import { catchUp } from "./github/sync";
 import { peopleOf } from "./people";
 import { billRepeating } from "./repeating";
 import { logFailure } from "./log";
-
-/** A bill that was missed for longer than this was missed on purpose. */
-const MOST_MONTHS = 12;
 
 /** Everything the app does by itself, for every workspace. Returns how many jobs failed: one doesn't stop the rest. */
 export async function nightly(now: Date): Promise<number> {
@@ -31,7 +29,7 @@ export async function nightly(now: Date): Promise<number> {
     // Bills go first, so an automation that watches what is owed sees them.
     const today = localDate(now, timezone);
     for (const bill of await dueBills(id, today)) {
-      await attempt("repeating bill", id, () => asService((tx) => billMissedMonths(tx, bill.id, today)));
+      await attempt("repeating bill", id, () => asService((tx) => billMissed(tx, bill, today)));
     }
     for (const automation of await switchedOn(id)) {
       await attempt("automation", id, () => asService((tx) => runAutomation(tx, automation, people, now)));
@@ -52,7 +50,7 @@ export async function nightly(now: Date): Promise<number> {
 const dueBills = (workspaceId: string, today: string) =>
   asService((tx) =>
     tx
-      .select({ id: recurringInvoices.id })
+      .select({ id: recurringInvoices.id, every: recurringInvoices.every })
       .from(recurringInvoices)
       .innerJoin(clients, eq(clients.id, recurringInvoices.clientId))
       .where(
@@ -65,8 +63,9 @@ const dueBills = (workspaceId: string, today: string) =>
       ),
   );
 
-async function billMissedMonths(tx: Db, id: string, today: string): Promise<void> {
-  for (let month = 0; month < MOST_MONTHS; month++) {
+/** A night makes up for at most a year of missed bills. */
+async function billMissed(tx: Db, { id, every }: { id: string; every: Every }, today: string): Promise<void> {
+  for (let missed = 0; missed < A_YEAR_OF[every]; missed++) {
     if (!(await billRepeating(tx, id, today))) return;
   }
 }

@@ -35,10 +35,11 @@ async function setUp() {
     clientId: ws.clientId,
     description: "Hosting",
     amountCents: 45000,
+    every: "month",
     dayOfMonth: 1,
   };
   const save = (changes: Partial<RepeatingInput> = {}) =>
-    run((tx) => saveRepeating(tx, member, { ...input, ...changes }));
+    run((tx) => saveRepeating(tx, member, { ...input, ...changes } as RepeatingInput));
   const stored = async (id: string) =>
     first(await run((tx) => tx.select().from(recurringInvoices).where(eq(recurringInvoices.id, id))));
   const pause = (id: string) => run((tx) => pauseRepeating(tx, member, id));
@@ -85,6 +86,7 @@ describe("setting up a repeating bill", () => {
         color: "sun",
         description: "Hosting",
         amountCents: 45000,
+        every: "month",
         dayOfMonth: 1,
         nextOn: "2027-01-01",
         paused: false,
@@ -102,7 +104,14 @@ describe("setting up a repeating bill", () => {
         () => "done",
         (error: unknown) => messageFrom(error),
       );
-    const input = { id: null, clientId: ws.clientId, description: "Mine", amountCents: 100, dayOfMonth: 1 };
+    const input: RepeatingInput = {
+      id: null,
+      clientId: ws.clientId,
+      description: "Mine",
+      amountCents: 100,
+      every: "month",
+      dayOfMonth: 1,
+    };
     expect(await attempt((tx) => saveRepeating(tx, member, input))).toBe("You don't have access to do that.");
     expect(await attempt((tx) => saveRepeating(tx, member, { ...input, id }))).toMatch(/isn't there/);
     expect(await attempt((tx) => pauseRepeating(tx, member, id))).toMatch(/isn't there/);
@@ -181,6 +190,64 @@ describe("billing one", () => {
       "Hosting, December 2026",
     ]);
     expect((await stored(id)).nextOn).toBe("2027-01-01");
+  });
+});
+
+describe("a bill that isn't monthly", () => {
+  test.each([
+    ["week", "2026-12-30", null, ["2027-01-06", "2027-01-13"], "Hosting, week of December 30, 2026"],
+    ["quarter", "2026-12-28", 28, ["2027-03-28", "2027-06-28"], "Hosting, December 2026 to February 2027"],
+    ["year", "2027-02-28", 28, ["2028-02-28", "2029-02-28"], "Hosting, February 2027 to January 2028"],
+  ] as const)("every %s goes on from its own date", async (every, nextOn, dayOfMonth, next, line) => {
+    const { save, stored, bill, linesOf } = await setUp();
+    const id = await save({ every, nextOn });
+    expect(await stored(id)).toMatchObject({ every, nextOn, dayOfMonth });
+
+    const invoiceId = await bill(id, nextOn);
+    expect(first(await linesOf(invoiceId!)).description).toBe(line);
+    expect((await stored(id)).nextOn).toBe(next[0]);
+    await bill(id, next[0]);
+    expect((await stored(id)).nextOn).toBe(next[1]);
+  });
+
+  test("it can't start on a day some months don't have, or in the past", async () => {
+    const { save } = await setUp();
+    const refused = (changes: Partial<RepeatingInput>) =>
+      save(changes).then(
+        () => "saved",
+        (error: unknown) => messageFrom(error),
+      );
+    expect(await refused({ every: "year", nextOn: "2028-02-29" })).toMatch(/1 to 28/);
+    expect(await refused({ every: "week", nextOn: "2026-12-08" })).toBe(
+      "Choose today or a later day for the next bill.",
+    );
+    expect(await refused({ every: "week", nextOn: "2028-02-29" })).toBe("saved");
+  });
+
+  test("a monthly one can become weekly and go back", async () => {
+    const { save, stored } = await setUp();
+    const id = await save();
+    await save({ id, every: "week", nextOn: "2026-12-14" });
+    expect(await stored(id)).toMatchObject({ every: "week", dayOfMonth: null, nextOn: "2026-12-14" });
+    await save({ id, every: "month", dayOfMonth: 5 });
+    expect(await stored(id)).toMatchObject({ every: "month", dayOfMonth: 5, nextOn: "2027-01-05" });
+  });
+
+  test("one that is overdue can still be reworded without moving its date", async () => {
+    const { save, stored } = await setUp();
+    const id = await save({ every: "week", nextOn: "2026-12-09" });
+    clock.today = "2026-12-20";
+    await save({ id, every: "week", nextOn: "2026-12-09", description: "Care" });
+    expect(await stored(id)).toMatchObject({ description: "Care", nextOn: "2026-12-09" });
+  });
+
+  test("resuming goes on in its own steps", async () => {
+    const { save, stored, pause, resume } = await setUp();
+    const id = await save({ every: "quarter", nextOn: "2027-01-15" });
+    await pause(id);
+    clock.today = "2027-05-01";
+    await resume(id);
+    expect((await stored(id)).nextOn).toBe("2027-07-15");
   });
 });
 

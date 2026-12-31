@@ -3,7 +3,8 @@ import { and, asc, eq, isNull, max, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { clients, invoiceLines, invoices, recurringInvoices } from "@/db/schema";
 import { formatMoney } from "@/domain/money";
-import { addDays, localDate } from "@/domain/time";
+import { aMonthOf, covers, LAST_DAY, nextAfter, onDayOf, onOrAfter, type Every } from "@/domain/repeat";
+import { localDate } from "@/domain/time";
 import { Refusal } from "./action";
 import { now } from "./clock";
 import type { Member } from "./member";
@@ -18,21 +19,33 @@ export type RepeatingInput = {
   clientId: string;
   description: string;
   amountCents: number;
-  /** 1 to 28, so every month has it. */
-  dayOfMonth: number;
-};
+} & Rhythm;
+
+/** Every month needs only a day. The others also need to know which week, quarter or time of the year. */
+export type Rhythm =
+  | { every: "month"; dayOfMonth: number }
+  /** The next bill's own date. The ones after it follow from that. */
+  | { every: Exclude<Every, "month">; nextOn: string };
 
 export type RepeatingRow = Awaited<ReturnType<typeof listRepeating>>[number];
 
-/** The same day a month later. Only for days every month has. */
-const monthAfter = (date: string) => addDays(`${date.slice(0, 8)}01`, 31).slice(0, 8) + date.slice(8);
-
-const inMonthOf = (date: string, dayOfMonth: number) => date.slice(0, 8) + String(dayOfMonth).padStart(2, "0");
-
-/** The first such day from today on, today included. */
-function firstDue(today: string, dayOfMonth: number): string {
-  const thisMonth = inMonthOf(today, dayOfMonth);
-  return thisMonth >= today ? thisMonth : monthAfter(thisMonth);
+/** When a bill is next due, and the day of the month it keeps to. `old` is how the bill was before. */
+function dates(rhythm: Rhythm, today: string, old?: Pick<Repeating, "every" | "nextOn">) {
+  const { every } = rhythm;
+  if (every === "month") {
+    const { dayOfMonth } = rhythm;
+    // The month it is next due in stays, so changing the day neither skips a month nor bills one twice.
+    const nextOn =
+      old?.every === "month" ? onDayOf(old.nextOn, dayOfMonth) : onOrAfter(onDayOf(today, dayOfMonth), every, today);
+    return { every, dayOfMonth, nextOn };
+  }
+  const { nextOn } = rhythm;
+  const kept = old?.every === every && old.nextOn === nextOn;
+  if (nextOn < today && !kept) throw new Refusal("Choose today or a later day for the next bill.");
+  if (every === "week") return { every, dayOfMonth: null, nextOn };
+  const dayOfMonth = Number(nextOn.slice(8));
+  if (dayOfMonth > LAST_DAY) throw new Refusal("Choose a day from 1 to 28, so every month has it.");
+  return { every, dayOfMonth, nextOn };
 }
 
 export async function listRepeating(tx: Db, member: Member) {
@@ -44,6 +57,7 @@ export async function listRepeating(tx: Db, member: Member) {
       color: clients.color,
       description: recurringInvoices.description,
       amountCents: recurringInvoices.amountCents,
+      every: recurringInvoices.every,
       dayOfMonth: recurringInvoices.dayOfMonth,
       nextOn: recurringInvoices.nextOn,
       pausedAt: recurringInvoices.pausedAt,
@@ -59,29 +73,29 @@ export function monthlyHeadline(rows: RepeatingRow[], currency: string): string 
   if (!rows.length) return "Nothing repeats yet.";
   const running = rows.filter((row) => !row.paused);
   if (!running.length) return "Every repeating bill is paused.";
-  const total = running.reduce((sum, row) => sum + row.amountCents, 0);
-  return `${formatMoney(total, currency)} comes in every month.`;
+  const total = Math.round(running.reduce((sum, row) => sum + aMonthOf(row.amountCents, row.every), 0));
+  if (running.every((row) => row.every === "month")) return `${formatMoney(total, currency)} comes in every month.`;
+  return `About ${formatMoney(Math.round(total / 100) * 100, currency)} comes in a month.`;
 }
 
-export async function saveRepeating(tx: Db, member: Member, { id, ...details }: RepeatingInput): Promise<string> {
-  if (id) return changeRepeating(tx, member, id, details);
-  const nextOn = firstDue(localDate(now(), member.timezone), details.dayOfMonth);
+export async function saveRepeating(tx: Db, member: Member, input: RepeatingInput): Promise<string> {
+  const { id, clientId, description, amountCents, ...rhythm } = input;
+  const details = { clientId, description, amountCents };
+  const today = localDate(now(), member.timezone);
+  if (id) {
+    const old = await hold(tx, member, id);
+    await tx
+      .update(recurringInvoices)
+      .set({ ...details, ...dates(rhythm, today, old) })
+      .where(eq(recurringInvoices.id, id));
+    return id;
+  }
   const [made] = await tx
     .insert(recurringInvoices)
-    .values({ workspaceId: member.workspaceId, ...details, nextOn })
+    .values({ workspaceId: member.workspaceId, ...details, ...dates(rhythm, today) })
     .returning({ id: recurringInvoices.id });
   if (!made) throw new Error("The repeating bill was not saved");
   return made.id;
-}
-
-/** The month it is next due in stays, so changing the day neither skips a month nor bills one twice. */
-async function changeRepeating(tx: Db, member: Member, id: string, details: Omit<RepeatingInput, "id">) {
-  const { nextOn } = await hold(tx, member, id);
-  await tx
-    .update(recurringInvoices)
-    .set({ ...details, nextOn: inMonthOf(nextOn, details.dayOfMonth) })
-    .where(eq(recurringInvoices.id, id));
-  return id;
 }
 
 async function hold(tx: Db, member: Member, id: string): Promise<Repeating> {
@@ -100,18 +114,18 @@ export async function pauseRepeating(tx: Db, member: Member, id: string): Promis
   await tx.update(recurringInvoices).set({ pausedAt: now() }).where(eq(recurringInvoices.id, id));
 }
 
+/** What came due while it was paused is not billed. It goes on from the next one. */
 export async function resumeRepeating(tx: Db, member: Member, id: string): Promise<void> {
-  const { pausedAt, nextOn, dayOfMonth } = await hold(tx, member, id);
+  const { pausedAt, nextOn, every } = await hold(tx, member, id);
   if (!pausedAt) return;
-  const fromToday = firstDue(localDate(now(), member.timezone), dayOfMonth ?? 1);
   await tx
     .update(recurringInvoices)
-    .set({ pausedAt: null, nextOn: nextOn > fromToday ? nextOn : fromToday })
+    .set({ pausedAt: null, nextOn: onOrAfter(nextOn, every, localDate(now(), member.timezone)) })
     .where(eq(recurringInvoices.id, id));
 }
 
 /**
- * Puts one due month on the client's draft and returns that invoice, or null when nothing is due.
+ * Puts one due bill on the client's draft and returns that invoice, or null when nothing is due.
  * The nightly job calls this with nobody signed in, so the workspace comes from the row itself.
  */
 export async function billRepeating(tx: Db, id: string, today: string): Promise<string | null> {
@@ -121,7 +135,7 @@ export async function billRepeating(tx: Db, id: string, today: string): Promise<
   await addLine(tx, invoiceId, due);
   await tx
     .update(recurringInvoices)
-    .set({ nextOn: monthAfter(due.nextOn) })
+    .set({ nextOn: nextAfter(due.nextOn, due.every) })
     .where(eq(recurringInvoices.id, id));
   return invoiceId;
 }
@@ -132,7 +146,7 @@ async function draftFor(tx: Db, { workspaceId, clientId }: Repeating, today: str
   const [open] = await tx
     .select({ id: invoices.id })
     .from(invoices)
-    .where(and(eq(invoices.clientId, clientId), isNull(invoices.sentAt)))
+    .where(and(eq(invoices.clientId, clientId), eq(invoices.kind, "invoice"), isNull(invoices.sentAt)))
     .limit(1)
     .for("update");
   if (open) return open.id;
@@ -147,7 +161,8 @@ async function draftFor(tx: Db, { workspaceId, clientId }: Repeating, today: str
   return made.id;
 }
 
-async function addLine(tx: Db, invoiceId: string, { workspaceId, description, amountCents, nextOn }: Repeating) {
+async function addLine(tx: Db, invoiceId: string, due: Repeating) {
+  const { workspaceId, description, amountCents, nextOn, every } = due;
   const [last] = await tx
     .select({ position: max(invoiceLines.position) })
     .from(invoiceLines)
@@ -156,13 +171,7 @@ async function addLine(tx: Db, invoiceId: string, { workspaceId, description, am
     workspaceId,
     invoiceId,
     position: (last?.position ?? 0) + 1,
-    description: `${description}, ${monthName(nextOn)}`,
+    description: `${description}, ${covers(nextOn, every)}`,
     amountCents,
   });
 }
-
-/** "2026-10-01" is "October 2026". */
-const monthName = (date: string) =>
-  new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", year: "numeric" }).format(
-    new Date(`${date}T00:00:00Z`),
-  );

@@ -41,3 +41,25 @@ test("one workspace that can't be worked on doesn't stop the others", async () =
   expect(bill?.nextOn).toBe("2027-01-01");
   noise.mockRestore();
 });
+
+test("weeks that were missed are all billed on one night", async () => {
+  const ws = await d.workspace("Weekly");
+  await d.as(ws.owner, (tx) =>
+    tx.insert(recurringInvoices).values({
+      workspaceId: ws.id,
+      clientId: ws.clientId,
+      description: "Support",
+      amountCents: 5000,
+      every: "week",
+      dayOfMonth: null,
+      nextOn: "2026-08-03",
+    }),
+  );
+  const noise = vi.spyOn(console, "error").mockImplementation(() => {});
+  await nightly(new Date("2026-12-09T06:10:00Z"));
+  noise.mockRestore();
+  const [bill] = await d.as(ws.owner, (tx) =>
+    tx.select().from(recurringInvoices).where(eq(recurringInvoices.workspaceId, ws.id)),
+  );
+  expect(bill?.nextOn).toBe("2026-12-14");
+});
