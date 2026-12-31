@@ -21,7 +21,7 @@
 
 .row {
   display: grid;
-  grid-template-columns: 14px 56px minmax(0, 1.3fr) minmax(0, 1fr) 128px 104px;
+  grid-template-columns: 14px 56px minmax(0, 1.3fr) minmax(0, 1fr) 112px 150px 96px;
   gap: 14px;
   align-items: center;
   min-height: 48px;
@@ -50,8 +50,78 @@
   overflow-wrap: anywhere;
 }
 
+.words small {
+  display: block;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 400;
+}
+
 .project {
   overflow-wrap: anywhere;
+}
+
+.receipt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+}
+
+.receipt a {
+  font-weight: 650;
+}
+
+.waiting {
+  margin-bottom: 26px;
+}
+
+.waiting li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 18px;
+  padding: 8px 0;
+  border-top: 1px solid var(--band);
+}
+
+.waiting h2 {
+  margin-bottom: 6px;
+}
+
+.what {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.what a {
+  font-weight: 600;
+}
+
+.what span {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.waitingActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+}
+
+.switchCost {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 18px;
+  margin-top: -8px;
+}
+
+.file input {
+  height: auto;
+  padding: 9px 12px;
 }
 
 .open {
@@ -129,6 +199,19 @@
   .day {
     grid-row: 3;
     grid-column: 2;
+  }
+
+  .receipt {
+    grid-row: 4;
+    grid-column: 2 / -1;
+    gap: 0 24px;
+  }
+
+  .receipt a,
+  .what a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 
   .standing {

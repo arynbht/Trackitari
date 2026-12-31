@@ -31,6 +31,9 @@ const train: ExpenseRow = {
   clientName: "Harbor Dental",
   color: "sun",
   invoice: null,
+  receipt: null,
+  milesTenths: null,
+  mileRateTenths: null,
 };
 const domain: ExpenseRow = {
   ...train,

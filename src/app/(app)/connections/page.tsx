@@ -10,6 +10,7 @@ import { PageTop } from "@/ui/page-top";
 import { CalendarPart } from "./calendar-part";
 import { ClaudeCodePart } from "./claude-code-part";
 import { GitHubPart } from "./github-part";
+import { Receipts } from "./receipts";
 
 export const metadata: Metadata = { title: "Connections" };
 
@@ -50,6 +51,7 @@ export default async function ConnectionsPage({ searchParams }: PageProps<"/conn
         devices={found.devices.map(({ id, name, lastUsedAt }) => ({ id, name, heard: ago(lastUsedAt, at) }))}
         minutes={claudeCode}
       />
+      <Receipts member={member} />
     </main>
   );
 }

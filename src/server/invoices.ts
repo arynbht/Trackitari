@@ -13,6 +13,7 @@ import {
   timeEntries,
   workspaces,
 } from "@/db/schema";
+import { formatMileRate, formatMiles } from "@/domain/mileage";
 import { hourlyAmount } from "@/domain/money";
 import { addDays, daysBetween, localDate } from "@/domain/time";
 import { Refusal } from "./action";
@@ -82,6 +83,8 @@ async function unbilledWork(tx: Db, clientId: string) {
       workDate: expenses.spentOn,
       description: expenses.description,
       amountCents: expenses.amountCents,
+      milesTenths: expenses.milesTenths,
+      mileRateTenths: expenses.mileRateTenths,
     })
     .from(expenses)
     .innerJoin(projects, eq(projects.id, expenses.projectId))
@@ -90,6 +93,14 @@ async function unbilledWork(tx: Db, clientId: string) {
     .orderBy(asc(expenses.spentOn), asc(expenses.id))
     .for("update", { of: expenses });
   return { time, spent };
+}
+
+type Described = Pick<typeof expenses.$inferSelect, "description" | "milesTenths" | "mileRateTenths">;
+
+/** Miles say how many and at what rate, as hours do on their own lines. */
+function describeExpense({ description, milesTenths, mileRateTenths }: Described, currency: string): string {
+  if (!milesTenths || !mileRateTenths) return description;
+  return `${description}, ${formatMiles(milesTenths)} at ${formatMileRate(mileRateTenths, currency)} a mile`;
 }
 
 /** The client, held so that two people drafting at once make one invoice. */
@@ -164,7 +175,10 @@ export async function draftInvoice(
     rateCents: entry.rateCents,
     amountCents: hourlyAmount(entry.minutes, entry.rateCents),
   }));
-  const spentLines = spent.map(({ id: _, ...expense }) => ({ ...base(), ...expense }));
+  const spentLines = spent.map(({ heading, workDate, amountCents, ...expense }) => {
+    const description = describeExpense(expense, draft.currency);
+    return { ...base(), heading, workDate, description, amountCents };
+  });
   const lines: NewLine[] = [...timeLines, ...spentLines];
   await tx.insert(invoiceLines).values(lines);
   const link = (line?: { id: string }) => ({ workspaceId, invoiceId: draft.id, lineId: line?.id });
