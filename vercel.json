@@ -1,1 +1,7 @@
-{ "crons": [{ "path": "/api/jobs/nightly", "schedule": "10 6 * * *" }] }
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "pnpm build",
+  "outputDirectory": null,
+  "crons": [{ "path": "/api/jobs/nightly", "schedule": "10 6 * * *" }]
+}
