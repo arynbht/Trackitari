@@ -28,3 +28,7 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2026-12-31 `src/server/projects.ts` repeats the "unbilled" sum of `src/server/unbilled.ts`; the two could drift apart. · seen on T-0003
 - 2026-12-31 `src/server/projects.ts` repeats the hourly-rate form rule of `src/app/(app)/clients/actions.ts`. · seen on T-0003
 - 2026-12-31 `src/app/(app)/clients/client-list.tsx` still says the client's page doesn't exist and casts its link with `as Route`. · seen on T-0003
+- 2026-12-31 [crash] supabase/migrations/20270101000000_base.sql:607: `lpad(..., 4, '0')` cuts numbers longer than 4 digits, so invoice 10000 is numbered like 1000 and hits the unique rule on `(workspace_id, number)`. The settings page shows the full number. · seen on T-0008
+- 2026-12-31 src/server/member.ts:51: `member.timezone` is the workspace's time zone, not the person's, so the time zone a person saves under You changes no screen yet. CONSTRAINTS.md says a day is the person's own. · seen on T-0008
+- 2026-12-31 src/app/welcome/actions.ts:11: its time zone check now has a twin in `src/server/settings.ts`; both could use one shared check. · seen on T-0008
+- 2026-12-31 src/app/(app)/settings/actions.ts: no test covers the form's input rules (rate text to cents, payment days 0 to 365, length limits). · seen on T-0008
