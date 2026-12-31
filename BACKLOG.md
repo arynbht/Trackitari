@@ -41,3 +41,7 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2026-12-31 A project started from an estimate bills at the client's usual rate, even when the estimate's lines quote another one. · seen on T-0011
 - 2026-12-31 supabase/migrations/20270101000000_base.sql: nothing in the database locks an invoiced expense, so a member can change the amount of their own one through the database API; only a delete is stopped. Add a trigger like `lock_billed_entry`. · seen on T-0010
 - 2026-12-31 src/server/invoices.ts:94: Unproven (read, not run): `draftInvoice` reads expenses without holding them, so one edited while its draft is being made can be billed at the old amount. · seen on T-0010
+- 2026-12-31 A rate is fixed on an hour when it is logged, so setting a client's rate does not reprice hours already at $0, and the "has no rate" link on `/money/close` leads to a page that can't fix them. · seen on T-0016
+- 2026-12-31 A sent estimate's link is shown only once, right after sending; its page has no "Get a link" button, so a lost link has to be made again from an invoice. · seen on T-0012
+- 2026-12-31 A draft estimate can't be deleted from any page, though `deleteEstimate` exists. · seen on T-0012
+- 2026-12-31 The quick-add parser has no way to read a length alone, and refuses more than a day (`src/domain/quick-add.ts`). · seen on T-0012

@@ -1,7 +1,13 @@
 .heading {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   margin-bottom: 8px;
+}
+
+.everyone {
+  margin-left: 18px;
+  font-size: 15px;
 }
 
 .ready {
@@ -47,6 +53,12 @@
 }
 
 @media (max-width: 760px) {
+  .everyone {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
   .readyRow {
     grid-template-columns: minmax(0, 1fr) auto auto;
     padding: 10px 0;

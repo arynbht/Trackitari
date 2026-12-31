@@ -145,12 +145,13 @@ describe("writing an estimate", () => {
 
 describe("sending and deleting", () => {
   test("sending stamps the time once", async () => {
-    const { member, run, save, send, stored } = await setUp();
+    const { member, run, save, send, stored, list } = await setUp();
     const id = await save();
     await send(id);
     const later = run((tx) => sendEstimate(tx, member, id, new Date("2026-12-20T00:00:00Z")));
     expect(await refused(later)).toBe("This estimate was already sent, so it can't be changed or deleted.");
     expect((await stored(id)).sentAt).toEqual(SENT_ON);
+    expect(await list()).toMatchObject([{ sentAt: SENT_ON }]);
   });
 
   test("a sent estimate can't be changed or deleted, and the refusal says why", async () => {
@@ -185,6 +186,7 @@ describe("reading estimates", () => {
       title: "Booking page",
       totalCents: 19000,
       totalMinutes: 90,
+      sentAt: null,
       status: "draft",
     };
     expect(await list()).toMatchObject([summary]);
@@ -292,13 +294,13 @@ describe("who can reach an estimate", () => {
       expect(await as((tx) => listEstimates(tx, who))).toEqual([]);
       expect(await as((tx) => estimateOf(tx, who, draft))).toBeNull();
       for (const work of [
-        as((tx) => saveEstimate(tx, who, input)),
-        as((tx) => saveEstimate(tx, who, { ...input, id: draft, title: "Mine" })),
-        as((tx) => sendEstimate(tx, who, draft, SENT_ON)),
-        as((tx) => deleteEstimate(tx, who, draft)),
-        as((tx) => startProject(tx, who, yes)),
+        (tx: Db) => saveEstimate(tx, who, input),
+        (tx: Db) => saveEstimate(tx, who, { ...input, id: draft, title: "Mine" }),
+        (tx: Db) => sendEstimate(tx, who, draft, SENT_ON),
+        (tx: Db) => deleteEstimate(tx, who, draft),
+        (tx: Db) => startProject(tx, who, yes),
       ]) {
-        expect(await refused(work)).toBeTruthy();
+        expect(await refused(as<unknown>(work))).toBeTruthy();
       }
     }
     expect(await list()).toEqual(before);
