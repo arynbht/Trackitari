@@ -17,25 +17,34 @@ const freePort = () =>
     });
   });
 
-const port = await freePort();
-const base = `http://localhost:${port}`;
-const app = spawn("pnpm", ["exec", "next", "dev", "--port", String(port)], {
+const app = spawn("pnpm", ["exec", "next", "dev", "--port", String(await freePort())], {
   env: { ...process.env, TRACKITARI_DEMO: "1" },
   detached: true,
-  stdio: "ignore",
 });
-const browser = await chromium.launch();
-try {
-  for (let i = 0; i < 60; i++) {
+let said = "";
+app.stdout.on("data", (chunk) => (said += chunk));
+
+/** The app's address. Next runs once per folder, and names the one already running if there is one. */
+async function address() {
+  for (let i = 0; i < 80; i++) {
+    const base = said.match(/http:\/\/localhost:\d+/g)?.at(-1);
     if (
-      await fetch(`${base}/icon.svg`).then(
+      base &&
+      (await fetch(`${base}/icon.svg`).then(
         (r) => r.ok,
         () => false,
-      )
+      ))
     )
-      break;
+      return base;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
+  throw new Error(`The app did not start:\n${said}`);
+}
+
+let browser;
+try {
+  const base = await address();
+  browser = await chromium.launch();
   const pages = ["today", "time", "clients", "money", "reports", "settings", "team", "automations", "import"];
   for (const [size, viewport] of [
     ["desktop", { width: 1366, height: 820 }],
@@ -56,6 +65,6 @@ try {
     await page.close();
   }
 } finally {
-  await browser.close();
-  process.kill(-app.pid);
+  await browser?.close();
+  if (app.exitCode === null) process.kill(-app.pid);
 }
