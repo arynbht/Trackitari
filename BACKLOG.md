@@ -45,3 +45,5 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2026-12-31 A sent estimate's link is shown only once, right after sending; its page has no "Get a link" button, so a lost link has to be made again from an invoice. · seen on T-0012
 - 2026-12-31 A draft estimate can't be deleted from any page, though `deleteEstimate` exists. · seen on T-0012
 - 2026-12-31 The quick-add parser has no way to read a length alone, and refuses more than a day (`src/domain/quick-add.ts`). · seen on T-0012
+- 2026-12-31 No page lets a person delete an automation: `removeAutomation` exists in `src/server/automations.ts`, but no criterion of T-0015 offers it. · seen on T-0015
+- 2026-12-31 The automation preview says it would email a client who has no email address; that run then fails and says why. The preview could say so first. · seen on T-0015

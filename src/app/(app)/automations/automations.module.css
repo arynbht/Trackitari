@@ -1,0 +1,180 @@
+.list {
+  padding: 18px var(--gutter) 32px;
+  background: var(--paper);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.headActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr) auto;
+  column-gap: 18px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--band);
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.switch i {
+  width: 44px;
+  height: 26px;
+  padding: 3px;
+  border-radius: 13px;
+  background: var(--sub);
+  transition: background-color 150ms ease;
+}
+
+.switch i::before {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--paper);
+  transition: transform var(--press);
+}
+
+.switch[aria-checked="true"] i {
+  background: var(--deep);
+}
+
+.switch[aria-checked="true"] i::before {
+  transform: translateX(18px);
+}
+
+.what {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.what b {
+  font-weight: 650;
+}
+
+.what span {
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.what .failed {
+  color: var(--late);
+}
+
+.act {
+  display: flex;
+  justify-content: flex-end;
+  gap: 18px;
+}
+
+.act button {
+  min-height: 44px;
+}
+
+.under {
+  grid-column: 2 / -1;
+}
+
+.history li {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.history .failed {
+  color: var(--late);
+}
+
+.starts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.sentence {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.tried {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--band);
+}
+
+.tried small {
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+@media (max-width: 760px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 2px;
+  }
+
+  .what {
+    grid-area: 1 / 1 / auto / -1;
+  }
+
+  .switch {
+    grid-area: 2 / 1;
+    justify-self: start;
+  }
+
+  .act {
+    grid-area: 2 / 2;
+    gap: 24px;
+  }
+
+  .under {
+    grid-column: 1 / -1;
+  }
+
+  /* A starting point's words wrap, so a long one never scrolls the page sideways. */
+  .starts button {
+    padding-block: 8px;
+    white-space: normal;
+  }
+}
