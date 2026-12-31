@@ -24,7 +24,7 @@ type Session = [Commit, ...Commit[]];
 const SHORTEST = 10;
 const NOTE_LENGTH = 200;
 const PREFIX = /^(feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert)(\([^)]*\))?!?:\s*/i;
-const MERGE = /^Merge (branch|pull request|remote-tracking branch|tag|commit) /;
+const MERGE = /^Merge (branch(es)?|pull request|remote-tracking branch(es)?|tag|commit) /;
 
 /**
  * Commits on one project at most `gap` minutes apart make a stretch from `lead` minutes before the

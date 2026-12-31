@@ -1,26 +1,3 @@
-.weeks {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  color: var(--pale);
-  font-size: 14px;
-  white-space: nowrap;
-}
-
-.weeks a,
-.weeks [role="link"] {
-  padding: 10px 0;
-  color: #fff;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.weeks [aria-disabled] {
-  color: var(--pale);
-  text-decoration: none;
-  opacity: 0.55;
-}
-
 .sheet {
   padding: 16px var(--gutter) 28px;
   background: var(--paper);
@@ -213,16 +190,6 @@ button.row:active {
 }
 
 @media (max-width: 760px) {
-  .weeks {
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .weeks a,
-  .weeks [role="link"] {
-    padding: 12px 0;
-  }
-
   .table {
     display: none;
   }

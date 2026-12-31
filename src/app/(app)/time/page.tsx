@@ -6,7 +6,8 @@ import { now as clock } from "@/server/clock";
 import { daysOf } from "@/server/days";
 import { requireMember } from "@/server/member";
 import { PageTop } from "@/ui/page-top";
-import { WeekGrid, WeekLinks } from "./week-grid";
+import { WeekLinks } from "@/ui/week-links";
+import { WeekGrid } from "./week-grid";
 import { WeekPicture } from "./week-picture";
 
 export const metadata: Metadata = { title: "Time" };
@@ -25,7 +26,7 @@ export default async function TimePage({ searchParams }: PageProps<"/time">) {
       <PageTop
         here="/time"
         title={weekHeadline(week, monday, today, member.currency)}
-        action={<WeekLinks monday={monday} today={today} />}
+        action={<WeekLinks path="/time" monday={monday} today={today} />}
       >
         <WeekPicture days={days} today={today} currency={member.currency} />
       </PageTop>

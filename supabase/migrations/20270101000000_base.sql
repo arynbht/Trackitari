@@ -810,6 +810,14 @@ create policy "owners and managers read history" on public.audit_log for select 
 -- A member can't approve their own time or set the rate they are billed at.
 create function private.guard_entry() returns trigger language plpgsql set search_path = '' as $$
 begin
+  if tg_op = 'DELETE' then
+    -- Deleting a workspace takes its time with it, so only a person's own delete is stopped.
+    if old.approved_at is not null and pg_trigger_depth() = 1
+      and (select auth.uid()) is not null and not private.can_manage(old.workspace_id) then
+      raise exception 'Approved time can''t be changed. Ask a manager to return it.' using errcode = 'P0001';
+    end if;
+    return old;
+  end if;
   if (select auth.uid()) is null or private.can_manage(new.workspace_id) then return new; end if;
   if tg_op = 'INSERT' and (new.approved_at is not null or new.approved_by is not null) then
     raise exception 'Only an owner or a manager can approve time.' using errcode = '42501';
@@ -823,7 +831,7 @@ begin
   end if;
   return new;
 end $$;
-create trigger guard_entry before insert or update on public.time_entries
+create trigger guard_entry before insert or update or delete on public.time_entries
   for each row execute function private.guard_entry();
 
 -- Whose GitHub installation a repository is on is only written after GitHub has said so. Anyone who
