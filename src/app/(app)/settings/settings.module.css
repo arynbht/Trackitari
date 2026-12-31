@@ -1,0 +1,57 @@
+.part {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 520px);
+  gap: 16px 40px;
+  align-items: start;
+  padding: 28px var(--gutter) 32px;
+  background: var(--paper);
+}
+
+.part:nth-of-type(even) {
+  background: var(--band);
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.area {
+  display: grid;
+  gap: 5px;
+}
+
+.area label {
+  font-weight: 650;
+  font-size: 14px;
+}
+
+.area textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  background: var(--paper);
+  resize: vertical;
+}
+
+.save {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.save span {
+  font-weight: 650;
+}
+
+@media (max-width: 760px) {
+  .part {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 22px var(--gutter) 28px;
+  }
+
+  .area textarea {
+    font-size: 16px;
+  }
+}
