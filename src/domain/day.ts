@@ -61,16 +61,17 @@ export function dayTotals(blocks: Block[]) {
 
 /**
  * Where each block stands on the day. A working day always looks the same width, and grows to fit
- * early or late work. Time with no clock time stands after the day, in the order it was added.
+ * early or late work, or the time it is now. Time with no clock time stands after the day, in the order it was added.
  */
-export function pictureOf(blocks: Block[]): DayPicture {
+export function pictureOf(blocks: Block[], now: number | null = null): DayPicture {
   const timed = blocks
     .filter((b): b is Block & { start: number } => b.start !== null)
     .map((b) => ({ ...b, from: b.start, to: b.start + b.minutes }))
     .sort((a, b) => a.from - b.from);
   const loose = blocks.filter((b) => b.start === null);
-  const from = Math.min(FIRST, ...timed.map((b) => b.from - ROOM));
-  let to = Math.max(LAST, ...timed.map((b) => b.to + ROOM));
+  const seen = now === null ? [] : [now];
+  const from = Math.min(FIRST, ...seen.map((at) => at - ROOM), ...timed.map((b) => b.from - ROOM));
+  let to = Math.max(LAST, ...seen.map((at) => at + 3 * ROOM), ...timed.map((b) => b.to + ROOM));
   const hours: number[] = [];
   for (let hour = Math.ceil((from + 1) / 60) * 60; hour < to - 20; hour += 60) hours.push(hour);
 

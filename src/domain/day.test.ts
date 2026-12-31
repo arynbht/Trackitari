@@ -36,6 +36,15 @@ test("the day keeps its width, and grows for early and late work", () => {
   expect(pictureOf([]).hours).toEqual([540, 600, 660, 720, 780, 840, 900, 960, 1020]);
 });
 
+test("the time it is now is always on the picture, however late or early", () => {
+  for (const now of [10, 700, 1156, 1430]) {
+    const { from, to } = pictureOf([], now);
+    expect(from).toBeLessThan(now);
+    expect(to).toBeGreaterThan(now);
+  }
+  expect(pictureOf([], 700)).toEqual(pictureOf([]));
+});
+
 test("time with no clock time stands after the day and never on top of it", () => {
   const picture = pictureOf([block({ id: "x", start: null }), block({ id: "y", start: null, minutes: 30 }), block({})]);
   expect(picture.looseFrom).toBe(1050);

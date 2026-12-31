@@ -33,6 +33,7 @@ export function DayView({ day, currency, topRateCents, nowMinute, ticking, write
   const passed = (minute ?? 0) - (nowMinute ?? 0);
   const picture = pictureOf(
     day.blocks.map((block) => (block.kind === "running" ? { ...block, minutes: block.minutes + passed } : block)),
+    minute,
   );
   const { from, to } = picture;
   const hiddenByClock = (hour: number) => minute !== null && hour > minute && hour < minute + 23;
