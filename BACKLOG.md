@@ -32,3 +32,8 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2026-12-31 src/server/member.ts:51: `member.timezone` is the workspace's time zone, not the person's, so the time zone a person saves under You changes no screen yet. CONSTRAINTS.md says a day is the person's own. · seen on T-0008
 - 2026-12-31 src/app/welcome/actions.ts:11: its time zone check now has a twin in `src/server/settings.ts`; both could use one shared check. · seen on T-0008
 - 2026-12-31 src/app/(app)/settings/actions.ts: no test covers the form's input rules (rate text to cents, payment days 0 to 365, length limits). · seen on T-0008
+- 2026-12-31 The Team page shows only the current week, so from Monday nobody can approve or reopen an earlier week there. · seen on T-0009
+- 2026-12-31 A member can delete their own approved time: `guard_entry` in `supabase/migrations/20270101000000_base.sql` covers insert and update, not delete. · seen on T-0009
+- 2026-12-31 Removing someone leaves their `device_tokens` unrevoked, so whatever comes to accept those tokens must check membership too. · seen on T-0009
+- 2026-12-31 A server action takes 1 MB by default, so a 5,000 row file with long descriptions is refused; `serverActions.bodySizeLimit` in `next.config.ts` would raise it. · seen on T-0006
+- 2026-12-31 The size check on Import runs before names are changed: pointing thousands of rows at a much longer client or project name could still pass 1 MB (`src/app/(app)/import/import-steps.tsx`, not run). · seen on T-0006
