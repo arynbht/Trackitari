@@ -13,13 +13,22 @@ import { DraftButton } from "../../money/draft-button";
 type MoneyProps = { money: ProjectMoney; client: ClientDetails; project: ProjectSummary; currency: string };
 
 export function Money({ money, client, project, currency }: MoneyProps) {
-  const { earnedCents, spentCents, invoices, openCents, waitingCents } = money;
+  const { earnedCents, spentCents, invoices, openCents, waitingCents, priceIsOpen } = money;
   const say = (cents: number) => formatMoney(cents, currency);
   const priced = project.fixedCents !== null;
   return (
     <Section
       title="Money"
-      action={openCents ? <DraftButton clientId={client.id} clientName={client.name} look="text" /> : null}
+      action={
+        openCents ? (
+          <DraftButton
+            clientId={client.id}
+            clientName={client.name}
+            priceOf={priceIsOpen ? project.id : undefined}
+            look="text"
+          />
+        ) : null
+      }
     >
       <Facts
         facts={[

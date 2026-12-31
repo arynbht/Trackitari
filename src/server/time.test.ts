@@ -238,3 +238,25 @@ describe("changing time", () => {
     }
   });
 });
+
+describe("time sent twice", () => {
+  test("is corrected when it was changed in between, and otherwise left alone", async () => {
+    const { member, input, run, today } = await setUp();
+    const id = crypto.randomUUID();
+    const send = (minutes: number) => run((tx) => time.addOrCorrect(tx, member, { ...input, minutes }, at(1000), id));
+    await send(60);
+    await send(60);
+    await send(180);
+    expect((await today()).blocks).toMatchObject([{ id, minutes: 180 }]);
+  });
+
+  test("isn't corrected once it is approved, and says so", async () => {
+    const { member, input, run } = await setUp();
+    const id = crypto.randomUUID();
+    const send = (minutes: number) => run((tx) => time.addOrCorrect(tx, member, { ...input, minutes }, at(1000), id));
+    await send(60);
+    await run((tx) => tx.update(timeEntries).set({ approvedAt: at(700), approvedBy: member.userId }));
+    await send(60);
+    expect(await refusal(send(180))).toMatch(/approved/);
+  });
+});

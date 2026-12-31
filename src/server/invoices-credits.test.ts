@@ -242,3 +242,19 @@ test("a credit has a PDF", async () => {
   const pdf = await invoicePdf(await read(await credit(null)));
   expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
 });
+
+test("tax and sales each come off in full, even when a credit's tax was rounded", async () => {
+  const { run, member, id, send, credit, read, voided } = await setUp(1000);
+  await run((tx) => billing.saveLine(tx, member, id, { description: "Setup", amountCents: 980_006 }));
+  await send();
+  const one = await credit(500_003);
+  const two = await credit(null);
+  const parts = [await read(one), await read(two)];
+  const whole = await read();
+  expect(whole).toMatchObject({ subtotalCents: 1_000_006, taxCents: 100_001, balanceCents: 0 });
+  expect(parts.map((part) => part.subtotalCents)).toEqual([500_003, 500_003]);
+  expect(parts.map((part) => part.taxCents)).toEqual([50_000, 50_001]);
+  expect(parts[1]!.lines).toHaveLength(1);
+  await voided(one);
+  expect(await read(await credit(null))).toMatchObject({ subtotalCents: 500_003, taxCents: 50_000 });
+});

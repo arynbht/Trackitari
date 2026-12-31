@@ -1,11 +1,10 @@
-import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { testDatabase } from "@test/database";
 import { projectAtWork, toldWhy } from "@test/project-work";
-import { billedPrices, clients, invoices, projects, timeEntries } from "@/db/schema";
+import { billedPrices, clients, projects, timeEntries } from "@/db/schema";
 import { readView } from "@/domain/log-view";
 import { saveClient } from "./clients";
-import { draftInvoice } from "./invoices";
+import { draftInvoice, sendInvoice, voidInvoice } from "./invoices";
 import { moneyOf } from "./project-page";
 import { projectForm, projectsOf, saveProject, type ProjectInput } from "./projects";
 import { logTotals } from "./time-log";
@@ -80,7 +79,10 @@ describe("how a project bills", () => {
   test("a price covers the time that was logged before it, except what is on an invoice", async () => {
     const { ws, owner, run, log, save } = await setUp();
     await log(1);
-    await run((tx) => draftInvoice(tx, owner, ws.clientId, new Date("2026-12-09T15:00:00Z")));
+    const at = new Date("2026-12-09T15:00:00Z");
+    const id = await run((tx) => draftInvoice(tx, owner, ws.clientId, at));
+    expect(await toldWhy(save({ fixedCents: 180000 }))).toMatch(/on a draft invoice. Send that first/);
+    await run((tx) => sendInvoice(tx, owner, id, at));
     await log(2);
     const billable = async () =>
       (await run((tx) => tx.select().from(timeEntries).orderBy(timeEntries.minutes))).map((row) => row.billable);
@@ -88,12 +90,28 @@ describe("how a project bills", () => {
     expect(await billable()).toEqual([true, false]);
   });
 
+  test("time a price covered is billed by the hour again once the price goes", async () => {
+    const { ws, owner, run, log, save } = await setUp();
+    await log(1);
+    await run((tx) => tx.update(timeEntries).set({ billable: false }));
+    await log(2);
+    await save({ fixedCents: 180000 });
+    await log(3);
+    await save({ fixedCents: null, billable: true });
+    const rows = await run((tx) => tx.select().from(timeEntries).orderBy(timeEntries.minutes));
+    // The first one was made not billable by hand, so it stays that way.
+    expect(rows.map((row) => row.billable)).toEqual([false, true, true]);
+    expect(await run((tx) => draftInvoice(tx, owner, ws.clientId, new Date("2026-12-09T15:00:00Z")))).toBeTruthy();
+  });
+
   test("hours an invoice gave back are not waiting to be billed once there is a price", async () => {
     const { ws, owner, run, log, save } = await setUp();
     await log(1);
-    const id = await run((tx) => draftInvoice(tx, owner, ws.clientId, new Date("2026-12-09T15:00:00Z")));
+    const at = new Date("2026-12-09T15:00:00Z");
+    const id = await run((tx) => draftInvoice(tx, owner, ws.clientId, at));
+    await run((tx) => sendInvoice(tx, owner, id, at));
     await save({ fixedCents: 180000 });
-    await run((tx) => tx.delete(invoices).where(eq(invoices.id, id)));
+    await run((tx) => voidInvoice(tx, owner, id, "Wrong", at));
     const [project] = await run((tx) => projectsOf(tx, owner, ws.clientId));
     expect(project).toMatchObject({ unbilledCents: 0 });
     expect(await run((tx) => moneyOf(tx, owner, project!))).toMatchObject({

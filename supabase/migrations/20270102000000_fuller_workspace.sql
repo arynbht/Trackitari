@@ -9,6 +9,8 @@ alter table public.workspaces
   add column mile_rate_tenths integer check (mile_rate_tenths between 1 and 100000),
   add column claude_notes boolean not null default false;
 grant update (round_minutes, mile_rate_tenths, claude_notes) on public.workspaces to trackitari_person;
+-- How many notes Claude has written for a workspace that day, beside its emails.
+alter table public.mail_counts add column notes integer not null default 0;
 
 alter table public.clients
   -- One minute means this client is never rounded, whatever the workspace does.
@@ -50,6 +52,8 @@ alter table public.time_entries
   add column task_id uuid,
   -- What the client is charged for: the minutes worked, rounded up the way that was agreed.
   add column charge_minutes integer check (charge_minutes between 1 and 1440),
+  -- Not billable only because a fixed price covers it, so it can be billed if the price goes.
+  add column covered boolean not null default false,
   add foreign key (task_id, project_id) references public.tasks (id, project_id);
 alter table public.time_entries disable trigger user;
 update public.time_entries set charge_minutes = minutes;
@@ -61,17 +65,22 @@ create index time_entries_task on public.time_entries (task_id) where task_id is
 -- Worked out when the time is logged, like its rate, so a later change of the rule leaves it alone.
 create function private.round_up() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare step integer; needs_note boolean; client_name text;
+declare step integer; needs_note boolean; client_name text; priced boolean;
 begin
+  select coalesce(c.round_minutes, w.round_minutes, 1), c.note_required, c.name, p.fixed_cents is not null
+    into step, needs_note, client_name, priced
+    from public.projects p
+    join public.clients c on c.id = p.client_id
+    join public.workspaces w on w.id = p.workspace_id
+    -- This runs before the foreign key is checked, so another workspace's client must not be found here.
+    where p.id = new.project_id and p.workspace_id = new.workspace_id;
+  if tg_op = 'INSERT' or new.project_id <> old.project_id then
+    new.covered := coalesce(priced, false);
+  end if;
   if new.minutes is null then
     new.charge_minutes := null;
     return new;
   end if;
-  select coalesce(c.round_minutes, w.round_minutes, 1), c.note_required, c.name into step, needs_note, client_name
-    from public.projects p
-    join public.clients c on c.id = p.client_id
-    join public.workspaces w on w.id = p.workspace_id
-    where p.id = new.project_id;
   if tg_op = 'INSERT' or new.minutes is distinct from old.minutes or new.project_id <> old.project_id then
     new.charge_minutes := ceil(new.minutes / coalesce(step, 1)::numeric) * coalesce(step, 1);
   else
@@ -259,6 +268,9 @@ begin
 end $$;
 
 -- A credit takes money off an invoice that was sent. The invoice itself never changes.
+-- Several credits must add up to the invoice's own tax, so each keeps its tax to the cent.
+alter table public.invoices add column credit_tax_cents bigint,
+  add constraint tax_of_a_credit check (credit_tax_cents is null or kind = 'credit' and credit_tax_cents >= 0);
 create or replace view public.invoice_totals with (security_invoker = true) as
 with lines as (
   select invoice_id, sum(amount_cents)::bigint as subtotal from public.invoice_lines group by invoice_id
@@ -266,7 +278,8 @@ with lines as (
   select invoice_id, sum(amount_cents)::bigint as paid from public.payments group by invoice_id
 ), sums as (
   select i.*, coalesce(l.subtotal, 0) as subtotal_cents, coalesce(p.paid, 0) as paid_cents,
-    round((coalesce(l.subtotal, 0) - i.discount_cents) * i.tax_basis_points / 10000.0)::bigint as tax_cents
+    coalesce(i.credit_tax_cents,
+      round((coalesce(l.subtotal, 0) - i.discount_cents) * i.tax_basis_points / 10000.0)::bigint) as tax_cents
   from public.invoices i
   left join lines l on l.invoice_id = i.id
   left join paid p on p.invoice_id = i.id

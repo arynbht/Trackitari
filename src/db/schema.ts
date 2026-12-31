@@ -102,6 +102,8 @@ export const timeEntries = pgTable("time_entries", {
   taskId: uuid("task_id"),
   /** What the client is charged for. The database works it out, so nothing here sets it. */
   chargeMinutes: integer("charge_minutes"),
+  /** Not billable only because a fixed price covers it. The database sets it for new time. */
+  covered: boolean().default(false).notNull(),
 });
 
 export const repos = pgTable("repos", {
@@ -203,6 +205,7 @@ export const mailCounts = pgTable(
     workspaceId: uuid("workspace_id").notNull(),
     day: date().notNull(),
     sent: integer().default(0).notNull(),
+    notes: integer().default(0).notNull(),
   },
   (table) => [primaryKey({ columns: [table.workspaceId, table.day] })],
 );
@@ -339,6 +342,8 @@ export const invoices = pgTable("invoices", {
   periodEnd: date("period_end"),
   discountCents: bigint("discount_cents", { mode: "number" }).default(0).notNull(),
   taxBasisPoints: integer("tax_basis_points").default(0).notNull(),
+  /** The tax a credit gives back, which can be a cent off its rate so that several add up to the invoice's. */
+  creditTaxCents: bigint("credit_tax_cents", { mode: "number" }),
   note: text().default("").notNull(),
   sentAt: timestamp("sent_at", { withTimezone: true }),
   voidedAt: timestamp("voided_at", { withTimezone: true }),

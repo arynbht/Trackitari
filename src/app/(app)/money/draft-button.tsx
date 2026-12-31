@@ -5,18 +5,20 @@ import { useRouter } from "next/navigation";
 import type { ComponentProps } from "react";
 import { Button } from "@/ui/button";
 import { useAction } from "@/ui/use-action";
-import { draft } from "./actions";
+import { draft, draftPrice } from "./actions";
 import styles from "./money.module.css";
 
 type Props = {
   clientId: string;
   clientName: string;
+  /** A project whose fixed price is what goes on it. */
+  priceOf?: string;
   look?: ComponentProps<typeof Button>["look"];
   children?: string;
 };
 
 /** Puts what a client hasn't been billed for on a draft, and opens it. */
-export function DraftButton({ clientId, clientName, look, children = "Draft invoice" }: Props) {
+export function DraftButton({ clientId, clientName, priceOf, look, children = "Draft invoice" }: Props) {
   const router = useRouter();
   const { run, busy, error } = useAction();
   return (
@@ -27,7 +29,7 @@ export function DraftButton({ clientId, clientName, look, children = "Draft invo
         aria-label={`Draft an invoice for ${clientName}`}
         onClick={() =>
           run(
-            () => draft(clientId),
+            () => (priceOf ? draftPrice(priceOf) : draft(clientId)),
             (id) => router.push(`/money/${id}` as Route),
           )
         }

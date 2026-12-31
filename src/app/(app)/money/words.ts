@@ -26,7 +26,9 @@ export function standing(invoice: Standing, today: string): string {
     case "credit":
       return `Taken off ${creditFor}`;
     case "void":
-      return `Void, was dated ${formatDate(issueDate)}`;
+      return invoice.paidCents > 0
+        ? `Void, ${formatMoney(invoice.paidCents, invoice.currency)} to give back`
+        : `Void, was dated ${formatDate(issueDate)}`;
   }
 }
 

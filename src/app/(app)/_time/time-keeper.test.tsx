@@ -53,6 +53,9 @@ const show = (owner = ME) => {
       <AddButton />
       <form method="post" action="/sign-out">
         <button type="submit">Sign out</button>
+        <button type="submit" name="where" value="elsewhere">
+          Sign out my other devices
+        </button>
       </form>
     </TimeKeeper>,
   );
@@ -67,6 +70,7 @@ test("time added with no connection is kept, says so, and is sent once when it i
   await user.click(screen.getByRole("button", { name: "Add" }));
   await waitFor(() => expect(strip()).toContain("0:45 for Harbor Dental on Dec 9 is kept on this device"));
   expect(sendKept).not.toHaveBeenCalled();
+  expect(vi.mocked(saveEntry).mock.calls[0]?.[0]).toMatchObject({ owner: { userId: "me", workspaceId: "here" } });
 
   online = true;
   act(() => void window.dispatchEvent(new Event("online")));
@@ -111,6 +115,19 @@ test("time the server says isn't theirs stays kept", async () => {
   vi.mocked(sendKept).mockResolvedValue({ ok: true, data: false });
   show();
   await waitFor(() => expect(sendKept).toHaveBeenCalled());
+  expect(keptFor("me")).toHaveLength(1);
+});
+
+test("signing out other devices leaves what this one keeps", async () => {
+  online = false;
+  keep(kept());
+  const user = show();
+  const sent = vi.fn((event: Event) => event.preventDefault());
+  document.addEventListener("submit", sent);
+  await user.click(screen.getByRole("button", { name: "Sign out my other devices" }));
+  document.removeEventListener("submit", sent);
+  expect(sent).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("Some time isn't logged yet")).toBeNull();
   expect(keptFor("me")).toHaveLength(1);
 });
 

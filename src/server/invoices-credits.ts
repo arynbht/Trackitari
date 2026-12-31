@@ -83,25 +83,19 @@ async function writeCredit(
       currency: invoice.currency,
       issueDate: today,
       dueDate: today,
-      taxBasisPoints: parts.taxBasisPoints,
+      taxBasisPoints: invoice.taxBasisPoints,
+      creditTaxCents: parts.taxCents,
       createdBy: member.userId,
     })
     .returning({ id: invoices.id });
   if (!credit) throw new Error("The credit was not made");
-  const line = { workspaceId, invoiceId: credit.id };
-  await tx.insert(invoiceLines).values([
-    { ...line, position: 1, description: parts.reason, amountCents: parts.netCents },
-    ...(parts.taxLineCents
-      ? [
-          {
-            ...line,
-            position: 2,
-            description: `Tax, ${invoice.taxBasisPoints / 100}%`,
-            amountCents: parts.taxLineCents,
-          },
-        ]
-      : []),
-  ]);
+  await tx.insert(invoiceLines).values({
+    workspaceId,
+    invoiceId: credit.id,
+    position: 1,
+    description: parts.reason,
+    amountCents: parts.netCents,
+  });
   await tx
     .update(invoices)
     .set({ number: sql`public.take_invoice_number(${workspaceId})`, sentAt: now })

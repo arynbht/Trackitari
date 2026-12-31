@@ -130,6 +130,6 @@ async function findTime(tx: Db, ws: string, says: Says): Promise<Found[]> {
     key: id,
     title: note,
     detail: `${client}, ${formatDate(day)}`,
-    href: `/time/log?find=${encodeURIComponent(note.slice(0, 80))}`,
+    href: `/time/log?find=${encodeURIComponent(note.slice(0, 80).toWellFormed())}`,
   }));
 }

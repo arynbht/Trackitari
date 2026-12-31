@@ -18,6 +18,7 @@ import { daysBetween, localDate } from "@/domain/time";
 import { worth } from "./budgets";
 import { now } from "./clock";
 import type { Member } from "./member";
+import { earnings } from "./reports/earnings";
 
 /** A client's last twelve months of finished time, by what became of it. A member sees only their own hours. */
 export async function monthsOf(tx: Db, member: Member, clientId: string, today: string): Promise<MonthWork[]> {
@@ -55,8 +56,10 @@ export async function monthsOf(tx: Db, member: Member, clientId: string, today: 
 
 export type YearFacts = {
   minutes: number;
-  /** Billable time and what was spent for them. */
+  /** The same figure as in Reports: hours at their rate, and fixed prices once they are invoiced. */
   earnedCents: number;
+  /** What was spent for them and goes on their bill. */
+  spentCents: number;
   paidCents: number;
   /** Sent and not paid yet, whatever year it is from. */
   owedCents: number;
@@ -67,15 +70,10 @@ export type YearFacts = {
 /** This calendar year with one client. Null for a member. */
 export async function yearOf(tx: Db, member: Member, clientId: string, bills: Bill[]): Promise<YearFacts | null> {
   if (!member.canManage) return null;
-  const from = `${localDate(now(), member.timezone).slice(0, 4)}-01-01`;
-  const [time] = await tx
-    .select({
-      minutes: sql<number>`coalesce(sum(${timeEntries.minutes}), 0)`.mapWith(Number),
-      cents: sql<number>`coalesce(sum(${worth}) filter (where ${timeEntries.billable}), 0)`.mapWith(Number),
-    })
-    .from(timeEntries)
-    .innerJoin(projects, eq(projects.id, timeEntries.projectId))
-    .where(and(eq(projects.clientId, clientId), isNotNull(timeEntries.minutes), gte(timeEntries.workDate, from)));
+  const year = localDate(now(), member.timezone).slice(0, 4);
+  const from = `${year}-01-01`;
+  const work = await earnings(tx, member, { from, to: `${year}-12-31` });
+  const theirs = work.filter((row) => row.clientId === clientId);
   const [spent] = await tx
     .select({ cents: sql<number>`coalesce(sum(${expenses.amountCents}), 0)`.mapWith(Number) })
     .from(expenses)
@@ -88,8 +86,9 @@ export async function yearOf(tx: Db, member: Member, clientId: string, bills: Bi
     .where(and(eq(invoiceTotals.clientId, clientId), gte(payments.receivedOn, from)));
   const owed = bills.filter((bill) => bill.status === "sent" || bill.status === "overdue");
   return {
-    minutes: time?.minutes ?? 0,
-    earnedCents: (time?.cents ?? 0) + (spent?.cents ?? 0),
+    minutes: theirs.reduce((sum, row) => sum + row.minutes, 0),
+    earnedCents: theirs.reduce((sum, row) => sum + row.earnedCents, 0),
+    spentCents: spent?.cents ?? 0,
     paidCents: paid?.cents ?? 0,
     owedCents: owed.reduce((sum, bill) => sum + bill.balanceCents, 0),
     paysInDays: usualDays(bills.flatMap((bill) => bill.paidInDays ?? []).slice(0, 12)),

@@ -8,7 +8,7 @@ import { messageFrom, type Result } from "@/server/action";
 import { logFailure } from "@/server/log";
 import { requireMember } from "@/server/member";
 import { GUIDE_COOKIE } from "@/server/setup-guide";
-import { keepNote, noteFrom, titlesBehind } from "@/server/work-note";
+import { countNote, keepNote, noteFrom, titlesBehind } from "@/server/work-note";
 
 /** Not a `memberAction`: Claude takes seconds to answer, and the database shouldn't wait for it. */
 export async function writeNote(raw: string): Promise<Result<unknown>> {
@@ -16,6 +16,7 @@ export async function writeNote(raw: string): Promise<Result<unknown>> {
   const id = z.uuid().parse(raw);
   try {
     const titles = await asUser(member.userId, (tx) => titlesBehind(tx, member, id));
+    await countNote(member);
     const note = await noteFrom(titles);
     await asUser(member.userId, (tx) => keepNote(tx, member, id, note));
     refresh();

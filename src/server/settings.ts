@@ -1,7 +1,7 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { profiles, workspaces } from "@/db/schema";
+import { invoices, profiles, workspaces } from "@/db/schema";
 import { Refusal } from "./action";
 import type { Member } from "./member";
 import { priceUnpriced } from "./rates";
@@ -71,10 +71,20 @@ export async function saveWorkspace(tx: Db, member: Member, input: Partial<Works
   if (input.timezone !== undefined) refuseUnknownTimeZone(input.timezone);
   if (input.currency !== undefined) refuseUnknownCurrency(input.currency);
   const mine = eq(workspaces.id, member.workspaceId);
-  const [before] = await tx.select({ rateCents: workspaces.defaultRateCents }).from(workspaces).where(mine);
+  const [before] = await tx
+    .select({ rateCents: workspaces.defaultRateCents, currency: workspaces.currency })
+    .from(workspaces)
+    .where(mine);
+  if (input.currency !== undefined && input.currency !== before?.currency) await refuseOpenDrafts(tx, member);
   const changed = await tx.update(workspaces).set(input).where(mine).returning({ id: workspaces.id });
   if (!changed.length) throw new Refusal("Only an owner can change the business and invoice settings.");
   await priceUnpriced(tx, member.workspaceId, before?.rateCents, input.defaultRateCents);
+}
+
+/** A draft keeps the currency it was begun in, and the next hours would go on it. */
+async function refuseOpenDrafts(tx: Db, { workspaceId }: Member) {
+  const drafts = await tx.$count(invoices, and(eq(invoices.workspaceId, workspaceId), isNull(invoices.sentAt)));
+  if (drafts) throw new Refusal("Send or delete your draft invoices before you change the currency.");
 }
 
 export async function saveProfile(tx: Db, member: Member, input: ProfileSettings): Promise<void> {

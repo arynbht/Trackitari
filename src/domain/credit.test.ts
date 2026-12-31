@@ -10,8 +10,7 @@ describe("a credit", () => {
   test("for part of an invoice carries that part's tax", () => {
     expect(creditParts(of(100_00, 550), 550, 40_00)).toEqual({
       netCents: 40_00,
-      taxBasisPoints: 550,
-      taxLineCents: 0,
+      taxCents: 2_20,
       totalCents: 42_20,
     });
   });
@@ -37,7 +36,8 @@ describe("a credit", () => {
         }
         const last = creditParts(left, basisPoints, left.netCents);
         expect(last.totalCents).toBe(left.totalCents);
-        expect(last.netCents + taxOn(last.netCents, last.taxBasisPoints) + last.taxLineCents).toBe(last.totalCents);
+        expect(last.netCents).toBe(left.netCents);
+        expect(Math.abs(last.taxCents - taxOn(last.netCents, basisPoints))).toBeLessThanOrEqual(pieces);
       }
     }
   });

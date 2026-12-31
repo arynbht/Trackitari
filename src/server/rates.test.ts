@@ -81,3 +81,10 @@ test("hours already on an invoice keep what the invoice says", async () => {
   await setClientRate(9000);
   expect(await rates()).toEqual([0, 9000]);
 });
+
+test("hours that aren't billable take the first rate too, so they have one if they are billed later", async () => {
+  const { run, rates, setClientRate } = await setUp();
+  await run((tx) => tx.update(timeEntries).set({ billable: false }));
+  await setClientRate(9000);
+  expect(await rates()).toEqual([9000]);
+});

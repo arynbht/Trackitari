@@ -2,9 +2,10 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { first, testDatabase } from "@test/database";
 import { projectAtWork, toldWhy } from "@test/project-work";
-import { automations, clients, expenses, projectRates, projects, tasks } from "@/db/schema";
+import { automations, clients, expenses, invoiceLines, projectRates, projects, tasks } from "@/db/schema";
 import { projectsWork } from "./budgets";
 import { draftInvoice, sendInvoice } from "./invoices";
+import { billPrice } from "./invoices-prices";
 import { latestTime } from "./latest-time";
 import { copyProject } from "./project-copy";
 import { costsOf, moneyOf, peopleOn, projectOf, termsOf, warnsAt, workByWeek } from "./project-page";
@@ -114,7 +115,23 @@ describe("where a project's money is", () => {
     const { owner, log, run, summary } = await setUp({ fixedCents: 180000, billable: false });
     await log(2, { billable: false });
     const project = await summary();
-    expect(await run((tx) => moneyOf(tx, owner, project))).toMatchObject({ earnedCents: 0, openCents: 180000 });
+    expect(await run((tx) => moneyOf(tx, owner, project))).toMatchObject({
+      earnedCents: 0,
+      openCents: 180000,
+      priceIsOpen: true,
+    });
+  });
+
+  test("a price that was changed on its draft counts as what the draft says", async () => {
+    const { ws, owner, run, summary } = await setUp({ fixedCents: 90000, billable: false });
+    const id = await run((tx) => billPrice(tx, owner, ws.projectId, new Date("2026-12-09T15:00:00Z")));
+    await run((tx) => tx.update(invoiceLines).set({ amountCents: 50000 }).where(eq(invoiceLines.invoiceId, id)));
+    const project = await summary();
+    expect(await run((tx) => moneyOf(tx, owner, project))).toMatchObject({
+      invoices: [{ invoiceId: id, cents: 50000 }],
+      openCents: 0,
+      priceIsOpen: false,
+    });
   });
 
   test("latest time says where each entry stands, and how many there are", async () => {

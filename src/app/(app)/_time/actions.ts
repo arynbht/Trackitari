@@ -37,10 +37,13 @@ export const quickAdd = memberAction(
 );
 
 export const saveEntry = memberAction(
-  entry.extend({ id: id.nullable(), newId }),
-  async (tx, member, { id, newId, ...input }) => {
+  entry.extend({ id: id.nullable(), newId, owner: z.object({ userId: id, workspaceId: id }).optional() }),
+  async (tx, member, { id, newId, owner, ...input }) => {
+    if (owner && (owner.userId !== member.userId || owner.workspaceId !== member.workspaceId)) {
+      throw new Refusal("Someone else, or another workspace, is open in this browser now. Reload the page first.");
+    }
     if (id) await time.changeEntry(tx, member, id, input, now());
-    else await time.addEntry(tx, member, input, now(), undefined, newId);
+    else await time.addOrCorrect(tx, member, input, now(), newId);
   },
 );
 

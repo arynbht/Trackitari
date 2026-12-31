@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import { first, testDatabase } from "@test/database";
 import type { Db } from "@/db/client";
-import { profiles, workspaces } from "@/db/schema";
+import { invoices, profiles, workspaces } from "@/db/schema";
 import { messageFrom } from "./action";
 import type { Member } from "./member";
 import { loadSettings, saveProfile, saveWorkspace } from "./settings";
@@ -156,4 +156,16 @@ describe("what the page shows", () => {
       expect(settings.business).toBeNull();
     }
   });
+});
+
+test("the currency stays while a draft is in it", async () => {
+  const { ws, member, run, business } = await setUp();
+  const draft = { workspaceId: ws.id, clientId: ws.clientId, dueDate: "2026-12-31" };
+  await run((tx) => tx.insert(invoices).values(draft));
+  const change = (currency: string) => run((tx) => saveWorkspace(tx, member, { currency }));
+  await change("USD");
+  expect(await refused(change("EUR"))).toMatch(/Send or delete your draft invoices/);
+  await run((tx) => tx.delete(invoices));
+  await change("EUR");
+  expect((await business()).currency).toBe("EUR");
 });

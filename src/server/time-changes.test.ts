@@ -4,6 +4,7 @@ import { first, ownerOf, refusal, testDatabase } from "@test/database";
 import type { Db } from "@/db/client";
 import { billedTime, clients, invoices, projects, tasks, timeEntries } from "@/db/schema";
 import type { Member } from "./member";
+import { deleteEntry } from "./time";
 import { changeMany, changeNote, type ManyChange } from "./time-changes";
 
 let d: Awaited<ReturnType<typeof testDatabase>>;
@@ -155,4 +156,27 @@ test("a note changes in place, and not once it is billed", async () => {
   expect((await now()).map((entry) => entry.note)).toContain("Better words");
   await bill(ws, id);
   expect(await refusal(run((tx) => changeNote(tx, owner, id, "Other words")))).toMatch(/on an invoice/);
+});
+
+test("time from a void invoice stays on record, and the refusal says which", async () => {
+  const { ws, ids, run, change, owner } = await setUp();
+  await bill(ws, ids[0]!);
+  const at = new Date("2026-12-09T15:00:00Z");
+  await run((tx) => tx.update(invoices).set({ sentAt: at }));
+  await run((tx) => tx.update(invoices).set({ voidedAt: at }));
+  expect(await refusal(change({ kind: "delete" }))).toMatch(/^Some of this time was on INV-1, which is void/);
+  expect(await refusal(run((tx) => deleteEntry(tx, owner, ids[0]!)))).toMatch(/^This time was on INV-1/);
+});
+
+test("another workspace's client is never named, even by a refusal", async () => {
+  const { dear } = await setUp();
+  const other = await d.workspace();
+  const entry = { workspaceId: other.id, userId: other.owner, projectId: dear.id, workDate: "2026-12-08", minutes: 5 };
+  const adding = d.as(other.owner, (tx) => tx.insert(timeEntries).values(entry));
+  const why = await adding.then(
+    () => "saved",
+    (error: Error) => `${error.message} ${String(error.cause)}`,
+  );
+  expect(why).not.toBe("saved");
+  expect(why).not.toContain("Dear");
 });

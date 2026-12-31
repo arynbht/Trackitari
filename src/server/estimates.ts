@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import { clients, estimateLines, estimates } from "@/db/schema";
@@ -195,15 +195,24 @@ export async function startProject(tx: Db, member: Member, id: string): Promise<
   return made;
 }
 
-/** The hours agreed, and the rate when every line has the same one. With several, the client's usual rate is used. */
-async function agreedIn(
-  tx: Db,
-  estimateId: string,
-): Promise<{ budgetMinutes: number | null; rateCents: number | null }> {
-  const lines = await tx
-    .select({ minutes: estimateLines.minutes, rateCents: estimateLines.rateCents })
+/**
+ * The hours agreed, and the rate when every line has the same one. With several, the client's usual rate
+ * is used. An estimate with only amounts on it agreed a fixed price.
+ */
+async function agreedIn(tx: Db, estimateId: string) {
+  const all = await tx
+    .select({
+      minutes: estimateLines.minutes,
+      rateCents: estimateLines.rateCents,
+      amountCents: estimateLines.amountCents,
+    })
     .from(estimateLines)
-    .where(and(eq(estimateLines.estimateId, estimateId), isNotNull(estimateLines.minutes)));
+    .where(eq(estimateLines.estimateId, estimateId));
+  const lines = all.filter((line) => line.minutes !== null);
+  if (!lines.length) {
+    const fixedCents = all.reduce((sum, line) => sum + line.amountCents, 0) || null;
+    return { budgetMinutes: null, rateCents: null, fixedCents };
+  }
   const rates = new Set(lines.map((line) => line.rateCents));
   return {
     budgetMinutes: lines.reduce((sum, line) => sum + (line.minutes ?? 0), 0) || null,

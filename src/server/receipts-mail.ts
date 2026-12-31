@@ -13,6 +13,7 @@ import { peopleOf } from "./people";
 const MOST_IN_ONE = 10;
 /** Someone who got hold of an address can't fill the workspace with receipts nobody asked for. */
 const MOST_WAITING = 100;
+const MOST_WAITING_BYTES = 40_000_000;
 /** Smaller pictures are logos and signatures. */
 const LEAST_PHOTO_BYTES = 10_000;
 /** Some programs send a PDF or a photo without saying what it is, so that is looked at too. */
@@ -133,7 +134,7 @@ async function stillWanted(tx: Db, inboxes: Inbox[], externalId: string): Promis
       and(eq(files.workspaceId, inbox.workspaceId), eq(files.externalId, externalId)),
     );
     const [...waiting] = await tx
-      .select({ id: files.id })
+      .select({ sizeBytes: files.sizeBytes })
       .from(files)
       .leftJoin(expenses, eq(expenses.receiptId, files.id))
       .where(
@@ -145,7 +146,8 @@ async function stillWanted(tx: Db, inboxes: Inbox[], externalId: string): Promis
         ),
       )
       .limit(MOST_WAITING);
-    if (!known && waiting.length < MOST_WAITING) wanted.push(inbox);
+    const bytes = waiting.reduce((sum, { sizeBytes }) => sum + sizeBytes, 0);
+    if (!known && waiting.length < MOST_WAITING && bytes < MOST_WAITING_BYTES) wanted.push(inbox);
   }
   return wanted;
 }

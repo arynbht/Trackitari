@@ -40,3 +40,11 @@ test("nothing from another workspace is found", async () => {
   const other = await d.workspace("Someone else");
   expect(await titles(other.owner, "pike", { workspaceId: other.id })).toEqual([]);
 });
+
+test("a note with an emoji where the link is cut still has a link", async () => {
+  const note = `${"meeting ".repeat(9)}1234567😀 and more`;
+  const time = { workspaceId: ws.id, userId: ws.owner, projectId: ws.projectId, workDate: "2026-12-09", minutes: 5 };
+  await d.as(ws.owner, (tx) => tx.insert(t.timeEntries).values({ ...time, note }));
+  expect(note.slice(0, 80).isWellFormed()).toBe(false);
+  expect(await titles(ws.owner, "meeting")).toEqual([note]);
+});

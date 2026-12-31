@@ -2,10 +2,12 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { testDatabase } from "@test/database";
 import { projectAtWork } from "@test/project-work";
-import { clientLinks, recurringInvoices } from "@/db/schema";
+import { clientLinks, projects, recurringInvoices } from "@/db/schema";
 import { billsOf, linkWorksUntil, monthsOf, repeatingBills, usualTerms, yearOf } from "./client-year";
 import { newClientLink, turnOffClientLinks } from "./client-links";
 import { draftInvoice, sendInvoice } from "./invoices";
+import { creditInvoice } from "./invoices-credits";
+import { billPrice } from "./invoices-prices";
 import { recordPayment } from "./payments";
 
 const NOW = new Date("2026-12-09T15:00:00Z");
@@ -83,6 +85,7 @@ test("the year adds up what was worked, earned, paid and is still owed", async (
   expect(await run((tx) => yearOf(tx, owner, clientId, rows))).toEqual({
     minutes: 180,
     earnedCents: 30000,
+    spentCents: 0,
     paidCents: 25000,
     owedCents: 15000,
     paysInDays: 9,
@@ -116,4 +119,18 @@ test("what repeats is listed until it is paused, and a member is shown none of i
   ]);
   expect(await as(member, (tx) => repeatingBills(tx, member, clientId))).toEqual([]);
   expect((await as(member, (tx) => usualTerms(tx, member))).rateCents).toBeNull();
+});
+
+test("a fixed price and a credit count the way they do in Reports", async () => {
+  const { ws, owner, clientId, run, log, bill } = await setUp();
+  await log(10, { workDate: "2026-11-05" });
+  const id = await bill("2026-11-30");
+  await run((tx) => creditInvoice(tx, owner, id, { netCents: 40000, reason: "Too many" }, NOW));
+  const price = await run(async (tx) => {
+    const site = { workspaceId: ws.id, clientId, name: "Site", fixedCents: 90000, billable: false };
+    return (await tx.insert(projects).values(site).returning())[0]!.id;
+  });
+  const draft = await run((tx) => billPrice(tx, owner, price, NOW));
+  await run((tx) => sendInvoice(tx, owner, draft, NOW));
+  expect(await run((tx) => yearOf(tx, owner, clientId, []))).toMatchObject({ earnedCents: 60000 + 90000 });
 });

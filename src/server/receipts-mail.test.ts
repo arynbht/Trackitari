@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { ownerOf, testDatabase } from "@test/database";
 import { POST } from "@/app/api/receipts/route";
@@ -35,6 +35,16 @@ const photo = (size: number) => {
   bytes.set([0xff, 0xd8, 0xff, 0xe0]);
   return bytes;
 };
+
+function signed(text: string, at = Date.now(), key = KEY) {
+  const seconds = String(Math.floor(at / 1000));
+  const signature = createHmac("sha256", Buffer.from(key, "base64"))
+    .update(`msg_1.${seconds}.${text}`)
+    .digest("base64");
+  return { "svix-id": "msg_1", "svix-timestamp": seconds, "svix-signature": `v1,${signature}` };
+}
+const post = (body: string, headers: Record<string, string> = signed(body)) =>
+  POST(new Request("https://time.example/api/receipts", { method: "POST", headers, body }));
 
 type Sent = { name?: string; type?: string; content: Uint8Array; size?: number };
 
@@ -113,6 +123,45 @@ describe("an email with receipts", () => {
   });
 });
 
+test("a receipt that can't be kept answers 500, and none of it reaches the server's log", async () => {
+  const { email } = await setUp();
+  const said = vi.spyOn(console, "error").mockImplementation(() => {});
+  await d.db.execute(sql`alter table public.files add constraint refused check (name <> 'Clinic bill.pdf')`);
+
+  // What a real mailbox would give, for the route, which reads Resend's own.
+  vi.stubGlobal("fetch", async (url: string | URL) =>
+    String(url).startsWith("https://api.resend.com")
+      ? Response.json({
+          object: "list",
+          has_more: false,
+          data: [
+            {
+              id: "a",
+              filename: "Clinic bill.pdf",
+              content_type: "application/pdf",
+              size: PDF.length,
+              download_url: "https://files.example/a",
+            },
+          ],
+        })
+      : new Response(PDF),
+  );
+  const response = await post(JSON.stringify({ type: "email.received", data: await email() }));
+  expect(response.status).toBe(500);
+  expect(said).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(said.mock.calls)).not.toContain("Clinic");
+  said.mockRestore();
+  await d.db.execute(sql`alter table public.files drop constraint refused`);
+});
+
+test("an address someone got hold of can't fill the workspace", async () => {
+  const { email, kept } = await setUp();
+  const big = new Uint8Array(4_000_000);
+  big.set(PDF);
+  for (let i = 0; i < 12; i++) await takeReceipts(await email(), mailbox({ content: big }));
+  expect(await kept()).toHaveLength(10);
+});
+
 describe("who an email is for", () => {
   test("is found with a name around the address, in capitals, or as a copy", async () => {
     const { address, kept } = await setUp();
@@ -148,19 +197,9 @@ describe("who an email is for", () => {
 
 describe("a message from Resend", () => {
   const body = JSON.stringify({ type: "email.received", data: { email_id: "e1", to: ["a@receipts.example"] } });
-  const signed = (text = body, at = Date.now(), key = KEY) => {
-    const seconds = String(Math.floor(at / 1000));
-    const signature = createHmac("sha256", Buffer.from(key, "base64"))
-      .update(`msg_1.${seconds}.${text}`)
-      .digest("base64");
-    return { "svix-id": "msg_1", "svix-timestamp": seconds, "svix-signature": `v1,${signature}` };
-  };
-  const post = (headers: Record<string, string>, text = body) =>
-    POST(new Request("https://time.example/api/receipts", { method: "POST", headers, body: text }));
-
   test("is read when it is signed now", async () => {
-    expect(receivedEmail(readReceiptEvent(body, new Headers(signed())))).toMatchObject({ email_id: "e1" });
-    expect((await post(signed())).status).toBe(204);
+    expect(receivedEmail(readReceiptEvent(body, new Headers(signed(body))))).toMatchObject({ email_id: "e1" });
+    expect((await post(body)).status).toBe(204);
   });
 
   test.each([
@@ -170,17 +209,17 @@ describe("a message from Resend", () => {
     ["is ten minutes old", signed(body, Date.now() - 600_000)],
     ["is from ten minutes ahead", signed(body, Date.now() + 600_000)],
   ])("is refused when it %s", async (_, headers) => {
-    expect((await post(headers as Record<string, string>)).status).toBe(401);
+    expect((await post(body, headers as Record<string, string>)).status).toBe(401);
   });
 
   test("about something else is let go", async () => {
     const other = JSON.stringify({ type: "email.sent", data: {} });
-    expect((await post(signed(other), other)).status).toBe(204);
+    expect((await post(other)).status).toBe(204);
   });
 
   test("is not taken at all until it is set up", async () => {
     vi.stubEnv("RECEIPTS_DOMAIN", "");
-    expect((await post(signed())).status).toBe(404);
+    expect((await post(body)).status).toBe(404);
   });
 });
 

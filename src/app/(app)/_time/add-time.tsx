@@ -40,7 +40,8 @@ export type Added = "saved" | "kept";
 export const UNREACHED = "Trackitari couldn't be reached, so nothing was saved. Check your connection and try again.";
 
 async function add(owner: Owner | null, { id, entry, clientName }: New): Promise<Result<Added>> {
-  const answer = await reach(() => saveEntry({ ...entry, id: null, newId: id }));
+  const who = owner ? { userId: owner.userId, workspaceId: owner.workspaceId } : undefined;
+  const answer = await reach(() => saveEntry({ ...entry, id: null, newId: id, owner: who }));
   if (answer.reached) {
     if (!answer.result.ok) return answer.result;
     forget(id);

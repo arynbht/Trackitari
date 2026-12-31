@@ -286,3 +286,13 @@ describe("pausing and resuming", () => {
     expect((await stored(id)).nextOn).toBe("2027-01-01");
   });
 });
+
+test("a quarter that was billed isn't billed again when the bill turns monthly", async () => {
+  clock.today = "2027-01-01";
+  const { save, stored, bill } = await setUp();
+  const id = await save({ every: "quarter", nextOn: "2027-01-01" } as Partial<RepeatingInput>);
+  await bill(id, "2027-01-01");
+  clock.today = "2027-01-10";
+  await save({ id, every: "month", dayOfMonth: 15 });
+  expect(await stored(id)).toMatchObject({ every: "month", dayOfMonth: 15, nextOn: "2027-04-15" });
+});

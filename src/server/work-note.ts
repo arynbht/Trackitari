@@ -1,9 +1,11 @@
 import "server-only";
-import { and, asc, eq, gte, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lt, lte, sql } from "drizzle-orm";
 import { z } from "zod";
-import type { Db } from "@/db/client";
-import { activityEvents, suggestions, workspaces } from "@/db/schema";
+import { asService, type Db } from "@/db/client";
+import { activityEvents, mailCounts, suggestions, workspaces } from "@/db/schema";
+import { localDate } from "@/domain/time";
 import { Refusal } from "./action";
+import { now } from "./clock";
 import { env } from "./env";
 import { logFailure } from "./log";
 import type { Member } from "./member";
@@ -11,6 +13,8 @@ import type { Member } from "./member";
 const MOST_TITLES = 60;
 const LONGEST = 200;
 const HALF_A_MINUTE = 30_000;
+/** Every workspace here shares one key, so none can spend more of it than this in a day. */
+const MOST_NOTES_A_DAY = 50;
 
 /** Whether this workspace said commit titles may be sent, and there is a key to send them with. */
 export async function writesNotes(tx: Db, member: Member): Promise<boolean> {
@@ -43,6 +47,23 @@ export async function titlesBehind(tx: Db, member: Member, suggestionId: string)
     .limit(MOST_TITLES);
   if (!rows.length) throw new Refusal("There are no commits to write from. Type the note yourself.");
   return rows.map(({ title }) => title);
+}
+
+/** Counts a note before it is asked for, so one that fails counts too: Claude is paid either way. */
+export async function countNote({ workspaceId }: Member): Promise<void> {
+  const counted = await asService((tx) =>
+    tx
+      .insert(mailCounts)
+      .values({ workspaceId, day: localDate(now(), "UTC"), notes: 1 })
+      .onConflictDoUpdate({
+        target: [mailCounts.workspaceId, mailCounts.day],
+        set: { notes: sql`${mailCounts.notes} + 1` },
+        setWhere: lt(mailCounts.notes, MOST_NOTES_A_DAY),
+      })
+      .returning({ notes: mailCounts.notes }),
+  );
+  if (counted.length) return;
+  throw new Refusal(`Claude has written ${MOST_NOTES_A_DAY} notes today, which is the most in one day. Type this one.`);
 }
 
 export async function keepNote(tx: Db, member: Member, suggestionId: string, note: string): Promise<void> {

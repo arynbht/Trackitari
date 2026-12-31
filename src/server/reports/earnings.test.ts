@@ -45,7 +45,7 @@ describe("a credit", () => {
     // Half of the $88 that was asked for.
     await b.invoice({ cents: 4000, credits: bill, taxBasisPoints: 1000 });
 
-    expect(await by(b, "client")).toMatchObject([{ earnedCents: 5000, invoicedCents: 5000 }]);
+    expect(await by(b, "client")).toMatchObject([{ earnedCents: 4000, invoicedCents: 4000 }]);
   });
 
   test("changes nothing while it is a draft, or once it is void", async () => {
@@ -152,4 +152,11 @@ test("a member's report has no money, not even a zero to guess from", async () =
   const sheet = earnedSheet(rows, { by: "project", currency: "USD", canManage: false }, DECEMBER);
   expect(sheet.columns.filter((column) => column.kind === "money")).toEqual([]);
   expect(sheet.about).toEqual([]);
+});
+
+test("a discount comes off what the work on that invoice earned", async () => {
+  const b = await books(d);
+  await b.invoice({ cents: 10000, entries: [await b.hour()], discountCents: 1000 });
+  await b.hour();
+  await allAgree(b, 19000);
 });

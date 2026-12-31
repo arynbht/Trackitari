@@ -26,7 +26,6 @@ export async function priceUnpriced(
     .where(
       and(
         eq(timeEntries.workspaceId, workspaceId),
-        eq(timeEntries.billable, true),
         eq(timeEntries.rateCents, 0),
         sql`${rate} > 0`,
         sql`not exists (

@@ -34,9 +34,11 @@ function dates(rhythm: Rhythm, today: string, old?: Pick<Repeating, "every" | "n
   const { every } = rhythm;
   if (every === "month") {
     const { dayOfMonth } = rhythm;
+    // A quarter or a year that was billed already runs until the old next day, so the months start there.
+    const from = old && old.nextOn > today ? old.nextOn : today;
     // The month it is next due in stays, so changing the day neither skips a month nor bills one twice.
     const nextOn =
-      old?.every === "month" ? onDayOf(old.nextOn, dayOfMonth) : onOrAfter(onDayOf(today, dayOfMonth), every, today);
+      old?.every === "month" ? onDayOf(old.nextOn, dayOfMonth) : onOrAfter(onDayOf(from, dayOfMonth), every, from);
     return { every, dayOfMonth, nextOn };
   }
   const { nextOn } = rhythm;

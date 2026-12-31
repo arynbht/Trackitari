@@ -301,6 +301,7 @@ export async function listInvoices(tx: Db, member: Member, clientId?: string) {
       totalCents,
       creditedCents,
       balanceCents,
+      paidCents: invoiceTotals.paidCents,
       status: sql<InvoiceStatus>`${status}`,
       currency,
       /** The number of the invoice a credit is for. */

@@ -39,9 +39,14 @@ export const personName = sql<string>`coalesce(nullif(${profiles.name}, ''), ${p
 
 const NOBODY = { personId: "nobody", personName: "Nobody logged time" };
 
-/** What a credit gives back of an amount on the invoice it is for: the same share of everything on it. */
-const credited = (cents: ReturnType<typeof sql>) =>
-  sql`coalesce(round(${cents} * ${invoiceTotals.creditedCents} / nullif(${invoiceTotals.totalCents}, 0)), 0)`;
+/**
+ * What is kept of an amount on its invoice, once the invoice's discount and its credits have each taken
+ * the same share of everything on it. An amount on no invoice is kept whole.
+ */
+const kept = (cents: ReturnType<typeof sql>) =>
+  sql`round(${cents}
+    * coalesce(1 - ${invoiceTotals.discountCents}::numeric / nullif(${invoiceTotals.subtotalCents}, 0), 1)
+    * coalesce(1 - ${invoiceTotals.creditedCents}::numeric / nullif(${invoiceTotals.totalCents}, 0), 1))`;
 
 const hoursWorth = sql`round(${timeEntries.chargeMinutes}::numeric * ${timeEntries.rateCents} / 60)`;
 
@@ -52,7 +57,7 @@ const sum = (value: ReturnType<typeof sql>, when: ReturnType<typeof sql>) =>
   sql<number>`coalesce(sum(${value}) filter (where ${when}), 0)`.mapWith(Number);
 
 async function earnedByHours(tx: Db, member: Member, { from, to }: Period): Promise<Earning[]> {
-  const kept = sql`${hoursWorth} - ${credited(hoursWorth)}`;
+  const worth = kept(hoursWorth);
   return tx
     .select({
       day: timeEntries.workDate,
@@ -68,8 +73,8 @@ async function earnedByHours(tx: Db, member: Member, { from, to }: Period): Prom
         sql`${timeEntries.minutes}`,
         sql`${timeEntries.billable} or ${projects.fixedCents} is not null`,
       ),
-      earnedCents: sum(kept, isPaidByTheHour),
-      invoicedCents: sum(kept, sql`${timeEntries.billable} and ${invoices.id} is not null`),
+      earnedCents: sum(worth, isPaidByTheHour),
+      invoicedCents: sum(worth, sql`${timeEntries.billable} and ${invoices.id} is not null`),
     })
     .from(timeEntries)
     .innerJoin(projects, eq(projects.id, timeEntries.projectId))
@@ -103,7 +108,7 @@ export async function pricesInvoiced(tx: Db, member: Member, { from, to }: Perio
       clientName: clients.name,
       color: clients.color,
       cents: sql<number>`${price}`.mapWith(Number),
-      keptCents: sql<number>`${price} - ${credited(price)}`.mapWith(Number),
+      keptCents: sql<number>`${kept(price)}`.mapWith(Number),
     })
     .from(billedPrices)
     .innerJoin(invoices, and(eq(invoices.id, billedPrices.invoiceId), isNotNull(invoices.sentAt)))

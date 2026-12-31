@@ -1,4 +1,5 @@
 import { env } from "@/server/env";
+import { logFailure } from "@/server/log";
 import { readReceiptEvent, receivedEmail, takeReceipts } from "@/server/receipts-mail";
 
 /** A message only names the email and its attachments, so a real one is far smaller. */
@@ -14,6 +15,12 @@ export async function POST(request: Request): Promise<Response> {
   const event = body.length > MOST_CHARACTERS ? null : readReceiptEvent(body, request.headers);
   if (!event) return new Response("Not signed by Resend", { status: 401 });
   const email = receivedEmail(event);
-  if (email) await takeReceipts(email);
+  try {
+    if (email) await takeReceipts(email);
+  } catch (error) {
+    // Caught here because the error of a failed insert carries the whole receipt, and Next would log it.
+    logFailure("Taking a receipt failed", error);
+    return new Response("Try again later", { status: 500 });
+  }
   return new Response(null, { status: 204 });
 }

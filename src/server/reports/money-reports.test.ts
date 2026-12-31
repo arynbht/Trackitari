@@ -137,6 +137,13 @@ describe("work that isn't billed yet", () => {
     expect(cells((await read()).sheet)).toEqual([]);
   });
 
+  test("a fixed price nobody has logged time for counts from the day it starts", async () => {
+    const b = await books(d);
+    await b.project({ fixedCents: 90000, startsOn: "2026-11-01" });
+    const { sheet } = await b.run((tx) => agedReport(tx, b.owner, TODAY));
+    expect(cells(sheet)).toEqual([["Test workspace client", null, 90000, null, null, 90000, null]]);
+  });
+
   test("counts expenses a client pays for", async () => {
     const b = await books(d);
     await b.run((tx) =>

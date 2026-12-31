@@ -3,7 +3,7 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import Stripe from "stripe";
 import { z } from "zod";
 import type { Db } from "@/db/client";
-import { invoices, payments } from "@/db/schema";
+import { invoices, payments, workspaces } from "@/db/schema";
 import { localDate } from "@/domain/time";
 import { now } from "./clock";
 import type { InvoiceDocument } from "./document";
@@ -99,7 +99,14 @@ async function invoiceFor(service: Db, id: string | undefined) {
   return invoice ?? null;
 }
 
-const dayOf = (seconds: number) => localDate(new Date(seconds * 1000), "UTC");
+/** The day it was where the business is, because that is the year it is taxed in. */
+async function dayOf(service: Db, workspaceId: string, seconds: number): Promise<string> {
+  const [place] = await service
+    .select({ timezone: workspaces.timezone })
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId));
+  return localDate(new Date(seconds * 1000), place?.timezone ?? "UTC");
+}
 
 async function paid(service: Db, session: Stripe.Checkout.Session, created: number): Promise<void> {
   const externalId = idOf(session.payment_intent);
@@ -116,7 +123,7 @@ async function paid(service: Db, session: Stripe.Checkout.Session, created: numb
     invoiceId: invoice.id,
     workspaceId: invoice.workspaceId,
     amountCents: session.amount_total,
-    receivedOn: dayOf(created),
+    receivedOn: await dayOf(service, invoice.workspaceId, created),
     note: "Paid by card",
   });
 }
@@ -150,7 +157,7 @@ async function refunded(service: Db, told: Stripe.Refund, created: number): Prom
     ...original,
     externalId: refund.id,
     amountCents: -refund.amount,
-    receivedOn: dayOf(created),
+    receivedOn: await dayOf(service, original.workspaceId, created),
     note: "Refunded to the card",
   });
 }
@@ -166,7 +173,7 @@ async function refundCameBack(service: Db, refund: Stripe.Refund, created: numbe
     ...given,
     externalId: `${refund.id}/failed`,
     amountCents: refund.amount,
-    receivedOn: dayOf(created),
+    receivedOn: await dayOf(service, given.workspaceId, created),
     note: "The refund didn't go through, so the money came back",
   });
 }
@@ -180,7 +187,7 @@ async function disputed(service: Db, dispute: Stripe.Dispute, created: number, s
     ...original,
     externalId: `${dispute.id}/${sign < 0 ? "taken" : "returned"}`,
     amountCents: sign * dispute.amount,
-    receivedOn: dayOf(created),
+    receivedOn: await dayOf(service, original.workspaceId, created),
     note: sign < 0 ? "Taken back by the client's bank after a dispute" : "Returned after the dispute was won",
   });
 }

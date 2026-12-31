@@ -9,6 +9,7 @@ import {
   billedTime,
   estimates,
   expenses,
+  invoiceLines,
   invoices,
   profiles,
   projects,
@@ -119,6 +120,8 @@ export type ProjectMoney = {
   invoices: OnInvoice[];
   /** What can go on a bill today. */
   openCents: number;
+  /** The fixed price is on no invoice yet. */
+  priceIsOpen: boolean;
   /** Someone still has to approve this time before it can be billed. */
   waitingCents: number;
 };
@@ -140,12 +143,15 @@ export async function moneyOf(tx: Db, member: Member, project: ProjectSummary): 
     .where(and(eq(expenses.projectId, project.id), eq(expenses.billable, true)))
     .groupBy(sql`1`);
   const [billedPrice] = await tx
-    .select({ invoiceId: billedPrices.invoiceId })
+    .select({ invoiceId: billedPrices.invoiceId, cents: invoiceLines.amountCents })
     .from(billedPrices)
+    .leftJoin(invoiceLines, eq(invoiceLines.id, billedPrices.lineId))
     .where(and(eq(billedPrices.projectId, project.id), isNull(billedPrices.releasedAt)));
   // The price is billed instead of the hours, except those that were on an invoice before there was one.
   const time = project.fixedCents ? all.filter((row) => row.invoiceId !== null) : all;
-  const price = project.fixedCents ? [{ invoiceId: billedPrice?.invoiceId ?? null, cents: project.fixedCents }] : [];
+  // It can be changed on the draft, and then that is what the client pays.
+  const priced = billedPrice?.cents ?? project.fixedCents;
+  const price = priced ? [{ invoiceId: billedPrice?.invoiceId ?? null, cents: priced }] : [];
   const sum = (rows: { cents: number }[]) => rows.reduce((total, row) => total + row.cents, 0);
   const waiting = time.filter((row) => row.invoiceId === null && !row.approved);
   const ready = [...time.filter((row) => !waiting.includes(row)), ...spent, ...price];
@@ -154,6 +160,7 @@ export async function moneyOf(tx: Db, member: Member, project: ProjectSummary): 
     spentCents: sum(spent),
     invoices: await numbered(tx, ready),
     openCents: sum(ready.filter((row) => row.invoiceId === null)),
+    priceIsOpen: project.fixedCents !== null && !billedPrice,
     waitingCents: sum(waiting),
   };
 }

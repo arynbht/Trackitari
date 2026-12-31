@@ -3,7 +3,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { projects, tasks, timeEntries } from "@/db/schema";
 import { Refusal } from "./action";
-import { changeable } from "./locked-time";
+import { changeable, refuseVoided } from "./locked-time";
 import type { Member } from "./member";
 import { billableOn } from "./time";
 
@@ -24,6 +24,7 @@ export async function changeMany(tx: Db, member: Member, ids: string[], change: 
     throw new Refusal("One of these is still running. Stop it first.");
   const these = and(inArray(timeEntries.id, wanted), eq(timeEntries.workspaceId, member.workspaceId));
   if (change.kind === "delete") {
+    await refuseVoided(tx, wanted);
     await tx.delete(timeEntries).where(these);
     return;
   }

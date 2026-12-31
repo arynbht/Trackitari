@@ -7,7 +7,7 @@ import type { QuickAddProject } from "@/domain/quick-add";
 import { formatClock, instantAt, localDate, minuteOfDay } from "@/domain/time";
 import { Refusal } from "./action";
 import { daysOf } from "./days";
-import { changeable } from "./locked-time";
+import { changeable, refuseVoided } from "./locked-time";
 import type { Member } from "./member";
 
 /** Projects time can go on, the last worked on first. Old time brought in today doesn't count as used today. */
@@ -123,18 +123,33 @@ export async function addEntry(
   return id;
 }
 
+/**
+ * Time a person is adding now. When it reached the server before and the answer got lost, what they
+ * typed since is a correction of it.
+ */
+export async function addOrCorrect(tx: Db, member: Member, input: EntryInput, now: Date, id?: string): Promise<void> {
+  const [before] = id ? await tx.select().from(timeEntries).where(mine(member, id)) : [];
+  if (!before) {
+    await addEntry(tx, member, input, now, undefined, id);
+    return;
+  }
+  const start = before.startedAt && minuteOfDay(before.startedAt, member.timezone);
+  const same =
+    before.projectId === input.projectId &&
+    before.workDate === input.date &&
+    before.minutes === input.minutes &&
+    before.note === input.note &&
+    before.taskId === (input.taskId ?? null) &&
+    start === input.start;
+  if (!same) await changeEntry(tx, member, before.id, input, now);
+}
+
+const mine = (member: Member, id: string) =>
+  and(eq(timeEntries.id, id), eq(timeEntries.workspaceId, member.workspaceId), eq(timeEntries.userId, member.userId));
+
 /** The device sent this before and never heard back. Anyone else's id is a mistake. */
 async function refuseUnlessMine(tx: Db, member: Member, id: string) {
-  const [before] = await tx
-    .select({ id: timeEntries.id })
-    .from(timeEntries)
-    .where(
-      and(
-        eq(timeEntries.id, id),
-        eq(timeEntries.workspaceId, member.workspaceId),
-        eq(timeEntries.userId, member.userId),
-      ),
-    );
+  const [before] = await tx.select({ id: timeEntries.id }).from(timeEntries).where(mine(member, id));
   if (!before) throw new Refusal("That time couldn't be saved. Add it again.");
 }
 
@@ -178,6 +193,7 @@ export async function changeLength(tx: Db, member: Member, id: string, minutes: 
 
 export async function deleteEntry(tx: Db, member: Member, id: string): Promise<void> {
   await changeable(tx, member, [id]);
+  await refuseVoided(tx, [id]);
   await tx.delete(timeEntries).where(and(eq(timeEntries.id, id), eq(timeEntries.workspaceId, member.workspaceId)));
 }
 

@@ -15,6 +15,7 @@ export function ThisYear({ year, currency }: { year: YearFacts; currency: string
         facts={[
           ["Worked", formatMinutes(year.minutes)],
           ["Earned", say(year.earnedCents)],
+          year.spentCents ? ["Spent for them", say(year.spentCents)] : null,
           ["Paid", say(year.paidCents)],
           ["Sent, not paid yet", say(year.owedCents)],
           year.paysInDays === null ? null : ["Usually pays in", days(year.paysInDays)],

@@ -2,12 +2,13 @@ import "server-only";
 import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
-import { billedPrices, billedTime, clients, invoices, projects, repos, timeEntries } from "@/db/schema";
+import { billedTime, clients, projects, repos, timeEntries } from "@/db/schema";
 import { parseMoney } from "@/domain/money";
 import { Refusal } from "./action";
 import { now } from "./clock";
 import type { Member } from "./member";
 import { isApproved } from "./unbilled";
+import { afterPrice, beforePrice } from "./project-price";
 import { priceUnpriced, typedRate } from "./rates";
 
 export type ClientDetails = {
@@ -226,9 +227,7 @@ export async function saveProject(tx: Db, member: Member, input: ProjectInput): 
     .select({ rateCents: projects.rateCents, fixedCents: projects.fixedCents })
     .from(projects)
     .where(eq(projects.id, id));
-  if (before && details.fixedCents !== undefined && details.fixedCents !== before.fixedCents) {
-    await refuseBilledPrice(tx, id);
-  }
+  await beforePrice(tx, id, before?.fixedCents ?? null, details.fixedCents);
   const changed = await tx
     .update(projects)
     .set(details)
@@ -236,34 +235,8 @@ export async function saveProject(tx: Db, member: Member, input: ProjectInput): 
     .returning({ id: projects.id });
   if (!changed.length) throw new Refusal("That project can't be changed. Reload the page.");
   await priceUnpriced(tx, member.workspaceId, before?.rateCents, details.rateCents);
-  if (details.fixedCents && !before?.fixedCents) await coverLogged(tx, member, id);
+  await afterPrice(tx, member, id, before?.fixedCents ?? null, details);
   return id;
-}
-
-async function refuseBilledPrice(tx: Db, projectId: string) {
-  const [billed] = await tx
-    .select({ number: invoices.number })
-    .from(billedPrices)
-    .innerJoin(invoices, eq(invoices.id, billedPrices.invoiceId))
-    .where(and(eq(billedPrices.projectId, projectId), isNull(billedPrices.releasedAt)));
-  if (billed) throw new Refusal(`The price is already on ${billed.number ?? "a draft invoice"}, so it can't change.`);
-}
-
-/** Time from before there was a price, so the client isn't charged for it twice. */
-async function coverLogged(tx: Db, member: Member, projectId: string) {
-  await tx
-    .update(timeEntries)
-    .set({ billable: false })
-    .where(
-      and(
-        eq(timeEntries.workspaceId, member.workspaceId),
-        eq(timeEntries.projectId, projectId),
-        eq(timeEntries.billable, true),
-        sql`not exists (
-          select 1 from ${billedTime} b where b.time_entry_id = ${timeEntries.id} and b.released_at is null
-        )`,
-      ),
-    );
 }
 
 export async function refuseSameCode(tx: Db, member: Member, { id, code }: Pick<ProjectInput, "id" | "code">) {

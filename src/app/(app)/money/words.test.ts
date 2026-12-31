@@ -10,6 +10,7 @@ const row = {
   totalCents: 10_000,
   creditedCents: 0,
   balanceCents: 0,
+  paidCents: 0,
   status: "paid",
   currency: "USD",
   creditFor: null,
@@ -44,4 +45,9 @@ test("what has to go back is what was paid over what is owed, or all of it on a 
   expect(back({ status: "paid", paidCents: 10_000, balanceCents: -4000 })).toBe(4000);
   expect(back({ status: "void", paidCents: 10_000, balanceCents: 0 })).toBe(10_000);
   expect(back({ status: "sent", paidCents: 0, balanceCents: 10_000 })).toBe(0);
+});
+
+test("a payment that landed on a void invoice shows in the list", () => {
+  expect(says({ status: "void" })).toBe("Void, was dated Nov 1");
+  expect(says({ status: "void", paidCents: 10_000 })).toBe("Void, $100 to give back");
 });

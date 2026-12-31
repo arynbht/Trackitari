@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { billedTime, timeEntries } from "@/db/schema";
+import { billedTime, invoices, timeEntries } from "@/db/schema";
 import { lockedBecause } from "@/domain/locked";
 import { Refusal } from "./action";
 import type { Member } from "./member";
@@ -24,4 +24,17 @@ export async function changeable(tx: Db, member: Member, ids: string[]): Promise
   const why = lockedBecause({ all: rows.length, billed, approved });
   if (why) throw new Refusal(why);
   return rows.map((row) => row.entry);
+}
+
+/** A void invoice keeps its lines, so the time behind them is kept with it. */
+export async function refuseVoided(tx: Db, ids: string[]): Promise<void> {
+  const [was] = await tx
+    .select({ number: invoices.number })
+    .from(billedTime)
+    .innerJoin(invoices, eq(invoices.id, billedTime.invoiceId))
+    .where(inArray(billedTime.timeEntryId, ids))
+    .limit(1);
+  if (!was) return;
+  const which = ids.length === 1 ? "This time was" : "Some of this time was";
+  throw new Refusal(`${which} on ${was.number}, which is void, so it stays on record. You can mark it not billable.`);
 }

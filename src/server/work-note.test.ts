@@ -1,11 +1,16 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 import { first, ownerOf, refusal, testDatabase } from "@test/database";
+import type * as client from "@/db/client";
 import * as t from "@/db/schema";
 import { suggestDay } from "./activity";
-import { keepNote, noteFrom, titlesBehind, writesNotes } from "./work-note";
+import { countNote, keepNote, noteFrom, titlesBehind, writesNotes } from "./work-note";
 
 let d: Awaited<ReturnType<typeof testDatabase>>;
+vi.mock("@/db/client", async (original) => ({
+  ...(await original<typeof client>()),
+  asService: (work: Parameters<typeof d.asServer>[0]) => d.asServer(work),
+}));
 
 beforeAll(async () => {
   d = await testDatabase();
@@ -93,4 +98,11 @@ test("nobody writes on someone else's suggestion", async () => {
   const them = { ...ownerOf(ws), userId: other };
   expect(await refusal(d.as(other, (tx) => titlesBehind(tx, them, id)))).toMatch(/no commits/);
   expect(await refusal(d.as(other, (tx) => keepNote(tx, them, id, "Hello")))).toMatch(/isn't there/);
+});
+
+test("a workspace gets fifty notes a day, and another isn't held back by it", async () => {
+  const one = ownerOf(await d.workspace());
+  for (let i = 0; i < 50; i++) await countNote(one);
+  expect(await refusal(countNote(one))).toMatch(/50 notes today/);
+  await countNote(ownerOf(await d.workspace()));
 });

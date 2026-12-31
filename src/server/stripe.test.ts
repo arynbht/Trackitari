@@ -2,7 +2,7 @@ import type Stripe from "stripe";
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { first, ownerOf, testDatabase } from "@test/database";
-import { invoices, invoiceTotals, payments } from "@/db/schema";
+import { invoices, invoiceTotals, payments, workspaces } from "@/db/schema";
 import { saveLine, sendInvoice } from "./invoices";
 import { closeCheckouts, handleStripeEvent } from "./stripe";
 
@@ -153,4 +153,12 @@ test("voiding closes that invoice's payment pages and no others", async () => {
   expire.mockRejectedValueOnce(new Error("Already complete"));
   await closeCheckouts(id, ws.id);
   expect(expire.mock.calls).toEqual([["cs_just_paid"], ["cs_ours"]]);
+});
+
+test("a payment is dated by the day it was where the business is", async () => {
+  const { ws, pay } = await setUp();
+  await d.db.update(workspaces).set({ timezone: "Asia/Tokyo" }).where(eq(workspaces.id, ws.id));
+  await pay();
+  const [row] = await d.as(ws.owner, (tx) => tx.select().from(payments));
+  expect(row?.receivedOn).toBe("2026-12-10");
 });

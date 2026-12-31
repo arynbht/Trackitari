@@ -150,7 +150,18 @@ const payment = z.object({
   receivedOn: z.iso.date("Choose the day it arrived."),
   note: text,
 });
-export const pay = memberAction(payment, (tx, member, { id, ...input }) => recordPayment(tx, member, id, input, now()));
+const paid = memberAction(payment, async (tx, member, { id, ...input }) => {
+  await recordPayment(tx, member, id, input, now());
+  return member.workspaceId;
+});
+
+/** Records a payment, then closes card payment pages that still ask for the amount from before. */
+export async function pay(input: z.input<typeof payment>): Promise<Result> {
+  const done = await paid(input);
+  if (!done.ok) return done;
+  await closePages(input.id, done.data);
+  return { ok: true, data: undefined };
+}
 
 export const giveBack = memberAction(payment, (tx, member, { id, ...input }) =>
   recordGivenBack(tx, member, id, input, now()),

@@ -253,13 +253,13 @@ describe("starting the project", () => {
     expect(await projectsNamed("Booking page")).toHaveLength(1);
   });
 
-  test("several rates leave the client's usual one, and fixed amounts give no budget", async () => {
+  test("several rates leave the client's usual one, and only fixed amounts make a fixed price", async () => {
     const { start, projectsNamed, answered } = await setUp();
     const lines = [11000, 9000].map((rateCents) => ({ description: "Work", minutes: 60, rateCents }));
     await start(await answered(true, { title: "Two", lines }));
     await start(await answered(true, { title: "Logo", lines: [{ description: "Logo", amountCents: 50000 }] }));
     expect(await projectsNamed("Two")).toMatchObject([{ budgetMinutes: 120, rateCents: null }]);
-    expect(await projectsNamed("Logo")).toMatchObject([{ budgetMinutes: null, rateCents: null }]);
+    expect(await projectsNamed("Logo")).toMatchObject([{ budgetMinutes: null, fixedCents: 50000 }]);
   });
 
   test("an estimate the client hasn't accepted starts nothing", async () => {

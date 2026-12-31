@@ -189,6 +189,8 @@ function LeavingDialog({ kept, userId }: { kept: KeptTime[]; userId: string }) {
     const onSubmit = (event: SubmitEvent) => {
       const form = event.target as HTMLFormElement;
       if (form.getAttribute("action") !== "/sign-out" || !keptFor(userId).length) return;
+      // Signing out the other devices leaves this one, and what it keeps, alone.
+      if ((event.submitter as HTMLButtonElement | null)?.value === "elsewhere") return;
       event.preventDefault();
       setLeaving({ form, button: event.submitter });
     };

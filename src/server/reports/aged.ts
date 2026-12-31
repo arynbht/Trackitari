@@ -52,18 +52,18 @@ async function openExpenses(tx: Db, member: Member): Promise<Open[]> {
     .where(and(eq(expenses.workspaceId, member.workspaceId), eq(expenses.billable, true), isNull(billedExpenses.id)));
 }
 
-/** Fixed prices on no invoice, as old as the last day anyone worked for them. */
+/** Fixed prices on no invoice, as old as the last day anyone worked for them, or as the project. */
 async function openPrices(tx: Db, member: Member): Promise<Open[]> {
   return tx
     .select({
-      date: sql<string>`max(${timeEntries.workDate})::text`,
+      date: sql<string>`coalesce(max(${timeEntries.workDate}), ${projects.startsOn}, ${projects.createdAt}::date)::text`,
       ...client,
       waiting: sql<boolean>`false`,
       cents: sql<number>`${projects.fixedCents}`.mapWith(Number),
     })
     .from(projects)
     .innerJoin(clients, eq(clients.id, projects.clientId))
-    .innerJoin(timeEntries, and(eq(timeEntries.projectId, projects.id), isNotNull(timeEntries.minutes)))
+    .leftJoin(timeEntries, and(eq(timeEntries.projectId, projects.id), isNotNull(timeEntries.minutes)))
     .leftJoin(billedPrices, and(eq(billedPrices.projectId, projects.id), isNull(billedPrices.releasedAt)))
     .where(and(eq(projects.workspaceId, member.workspaceId), isNotNull(projects.fixedCents), isNull(billedPrices.id)))
     .groupBy(projects.id, clients.id);
@@ -94,7 +94,7 @@ export async function agedReport(tx: Db, member: Member, today: string) {
     title: "Not billed yet, by age",
     about: [
       "Hours and costs that are on no invoice, by the day they were worked or paid. Hours nobody has approved are apart.",
-      "A fixed price is as old as the last day anyone worked for it, and its hours are not counted as well.",
+      "A fixed price is as old as the last day anyone worked for it, or as its project if nobody has, and its hours are not counted as well.",
     ],
     days: [today],
     currency: member.currency,
