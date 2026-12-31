@@ -92,7 +92,9 @@ describe("what matches right now", () => {
     const label = "INV-0001 for Test workspace client, $100 due, 7 days late";
 
     expect(await matches(LATE, new Date("2027-01-14T12:00:00Z"))).toEqual([]);
-    expect(await matches(LATE, WEEK_LATE)).toEqual([{ key: `invoice:${invoiceId}:7`, label, invoiceId, clientId }]);
+    expect(await matches(LATE, WEEK_LATE)).toEqual([
+      { key: `invoice:${invoiceId}:7:email_reminder`, label, invoiceId, clientId },
+    ]);
   });
 
   test("never a draft, a paid or a void invoice", async () => {
@@ -117,7 +119,7 @@ describe("what matches right now", () => {
     expect(await matches(BUDGET)).toEqual([]);
 
     await log(1);
-    expect(await matches(BUDGET)).toEqual([{ key: `project:${projectId}:80`, label, projectId, clientId }]);
+    expect(await matches(BUDGET)).toEqual([{ key: `project:${projectId}:80:notify_me`, label, projectId, clientId }]);
 
     await changeProject({ archivedAt: NOW });
     expect(await matches(BUDGET)).toEqual([]);
@@ -132,8 +134,10 @@ describe("what matches right now", () => {
     expect(await matches(UNBILLED)).toEqual([]);
 
     await run((tx) => tx.insert(expenses).values(train));
-    expect(await matches(UNBILLED)).toEqual([{ key: `client:${clientId}:20000:2026-12`, label, clientId }]);
-    expect(first(await matches(UNBILLED, WEEK_LATE)).key).toBe(`client:${clientId}:20000:2027-01`);
+    expect(await matches(UNBILLED)).toEqual([
+      { key: `client:${clientId}:20000:2026-12:draft_invoice`, label, clientId },
+    ]);
+    expect(first(await matches(UNBILLED, WEEK_LATE)).key).toBe(`client:${clientId}:20000:2027-01:draft_invoice`);
   });
 
   test("a timer that has run that long, but not once it is stopped", async () => {
@@ -141,7 +145,7 @@ describe("what matches right now", () => {
     const { id: entryId } = await startTimer("2026-12-09T07:00:00Z");
     const label = expect.stringMatching(/^Person \d+'s timer on Project, running 8:00$/);
     expect(await matches(TIMER, new Date("2026-12-09T14:59:00Z"))).toEqual([]);
-    expect(await matches(TIMER)).toEqual([{ key: `timer:${entryId}:8`, label, entryId, userId: ws.owner }]);
+    expect(await matches(TIMER)).toEqual([{ key: `timer:${entryId}:8:notify_me`, label, entryId, userId: ws.owner }]);
 
     const stopped = { minutes: 480, endedAt: NOW };
     await run((tx) => tx.update(timeEntries).set(stopped).where(eq(timeEntries.id, entryId)));
@@ -249,7 +253,7 @@ describe("acting on what matches", () => {
     });
 
     expect(inspect(logged.mock.calls, { depth: null })).not.toContain(change.email);
-    expect(logged.mock.calls).toEqual([["Automation failed", automation.id, "client:a", "23514"]]);
+    expect(logged.mock.calls).toEqual([["Automation failed", automation.id, "client:a", "23514", expect.any(Array)]]);
   });
 
   test("keeps only a short reason", async () => {

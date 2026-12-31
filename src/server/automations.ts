@@ -159,9 +159,11 @@ async function workspaceOf(tx: Db, workspaceId: string) {
 
 /** What matches the rule right now, whether or not it was acted on before. */
 export async function subjectsOf(tx: Db, workspaceId: string, automation: StoredRule, now: Date): Promise<Subject[]> {
-  const { trigger, atLeast } = checkedRule(automation);
+  const { trigger, action, atLeast } = checkedRule(automation);
   const workspace = await workspaceOf(tx, workspaceId);
-  return FINDERS[trigger](tx, { ...workspace, workspaceId, atLeast, now });
+  const found = await FINDERS[trigger](tx, { ...workspace, workspaceId, atLeast, now });
+  // With the action in the key, a rule changed from telling you to emailing the client starts afresh.
+  return found.map((subject) => ({ ...subject, key: `${subject.key}:${action}` }));
 }
 
 async function doneKeys(tx: Db, workspaceId: string, automationId: string, subjects: Subject[]) {
@@ -246,8 +248,12 @@ async function actOnce(tx: Db, run: Run, subject: Subject, perform: Perform): Pr
   } catch (error) {
     const reason = reasonFor(error);
     // Never the error itself: a failed query carries its values, such as a client's email address.
-    const { code } = (error as { cause?: { code?: string } }).cause ?? {};
-    console.error("Automation failed", run.automationId, run.subjectKey, code ?? reason);
+    const { cause, stack } = error as { cause?: { code?: string }; stack?: string };
+    const where = stack
+      ?.split("\n")
+      .filter((line) => line.startsWith("    at "))
+      .slice(0, 5);
+    console.error("Automation failed", run.automationId, run.subjectKey, cause?.code ?? reason, where);
     await tx.insert(automationRuns).values({ ...run, outcome: "failed", detail: reason });
     return false;
   }
