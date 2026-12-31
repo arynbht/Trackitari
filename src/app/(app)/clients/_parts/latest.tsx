@@ -22,9 +22,11 @@ type Props = {
   of: "client" | "project";
   /** Someone who sees only their own time isn't told whose it is, or what it costs. */
   own: boolean;
+  /** The project new time starts on, on that project's page. */
+  projectId?: string;
 };
 
-export function Latest({ time, log, today, currency, of, own }: Props) {
+export function Latest({ time, log, today, currency, of, own, projectId }: Props) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const looks = [styles.row, of === "client" ? (own ? styles.own : styles.client) : own ? styles.own : ""].join(" ");
   return (
@@ -32,7 +34,7 @@ export function Latest({ time, log, today, currency, of, own }: Props) {
       title={own ? "Your latest time" : "Latest time"}
       action={
         <>
-          <Button look="text" onClick={() => setEditing({ kind: "new", date: today })}>
+          <Button look="text" onClick={() => setEditing({ kind: "new", date: today, draft: { projectId } })}>
             Add time
           </Button>
           {time.count ? <Link href={log}>See all {time.count} in the log</Link> : null}

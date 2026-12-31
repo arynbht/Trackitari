@@ -130,6 +130,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
             currency={currency}
             of="project"
             own={!canManage}
+            projectId={project.archived ? undefined : id}
           />
           {canManage && !project.archived ? <ArchiveProject id={id} name={project.name} /> : null}
         </div>

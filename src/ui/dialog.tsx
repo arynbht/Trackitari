@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import styles from "./dialog.module.css";
 
+const FIELDS = "input:not([type=hidden], [type=file]), select, textarea";
+
 /** A window over the page. The browser keeps focus inside, and Escape closes it. */
 export function Dialog({
   open,
@@ -19,7 +21,11 @@ export function Dialog({
   const id = useId();
   useEffect(() => {
     const dialog = ref.current;
-    if (open && !dialog?.open) dialog?.showModal();
+    if (open && !dialog?.open) {
+      dialog?.showModal();
+      // With a mouse and keyboard people start typing. A finger would only bring the keyboard up over the window.
+      if (window.matchMedia("(pointer: fine)").matches) dialog?.querySelector<HTMLElement>(FIELDS)?.focus();
+    }
     if (!open && dialog?.open) dialog.close();
   }, [open]);
   return (

@@ -54,7 +54,7 @@ function Finder({ example, onDone }: { example: string; onDone: () => void }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
-  const { answer, looked } = useAnswer(text);
+  const { answer, looked, reached } = useAnswer(text);
   const [at, setAt] = useState(0);
   const { run, busy, error, setError } = useAction();
 
@@ -114,7 +114,8 @@ function Finder({ example, onDone }: { example: string; onDone: () => void }) {
           </li>
         ))}
       </ul>
-      {looked === text && text.trim().length > 1 && !choices.length ? (
+      {looked === text && !reached ? <Problem>Trackitari couldn’t be reached. Check your connection.</Problem> : null}
+      {looked === text && reached && text.trim().length > 1 && !choices.length ? (
         <p className={styles.none}>
           Nothing is called that. To add time, give a length and a client, such as “{example}”.
         </p>
@@ -125,12 +126,12 @@ function Finder({ example, onDone }: { example: string; onDone: () => void }) {
 
 /** Looks up what is typed after a short pause. An answer to older words never replaces a newer one. */
 function useAnswer(text: string) {
-  const [state, setState] = useState({ answer: NOTHING, looked: "" });
+  const [state, setState] = useState({ answer: NOTHING, looked: "", reached: true });
   useEffect(() => {
     let current = true;
     const wait = setTimeout(async () => {
-      const answer = text.trim().length > 1 ? await look(text).catch(() => NOTHING) : NOTHING;
-      if (current) setState({ answer, looked: text });
+      const answer = text.trim().length > 1 ? await look(text).catch(() => null) : NOTHING;
+      if (current) setState({ answer: answer ?? NOTHING, looked: text, reached: answer !== null });
     }, PAUSE);
     return () => {
       current = false;
