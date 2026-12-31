@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { saveDraft, send } from "./actions";
 import { EstimateEditor } from "./estimate-editor";
-import { readHours, type EditedEstimate } from "./estimate-list";
+import { readHours, type EditedEstimate } from "./typed-estimate";
 
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, push: vi.fn() }), unstable_rethrow: () => {} }));
@@ -82,6 +82,21 @@ describe("writing an estimate", () => {
     screen.getByRole("button", { name: "Remove line 2" }).focus();
     await user.keyboard(" ");
     expect(screen.queryByRole("group", { name: "Line 2" })).toBeNull();
+    expect(document.activeElement).toBe(line(1).getByLabelText("Description"));
+  });
+
+  test("focus comes back to the same line each time the one after it goes", async () => {
+    const user = userEvent.setup();
+    show();
+    press("Add hours");
+    press("Add hours");
+    for (const number of [3, 2]) {
+      line(1).getByLabelText("Hours").focus();
+      await user.click(screen.getByRole("button", { name: `Remove line ${number}` }));
+      expect(document.activeElement).toBe(line(number - 1).getByLabelText("Description"));
+    }
+    press("Add hours");
+    await user.click(screen.getByRole("button", { name: "Remove line 2" }));
     expect(document.activeElement).toBe(line(1).getByLabelText("Description"));
   });
 

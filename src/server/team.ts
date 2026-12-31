@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gt, isNotNull, isNull, lte, gte, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, isNull, lte, gte, notExists, notInArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { billedTime, invites, memberships, profiles, timeEntries } from "@/db/schema";
 import { addDays, localDate } from "@/domain/time";
@@ -13,7 +13,8 @@ export type Role = Member["role"];
 export type Teammate = {
   userId: string;
   name: string;
-  role: Role;
+  /** Null for someone who has left, listed while they have time in the week. */
+  role: Role | null;
   /** Finished time this week. Null when the person asking may not see it. */
   minutes: number | null;
   /** Finished time that is neither approved nor on an invoice. */
@@ -149,6 +150,19 @@ export async function weekOf(tx: Db, member: Member, monday: string): Promise<Te
     .innerJoin(profiles, eq(profiles.id, memberships.userId))
     .where(eq(memberships.workspaceId, member.workspaceId))
     .orderBy(asc(memberships.createdAt), asc(profiles.name));
+  const left = await tx
+    .selectDistinct({ userId: timeEntries.userId, role: sql<null>`null`, name: profiles.name, email: profiles.email })
+    .from(timeEntries)
+    .innerJoin(profiles, eq(profiles.id, timeEntries.userId))
+    .where(
+      and(
+        inWeek(member, monday),
+        notInArray(
+          timeEntries.userId,
+          people.map((person) => person.userId),
+        ),
+      ),
+    );
   const open = sql`${billedTime.id} is null`;
   const approved = sql`${timeEntries.approvedAt} is not null`;
   const sumWhere = (condition = sql`true`) =>
@@ -166,7 +180,7 @@ export async function weekOf(tx: Db, member: Member, monday: string): Promise<Te
     .where(inWeek(member, monday))
     .groupBy(timeEntries.userId);
 
-  return people.map(({ userId, role, name, email }) => {
+  return [...people, ...left].map(({ userId, role, name, email }) => {
     const sums = totals.find((t) => t.userId === userId);
     const visible = member.canManage || userId === member.userId;
     return {

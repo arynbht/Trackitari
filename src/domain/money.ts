@@ -1,5 +1,14 @@
 /** Money is whole cents. Nothing in this app holds an amount as a fraction of a dollar. */
 
+/** Currencies with no hundredths, or with thousandths. Amounts are kept in hundredths, so these can't be used. */
+const NOT_IN_HUNDREDTHS =
+  "BHD BIF CLF CLP DJF GNF IQD ISK JOD JPY KMF KRW KWD LYD MGA MRU OMR PYG RWF TND UGX UYI UYW VND VUV XAF XOF XPF".split(
+    " ",
+  );
+
+/** The currencies a workspace can use. The database refuses the same ones. */
+export const CURRENCIES = Intl.supportedValuesOf("currency").filter((code) => !NOT_IN_HUNDREDTHS.includes(code));
+
 export function formatMoney(cents: number, currency = "USD"): string {
   const whole = cents % 100 === 0;
   return new Intl.NumberFormat("en-US", {

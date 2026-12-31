@@ -17,7 +17,7 @@ type Actions = {
   onAdd: (date: string) => void;
 };
 
-type ViewProps = Actions & { week: Week; today: string; currency: string };
+type ViewProps = Actions & { week: Week; today: string; currency: string; showMoney: boolean };
 
 const weekday = (date: string) => formatDate(date, "long").split(",")[0];
 
@@ -30,7 +30,17 @@ function clockTimes({ kind, start, minutes }: Block) {
 }
 
 /** The week by project and day. A wide screen gets a table, a phone one list per day. */
-export function WeekGrid({ week, today, currency }: { week: Week; today: string; currency: string }) {
+export function WeekGrid({
+  week,
+  today,
+  currency,
+  showMoney,
+}: {
+  week: Week;
+  today: string;
+  currency: string;
+  showMoney: boolean;
+}) {
   const [listing, setListing] = useState<Listing | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
 
@@ -45,7 +55,7 @@ export function WeekGrid({ week, today, currency }: { week: Week; today: string;
     else if (more.length) setListing({ title: cellName(row, date), date, blocks });
     else edit(date, only);
   };
-  const view = { week, today, currency, onOpen, onAdd };
+  const view = { week, today, currency, showMoney, onOpen, onAdd };
   const firstDay = week.days.some((day) => day.date === today) ? today : (week.days[0]?.date ?? today);
 
   return (
@@ -90,7 +100,7 @@ function ProjectName({ row }: { row: ProjectWeek }) {
   );
 }
 
-function Table({ week, today, currency, onOpen }: ViewProps) {
+function Table({ week, today, currency, showMoney, onOpen }: ViewProps) {
   return (
     <table className={styles.table}>
       <thead>
@@ -102,7 +112,7 @@ function Table({ week, today, currency, onOpen }: ViewProps) {
             </th>
           ))}
           <th scope="col">Total</th>
-          <th scope="col">Amount</th>
+          {showMoney ? <th scope="col">Amount</th> : null}
         </tr>
       </thead>
       <tbody>
@@ -126,7 +136,7 @@ function Table({ week, today, currency, onOpen }: ViewProps) {
               </td>
             ))}
             <td className={styles.total}>{formatMinutes(row.minutes)}</td>
-            <td className={styles.total}>{formatMoney(row.cents, currency)}</td>
+            {showMoney ? <td className={styles.total}>{formatMoney(row.cents, currency)}</td> : null}
           </tr>
         ))}
       </tbody>
@@ -139,7 +149,7 @@ function Table({ week, today, currency, onOpen }: ViewProps) {
             </td>
           ))}
           <td>{formatMinutes(week.minutes)}</td>
-          <td>{formatMoney(week.cents, currency)}</td>
+          {showMoney ? <td>{formatMoney(week.cents, currency)}</td> : null}
         </tr>
       </tfoot>
     </table>
@@ -160,7 +170,7 @@ function DayLists(view: ViewProps) {
             <li key={row.projectId} className={styles.row}>
               <ProjectName row={row} />
               <span className={styles.sum}>
-                <b>{formatMinutes(row.minutes)}</b> {formatMoney(row.cents, view.currency)}
+                <b>{formatMinutes(row.minutes)}</b> {view.showMoney ? formatMoney(row.cents, view.currency) : null}
               </span>
             </li>
           ))}

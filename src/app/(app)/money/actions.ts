@@ -10,6 +10,8 @@ import { invoiceForMember } from "@/server/document";
 import * as billing from "@/server/invoices";
 import { sendMail, type Mail } from "@/server/mail";
 import { recordPayment } from "@/server/payments";
+import { logFailure } from "@/server/log";
+import { closeCheckouts } from "@/server/stripe";
 
 const id = z.uuid();
 const cents = z.number("Enter an amount, such as 250 or 99.50.").int().min(0).max(1_000_000_000);
@@ -63,6 +65,7 @@ const finish = memberAction(id, async (tx, member, invoiceId) => {
     ],
     link: { label: "See the invoice and pay", url },
     key: `invoice/${invoiceId}`,
+    workspaceId: member.workspaceId,
   };
   return { number, url, mail };
 });
@@ -82,15 +85,30 @@ export async function send(input: { id: string; email: boolean }): Promise<Resul
     await sendMail(mail);
     return { ok: true, data: { ...sent, emailed: "yes" } };
   } catch (error) {
-    console.error("Invoice email failed", error);
+    logFailure("Invoice email failed", error);
     return { ok: true, data: { ...sent, emailed: "failed" } };
   }
 }
 
-export const cancel = memberAction(
+const voided = memberAction(
   z.object({ id, reason: text.min(1, "Say why, so it makes sense a year from now.") }),
-  (tx, member, input) => billing.voidInvoice(tx, member, input.id, input.reason, now()),
+  async (tx, member, input) => {
+    await billing.voidInvoice(tx, member, input.id, input.reason, now());
+    return member.workspaceId;
+  },
 );
+
+/** Voids an invoice, then closes any card payment page still open for it. */
+export async function cancel(input: { id: string; reason: string }): Promise<Result> {
+  const done = await voided(input);
+  if (!done.ok) return done;
+  try {
+    await closeCheckouts(input.id, done.data);
+  } catch (error) {
+    logFailure("Closing a payment page failed", error);
+  }
+  return { ok: true, data: undefined };
+}
 
 const payment = z.object({
   id,

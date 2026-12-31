@@ -82,7 +82,9 @@ function PersonRow({ person, isMe, myRole, monday, onRemove }: RowProps) {
         <b>{name}</b>
         {isMe ? <small>You</small> : null}
       </div>
-      {myRole === "owner" ? (
+      {person.role === null ? (
+        <span className={styles.roleName}>Left the team</span>
+      ) : myRole === "owner" ? (
         <SelectField
           label={`Role of ${name}`}
           className={styles.role}
@@ -115,7 +117,7 @@ function PersonRow({ person, isMe, myRole, monday, onRemove }: RowProps) {
               Reopen week
             </Button>
           ) : null}
-          {myRole === "owner" ? (
+          {myRole === "owner" && person.role ? (
             <Button look="text" className={styles.remove} onClick={onRemove}>
               Remove
             </Button>

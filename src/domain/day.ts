@@ -12,7 +12,8 @@ export type Block = {
   /** Minutes after midnight, or null when only a length was given. */
   start: number | null;
   minutes: number;
-  /** Zero when the time isn't billable. */
+  billable: boolean;
+  /** Zero when the time isn't billable, has no rate yet, or belongs to someone who isn't shown money. */
   rateCents: number;
   note: string;
   source: string;
@@ -29,6 +30,9 @@ export type DayPicture = { from: number; to: number; hours: number[]; blocks: Pl
 const FIRST = 8 * 60 + 15;
 const LAST = 17 * 60 + 30;
 const ROOM = 15;
+
+/** How tall every block stands, out of 1, when there are no rates to compare. */
+export const EVEN = 0.7;
 
 export const blockAmount = (block: Pick<Block, "minutes" | "rateCents">): number =>
   hourlyAmount(block.minutes, block.rateCents);

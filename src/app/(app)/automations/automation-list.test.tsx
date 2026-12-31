@@ -55,7 +55,7 @@ const LATE = "When an invoice is 7 days late, email the client a reminder.";
 const BUDGET = "When a project has used 80% of its budget, tell me.";
 
 const show = (rules: AutomationRow[]) => render(<AutomationList rules={rules} currency="USD" />);
-const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
 const press = (name: string | RegExp) => fireEvent.click(button(name));
 const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const valueOf = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
@@ -85,12 +85,17 @@ describe("the rows", () => {
     expect(screen.getByRole("listitem").textContent).toContain("Couldn’t email Marsh Bakery about INV-0038, Dec 6");
   });
 
-  test("switch on and off", async () => {
+  test("switch off at once, and back on only through what they would do now", async () => {
     show([late, budget]);
     fireEvent.click(screen.getByRole("switch", { name: LATE }));
     await vi.waitFor(() => expect(setAutomation).toHaveBeenCalledWith({ id: "a1", enabled: false }));
     fireEvent.click(screen.getByRole("switch", { name: BUDGET }));
-    await vi.waitFor(() => expect(setAutomation).toHaveBeenCalledWith({ id: "a2", enabled: true }));
+    expect(setAutomation).toHaveBeenCalledTimes(1);
+    press("Show what it would do");
+    fireEvent.click(await screen.findByRole("button", { name: "Switch it on" }));
+    await vi.waitFor(() =>
+      expect(saveAutomation).toHaveBeenCalledWith(expect.objectContaining({ id: "a2", switchOn: true })),
+    );
   });
 
   test("show why a switch didn't move", async () => {
@@ -124,6 +129,7 @@ describe("adding and changing one", () => {
 
   test("shows what would happen right now before it can be switched on", async () => {
     wouldDo([marsh]);
+    wouldDo([marsh]);
     show([late]);
     press("Add an automation");
     expect(screen.queryByRole("button", { name: "Switch it on" })).toBeNull();
@@ -134,6 +140,10 @@ describe("adding and changing one", () => {
     expect(tryAutomation).toHaveBeenCalledWith(terms);
     expect(saveAutomation).not.toHaveBeenCalled();
 
+    // A second press in the same place asks again, and switches nothing on.
+    press("Show what it would do");
+    expect(saveAutomation).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(button("Switch it on").disabled).toBe(false));
     press("Switch it on");
     await vi.waitFor(() => expect(saveAutomation).toHaveBeenCalledWith({ ...terms, switchOn: true }));
   });
@@ -225,8 +235,9 @@ describe("switching everything off, and the record", () => {
 
   test("shows the last runs in words, with failures and their reasons", () => {
     const told: PastRun = { ...emailed, id: "run4", action: "notify_me", kind: "timer", date: "2026-12-04" };
+    const already: PastRun = { ...emailed, id: "run6", outcome: "nothing_to_do", date: "2026-12-02" };
     const gone: PastRun = { ...emailed, id: "run5", named: null, date: "2026-12-03" };
-    show([{ ...late, runs: [...late.runs, told, gone] }]);
+    show([{ ...late, runs: [...late.runs, told, gone, already] }]);
     expect(screen.queryByText(/Couldn’t/)).toBeNull();
 
     press(`Show what it did: ${LATE}`);
@@ -240,6 +251,7 @@ describe("switching everything off, and the record", () => {
       "Dec 5Didn’t email Marsh Bakery about INV-0038, because the daily limit was reached.",
       "Dec 4Told Marsh Bakery about a timer on INV-0038.",
       "Dec 3Emailed about something since deleted.",
+      "Dec 2Didn’t email Marsh Bakery about INV-0038, because another automation had already sent it that day.",
     ]);
     expect(button(`Hide what it did: ${LATE}`).getAttribute("aria-expanded")).toBe("true");
   });

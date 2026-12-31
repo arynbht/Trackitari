@@ -15,7 +15,7 @@ export type Chore = { action: string; kind: string; named: Named | null };
 
 export type PastRun = Chore & {
   id: string;
-  /** "done", "failed" or "over_limit". */
+  /** "done", "nothing_to_do" (another rule already had), "failed" or "over_limit". */
   outcome: string;
   reason: string;
   /** The person's own day. */

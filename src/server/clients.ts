@@ -27,7 +27,8 @@ export async function listClients(tx: Db, member: Member): Promise<ClientSummary
     .from(clients)
     .where(eq(clients.workspaceId, member.workspaceId))
     .orderBy(asc(clients.name));
-  const unbilled = new Map((await unbilledByClient(tx, member.workspaceId)).map((row) => [row.clientId, row.cents]));
+  const waiting = member.canManage ? await unbilledByClient(tx, member.workspaceId) : [];
+  const unbilled = new Map(waiting.map((row) => [row.clientId, row.cents]));
   const open = await openBalances(tx, member.workspaceId);
   const counts = await openProjectCounts(tx, member.workspaceId);
   return rows.map(({ archivedAt, ...client }) => ({

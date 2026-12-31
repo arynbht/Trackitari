@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { asUser } from "@/db/client";
-import { formatMoney } from "@/domain/money";
+import { CURRENCIES, formatMoney } from "@/domain/money";
 import { env } from "@/server/env";
 import { requireMember, type Member } from "@/server/member";
 import { takesCards } from "@/server/stripe";
@@ -76,5 +76,5 @@ const timeZones = () => ["UTC", ...Intl.supportedValuesOf("timeZone")];
 
 function currencies() {
   const names = new Intl.DisplayNames("en-US", { type: "currency" });
-  return Intl.supportedValuesOf("currency").map((code) => ({ code, name: names.of(code) ?? code }));
+  return CURRENCIES.map((code) => ({ code, name: names.of(code) ?? code }));
 }

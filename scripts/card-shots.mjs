@@ -56,6 +56,7 @@ try {
   const examples = [
     ["client", "clients", 'a[href^="/clients/"]'],
     ["invoice", "money", 'li a[href^="/money/"]:not([href$="/close"])'],
+    ["estimate", "money/estimates", 'a[href^="/money/estimates/"]'],
   ];
   for (const [size, viewport] of [
     ["desktop", { width: 1366, height: 820 }],

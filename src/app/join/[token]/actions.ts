@@ -8,6 +8,7 @@ import { messageFrom } from "@/server/action";
 import { env } from "@/server/env";
 import { acceptInvite, TOKEN } from "@/server/join";
 import { currentUserId, WORKSPACE_COOKIE } from "@/server/member";
+import { logFailure } from "@/server/log";
 
 const A_YEAR = 365 * 24 * 60 * 60;
 
@@ -24,7 +25,7 @@ export async function join(token: string, _: string | null, form: FormData): Pro
   } catch (error) {
     const message = messageFrom(error);
     if (message) return `${message} It may be used, too old, or for another address. Ask for a new one.`;
-    console.error("Joining failed", error);
+    logFailure("Joining failed", error);
     return "That didn't work. Try again.";
   }
   (await cookies()).set(WORKSPACE_COOKIE, workspace, {

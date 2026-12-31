@@ -3,8 +3,9 @@ import { instantAt } from "./time";
 
 export type Meeting = { id: string; title: string; start: Date; end: Date };
 
-/** A meeting repeated every day for this many days is as far as the reader will count. */
-const MOST_REPEATS = 366 * 20;
+/** One calendar may have this many events and repeats in all. Counting them holds up everyone else. */
+const MOST_REPEATS = 50_000;
+const TOO_MANY = "The calendar has too many repeating meetings";
 
 /**
  * The timed meetings of a calendar that start between two moments, with repeating ones written out.
@@ -16,6 +17,7 @@ export function meetingsIn(ics: string, from: Date, to: Date, timezone: string):
   const events = calendar.getAllSubcomponents("vevent").map((part) => new ICAL.Event(part));
   const moved = events.filter((event) => event.isRecurrenceException());
   const meetings: Meeting[] = [];
+  let counted = events.length;
 
   const add = (event: ICAL.Event, startsAt: ICAL.Time, endsAt: ICAL.Time, id: string) => {
     const start = instantOf(startsAt, timezone);
@@ -33,7 +35,8 @@ export function meetingsIn(ics: string, from: Date, to: Date, timezone: string):
     }
     for (const change of moved.filter((other) => other.uid === event.uid)) event.relateException(change);
     const repeats = event.iterator();
-    for (let count = 0; count < MOST_REPEATS; count++) {
+    for (;;) {
+      if (++counted > MOST_REPEATS) throw new Error(TOO_MANY);
       const next = repeats.next();
       if (!next || instantOf(next, timezone) >= to) break;
       const { item, startDate, endDate } = event.getOccurrenceDetails(next);

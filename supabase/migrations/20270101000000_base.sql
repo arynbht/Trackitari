@@ -36,7 +36,10 @@ create table public.profiles (
 create table public.workspaces (
   id uuid primary key default gen_random_uuid(),
   name text not null check (length(trim(name)) between 1 and 120),
-  currency char(3) not null default 'USD' check (currency ~ '^[A-Z]{3}$'),
+  -- Money is kept in hundredths, so only currencies that have hundredths fit.
+  currency char(3) not null default 'USD' check (currency ~ '^[A-Z]{3}$' and currency not in (
+    'BHD', 'BIF', 'CLF', 'CLP', 'DJF', 'GNF', 'IQD', 'ISK', 'JOD', 'JPY', 'KMF', 'KRW', 'KWD', 'LYD', 'MGA', 'MRU', 'OMR', 'PYG',
+    'RWF', 'TND', 'UGX', 'UYI', 'UYW', 'VND', 'VUV', 'XAF', 'XOF', 'XPF')),
   timezone text not null default 'UTC',
   default_rate_cents bigint check (default_rate_cents >= 0),
   payment_terms_days integer not null default 30 check (payment_terms_days between 0 and 365),
@@ -180,11 +183,13 @@ create table public.time_entries (
     (minutes is null and started_at is not null and ended_at is null)
     or (minutes is not null and (started_at is null) = (ended_at is null))
   ),
-  constraint ends_after_start check (ended_at is null or ended_at > started_at)
+  constraint ends_after_start check (ended_at is null or ended_at > started_at),
+  unique (id, workspace_id)
 );
 create unique index one_running_timer on public.time_entries (user_id) where minutes is null;
 create index time_entries_day on public.time_entries (workspace_id, work_date, user_id);
 create index time_entries_project on public.time_entries (project_id, work_date);
+create index time_entries_person on public.time_entries (user_id, workspace_id);
 
 create table public.repos (
   id uuid primary key default gen_random_uuid(),
@@ -314,7 +319,8 @@ create table public.expenses (
   billable boolean not null default true,
   receipt_path text,
   created_at timestamptz not null default now(),
-  foreign key (project_id, workspace_id) references public.projects (id, workspace_id)
+  foreign key (project_id, workspace_id) references public.projects (id, workspace_id),
+  unique (id, workspace_id)
 );
 
 -- What an invoice bills. An hour or an expense sits on one live invoice at most.
@@ -322,11 +328,13 @@ create table public.billed_time (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null,
   invoice_id uuid not null,
-  time_entry_id uuid not null references public.time_entries (id) on delete restrict,
+  time_entry_id uuid not null,
   -- The line that charges for it. Taking the line off a draft lets it go.
   line_id uuid references public.invoice_lines (id) on delete cascade,
   released_at timestamptz,
-  foreign key (invoice_id, workspace_id) references public.invoices (id, workspace_id) on delete cascade
+  foreign key (invoice_id, workspace_id) references public.invoices (id, workspace_id) on delete cascade,
+  -- Only this workspace's own hours can be billed here.
+  foreign key (time_entry_id, workspace_id) references public.time_entries (id, workspace_id) on delete restrict
 );
 create unique index an_hour_is_billed_once on public.billed_time (time_entry_id) where released_at is null;
 create index billed_time_invoice on public.billed_time (invoice_id);
@@ -335,11 +343,12 @@ create table public.billed_expenses (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null,
   invoice_id uuid not null,
-  expense_id uuid not null references public.expenses (id) on delete restrict,
+  expense_id uuid not null,
   -- The line that charges for it. Taking the line off a draft lets it go.
   line_id uuid references public.invoice_lines (id) on delete cascade,
   released_at timestamptz,
-  foreign key (invoice_id, workspace_id) references public.invoices (id, workspace_id) on delete cascade
+  foreign key (invoice_id, workspace_id) references public.invoices (id, workspace_id) on delete cascade,
+  foreign key (expense_id, workspace_id) references public.expenses (id, workspace_id) on delete restrict
 );
 create unique index an_expense_is_billed_once on public.billed_expenses (expense_id) where released_at is null;
 
@@ -553,6 +562,8 @@ create trigger lock_sent before update or delete on public.invoices
 create function private.lock_sent_lines() returns trigger language plpgsql set search_path = '' as $$
 declare target uuid := case when tg_op = 'DELETE' then old.invoice_id else new.invoice_id end;
 begin
+  -- Held until this change is saved, so an invoice can't be sent between the check and the change.
+  perform 1 from public.invoices i where i.id = target for no key update;
   if exists (select 1 from public.invoices i where i.id = target and i.sent_at is not null)
     or (tg_op = 'UPDATE' and old.invoice_id <> new.invoice_id) then
     raise exception 'The lines of a sent invoice can''t be changed.' using errcode = 'P0001';
@@ -567,7 +578,11 @@ create function private.lock_billed() returns trigger language plpgsql set searc
 declare inv public.invoices;
 begin
   select * into inv from public.invoices i
-    where i.id = case when tg_op = 'DELETE' then old.invoice_id else new.invoice_id end;
+    where i.id = case when tg_op = 'DELETE' then old.invoice_id else new.invoice_id end
+    for no key update;
+  if tg_op = 'UPDATE' and new.released_at is distinct from old.released_at and inv.voided_at is null then
+    raise exception 'Time and expenses stay on an invoice until it is void.' using errcode = 'P0001';
+  end if;
   if inv.sent_at is null then
     return case when tg_op = 'DELETE' then old else new end;
   end if;
@@ -645,6 +660,7 @@ create trigger lock_sent before update or delete on public.estimates
 create function private.lock_sent_estimate_lines() returns trigger language plpgsql set search_path = '' as $$
 declare target uuid := case when tg_op = 'DELETE' then old.estimate_id else new.estimate_id end;
 begin
+  perform 1 from public.estimates e where e.id = target for no key update;
   if exists (select 1 from public.estimates e where e.id = target and e.sent_at is not null)
     or (tg_op = 'UPDATE' and old.estimate_id <> new.estimate_id) then
     raise exception 'The lines of a sent estimate can''t be changed.' using errcode = 'P0001';
@@ -653,6 +669,41 @@ begin
 end $$;
 create trigger lock_sent before insert or update or delete on public.estimate_lines
   for each row execute function private.lock_sent_estimate_lines();
+
+-- A row stays in the workspace, and with the person, it was made for. Without this, someone who runs a
+-- workspace of their own could take a row there, change it by their own rules, and bring it back.
+create function private.stay_put() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if to_jsonb(new) ->> 'workspace_id' is distinct from to_jsonb(old) ->> 'workspace_id'
+    or to_jsonb(new) ->> 'user_id' is distinct from to_jsonb(old) ->> 'user_id' then
+    raise exception 'That can''t be moved to another workspace or person.' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+do $$
+declare t text;
+begin
+  for t in select table_name from information_schema.columns
+    where table_schema = 'public' and column_name = 'workspace_id'
+      and table_name in (select tablename from pg_tables where schemaname = 'public') loop
+    execute format('create trigger a_stay_put before update on public.%I
+      for each row execute function private.stay_put()', t);
+  end loop;
+end $$;
+
+-- A time zone nobody has heard of would stop every job that works out what day it is.
+create function private.known_timezone() returns trigger language plpgsql
+security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from pg_catalog.pg_timezone_names z where z.name = new.timezone) then
+    raise exception 'Choose a time zone from the list.' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+create trigger known_timezone before insert or update of timezone on public.workspaces
+  for each row when (new.timezone <> 'UTC') execute function private.known_timezone();
+create trigger known_timezone before insert or update of timezone on public.profiles
+  for each row when (new.timezone <> 'UTC') execute function private.known_timezone();
 
 -- One counter per workspace, taken under a row lock: two people can't get the same number.
 create function public.take_invoice_number(ws uuid) returns text
@@ -760,6 +811,28 @@ language sql stable security definer set search_path = '' as $$
     and l.revoked_at is null and l.expires_at > private.now()
 $$;
 
+-- Someone who left still has a name beside the hours they logged for the people who run the workspace.
+create function private.worked_for_me(other uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.time_entries t
+    join public.memberships mine using (workspace_id)
+    where t.user_id = other and mine.user_id = (select auth.uid()) and mine.role <> 'member'
+  )
+$$;
+create function private.works_here(ws uuid, person uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.memberships m where m.workspace_id = ws and m.user_id = person)
+$$;
+
+-- How many emails a workspace has had sent today. Only the server reads or writes it.
+create table public.mail_counts (
+  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  day date not null,
+  sent integer not null default 0,
+  primary key (workspace_id, day)
+);
+
 -- Row level security -------------------------------------------------------------------
 
 do $$
@@ -772,6 +845,7 @@ begin
     execute format('grant all on public.%I to service_role', t);
   end loop;
 end $$;
+revoke insert, update, delete on public.mail_counts from authenticated;
 revoke insert, update, delete on public.audit_log from authenticated;
 revoke insert, delete on public.workspaces from authenticated;
 revoke update on public.workspaces from authenticated;
@@ -780,7 +854,8 @@ grant update (name, currency, timezone, default_rate_cents, payment_terms_days, 
 revoke insert, delete on public.profiles from authenticated;
 revoke update on public.profiles from authenticated;
 grant update (name, timezone, github_login) on public.profiles to authenticated;
-revoke insert on public.memberships from authenticated;
+revoke insert, update on public.memberships from authenticated;
+grant update (role) on public.memberships to authenticated;
 revoke update, delete on public.payments from authenticated;
 revoke update, delete on public.automation_runs from authenticated;
 grant select on public.invoice_totals to authenticated, anon, service_role;
@@ -791,11 +866,12 @@ grant execute on function public.create_workspace(text, text), public.accept_inv
   public.take_invoice_number(uuid) to authenticated, service_role;
 revoke execute on all functions in schema private from public;
 grant execute on function private.role_in(uuid), private.is_member(uuid), private.can_manage(uuid),
-  private.is_owner(uuid), private.shares_workspace(uuid), private.link_client(), private.now(), private.today()
+  private.is_owner(uuid), private.shares_workspace(uuid), private.worked_for_me(uuid),
+  private.works_here(uuid, uuid), private.link_client(), private.now(), private.today()
   to authenticated, anon, service_role;
 
 create policy "me and my teammates" on public.profiles for select to authenticated
-  using (id = (select auth.uid()) or private.shares_workspace(id));
+  using (id = (select auth.uid()) or private.shares_workspace(id) or private.worked_for_me(id));
 create policy "my own profile" on public.profiles for update to authenticated
   using (id = (select auth.uid())) with check (id = (select auth.uid()));
 
@@ -830,7 +906,7 @@ begin
   -- What a person records is theirs. Owners and managers see and fix everyone's.
   foreach t in array array['time_entries', 'expenses'] loop
     execute format('create policy "mine, or I manage" on public.%I for select to authenticated using (private.is_member(workspace_id) and (user_id = (select auth.uid()) or private.can_manage(workspace_id)))', t);
-    execute format('create policy "I add mine" on public.%I for insert to authenticated with check (private.is_member(workspace_id) and (user_id = (select auth.uid()) or private.can_manage(workspace_id)))', t);
+    execute format('create policy "I add mine" on public.%I for insert to authenticated with check (private.is_member(workspace_id) and (user_id = (select auth.uid()) or private.can_manage(workspace_id) and private.works_here(workspace_id, user_id)))', t);
     execute format('create policy "I change mine" on public.%I for update to authenticated using (private.is_member(workspace_id) and (user_id = (select auth.uid()) or private.can_manage(workspace_id))) with check (private.is_member(workspace_id) and (user_id = (select auth.uid()) or private.can_manage(workspace_id)))', t);
     execute format('create policy "I delete mine" on public.%I for delete to authenticated using (private.is_member(workspace_id) and (user_id = (select auth.uid()) or private.can_manage(workspace_id)))', t);
   end loop;

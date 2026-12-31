@@ -7,6 +7,7 @@ import { reachableRepos, tokenFor } from "@/server/github/api";
 import { STATE_COOKIE } from "@/server/github/state";
 import { catchUp, connectRepos } from "@/server/github/sync";
 import { requireMember } from "@/server/member";
+import { logFailure } from "@/server/log";
 
 /** Where GitHub sends someone back. Asks GitHub what they can reach, and connects those repositories. */
 export async function GET(request: NextRequest): Promise<void> {
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest): Promise<void> {
     await asService((tx) => connectRepos(tx, member.workspaceId, reachable));
     await catchUp(member.workspaceId, now());
   } catch (error) {
-    console.error("Connecting GitHub failed", error);
+    logFailure("Connecting GitHub failed", error);
     redirect("/connections?github=failed");
   }
   redirect("/connections?github=connected");

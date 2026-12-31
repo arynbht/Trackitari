@@ -10,8 +10,9 @@ import { Dialog } from "@/ui/dialog";
 import { Empty, Problem } from "@/ui/notice";
 import { useAction } from "@/ui/use-action";
 import { setAutomation, switchAllOff } from "./actions";
-import { AutomationDialog, choreWords, type Terms } from "./automation-dialog";
+import { AutomationDialog, type Terms } from "./automation-dialog";
 import styles from "./automations.module.css";
+import { choreWords } from "./chore-words";
 
 type Props = { rules: AutomationRow[]; currency: string };
 /** What the window was opened for: a rule to change, or where a new one starts from. */
@@ -120,7 +121,8 @@ function Row({ rule, currency, onChange }: { rule: AutomationRow; currency: stri
         aria-label={sentence}
         className={styles.switch}
         disabled={busy}
-        onClick={() => run(() => setAutomation({ id, enabled: !enabled }))}
+        // Off is at once. On goes through what it would do now, which may have changed since it was saved.
+        onClick={() => (enabled ? run(() => setAutomation({ id, enabled: false })) : onChange())}
       >
         <i />
         <span aria-hidden>{enabled ? "On" : "Off"}</span>
@@ -160,6 +162,7 @@ function LastDone({ run }: { run?: PastRun }) {
   if (!run) return <span>Hasn’t done anything yet</span>;
   const { brief, todo } = choreWords(run);
   const date = formatDate(run.date);
+  if (run.outcome === "nothing_to_do") return <span>Another automation had already sent it, {date}</span>;
   if (run.outcome === "failed") {
     return (
       <span className={styles.failed}>
@@ -178,6 +181,8 @@ function howItWent(run: PastRun): string {
   const { did, todo } = choreWords(run);
   if (run.outcome === "done") return `${did}.`;
   if (run.outcome === "failed") return `Couldn’t ${todo}. ${run.reason}`;
+  if (run.outcome === "nothing_to_do")
+    return `Didn’t ${todo}, because another automation had already sent it that day.`;
   return `Didn’t ${todo}, because the daily limit was reached.`;
 }
 

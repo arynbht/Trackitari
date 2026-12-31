@@ -5,6 +5,9 @@ import { embeddedDatabase } from "@/db/demo/embedded";
 import * as t from "@/db/schema";
 import type { Member } from "@/server/member";
 
+/** Whether tests run on Supabase itself, which can take several connections at once. */
+export const onSupabase = !!process.env.TEST_DATABASE_URL;
+
 /**
  * A real Postgres with the real migrations, in memory. Make one per test file. To try the rules on
  * Supabase itself, run `supabase db reset` and set TEST_DATABASE_URL to the local database.

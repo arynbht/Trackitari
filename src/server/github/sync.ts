@@ -5,6 +5,7 @@ import { repos } from "@/db/schema";
 import { recordEvents, suggestDays } from "../activity";
 import { peopleOf } from "../people";
 import { commitsSince, type PushedCommit, type Reachable } from "./api";
+import { logFailure } from "../log";
 
 const TWO_WEEKS = 14 * 24 * 60 * 60_000;
 const AN_HOUR = 60 * 60_000;
@@ -109,7 +110,7 @@ export async function catchUp(workspaceId: string, now: Date): Promise<{ checked
         await tx.update(repos).set({ lastSyncedAt: now }).where(eq(repos.id, repo.id));
       });
     } catch (error) {
-      console.error(`Reading ${fullName} failed`, error);
+      logFailure(`Reading ${fullName} failed`, error);
       failed.push(fullName);
     }
   }

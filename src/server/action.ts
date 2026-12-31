@@ -3,6 +3,7 @@ import { refresh } from "next/cache";
 import type { z } from "zod";
 import { asUser, type Db } from "@/db/client";
 import { requireMember, type Member } from "./member";
+import { logFailure } from "./log";
 
 export type Result<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -52,7 +53,7 @@ export function memberAction<S extends z.ZodType, T>(
     } catch (error) {
       const message = messageFrom(error);
       if (!message) {
-        console.error("Action failed", error);
+        logFailure("Action failed", error);
         return { ok: false, error: "That didn't save. Nothing was changed. Try again." };
       }
       return { ok: false, error: message };

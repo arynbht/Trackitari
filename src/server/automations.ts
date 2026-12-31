@@ -175,7 +175,7 @@ async function doneKeys(tx: Db, workspaceId: string, automationId: string, subje
       and(
         eq(automationRuns.workspaceId, workspaceId),
         eq(automationRuns.automationId, automationId),
-        eq(automationRuns.outcome, "done"),
+        inArray(automationRuns.outcome, ["done", "nothing_to_do"]),
         eq(automationRuns.trial, false),
         inArray(
           automationRuns.subjectKey,
@@ -220,7 +220,8 @@ async function waiting(
   return { fresh: subjects.filter(({ key }) => !done.has(key)), left: await leftToday(tx, automation, now) };
 }
 
-type Perform = (tx: Db, subject: Subject) => Promise<void>;
+/** Resolves to "nothing_to_do" when somebody or something else had already done it. */
+type Perform = (tx: Db, subject: Subject) => Promise<void | "nothing_to_do">;
 type Run = Pick<typeof automationRuns.$inferInsert, "workspaceId" | "automationId" | "subjectKey" | "ranAt">;
 
 function reasonFor(error: unknown): string {
@@ -231,7 +232,7 @@ function reasonFor(error: unknown): string {
 
 /**
  * Claims the subject, then performs. A failure takes back the claim along with whatever `perform`
- * wrote, so it is tried again. False when it failed; null when another run had claimed it.
+ * wrote, so it is tried again. False when it failed; null when it was already done.
  */
 async function actOnce(tx: Db, run: Run, subject: Subject, perform: Perform): Promise<boolean | null> {
   try {
@@ -242,8 +243,10 @@ async function actOnce(tx: Db, run: Run, subject: Subject, perform: Perform): Pr
         .onConflictDoNothing()
         .returning({ id: automationRuns.id });
       if (!claimed.length) return null;
-      await perform(attempt, subject);
-      return true;
+      if ((await perform(attempt, subject)) !== "nothing_to_do") return true;
+      const [{ id } = { id: "" }] = claimed;
+      await attempt.update(automationRuns).set({ outcome: "nothing_to_do" }).where(eq(automationRuns.id, id));
+      return null;
     });
   } catch (error) {
     const reason = reasonFor(error);

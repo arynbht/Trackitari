@@ -11,7 +11,7 @@ import { openProjects } from "./time";
 const A_DAY = 24 * 60 * 60_000;
 const BACK = 14 * A_DAY;
 const AHEAD = 7 * A_DAY;
-const LARGEST = 10_000_000;
+const LARGEST = 5_000_000;
 
 /** Only these are ever read, so a pasted address can't point the server at something private. */
 const HOSTS = ["calendar.google.com", "outlook.live.com", "outlook.office.com", "outlook.office365.com"];
@@ -130,7 +130,8 @@ export async function syncCalendar(member: Member, now: Date): Promise<boolean> 
   const [feed] = await asService((tx) => tx.select({ url: calendarFeeds.url }).from(calendarFeeds).where(mine));
   if (!feed) return true;
   try {
-    const ics = await download(feed.url);
+    // Checked again, because a person can write to their own row without going through the app.
+    const ics = await download(feedAddress(feed.url));
     await asService(async (tx) => {
       await takeMeetings(tx, member, ics, now);
       await tx.update(calendarFeeds).set({ lastSyncedAt: now, problem: "" }).where(mine);

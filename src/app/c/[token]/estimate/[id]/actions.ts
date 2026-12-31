@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { messageFrom } from "@/server/action";
 import { answerEstimate } from "@/server/client-page";
+import { logFailure } from "@/server/log";
 
 /** Returns what went wrong, or null. The link is checked by the database. */
 export async function answer(token: string, id: string, _: string | null, form: FormData): Promise<string | null> {
@@ -13,7 +14,7 @@ export async function answer(token: string, id: string, _: string | null, form: 
     await answerEstimate(token, id, said.data === "yes");
   } catch (error) {
     const message = messageFrom(error);
-    if (!message) console.error("Answering an estimate failed", error);
+    if (!message) logFailure("Answering an estimate failed", error);
     return message ?? "That didn't work. Try again.";
   }
   refresh();

@@ -50,7 +50,8 @@ export async function clientOf(tx: Db, member: Member, clientId: string): Promis
     })
     .from(clients)
     .where(and(eq(clients.id, clientId), eq(clients.workspaceId, member.workspaceId)));
-  return client ?? null;
+  if (!client) return null;
+  return member.canManage ? client : { ...client, email: "", address: "", rateCents: null };
 }
 
 /** A client's projects by name, archived ones included. */
@@ -72,6 +73,7 @@ export async function projectsOf(tx: Db, member: Member, clientId: string): Prom
   return rows.map(({ archivedAt, ...project }) => ({
     ...project,
     minutes: time.get(project.id)?.minutes ?? 0,
+    rateCents: member.canManage ? project.rateCents : null,
     unbilledCents: member.canManage ? (time.get(project.id)?.unbilledCents ?? 0) : null,
     repos: linked.get(project.id) ?? [],
     archived: archivedAt !== null,

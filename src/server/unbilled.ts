@@ -6,10 +6,10 @@ import { daysBetween } from "@/domain/time";
 
 export type Unbilled = { clientId: string; clientName: string; color: string; minutes: number; cents: number };
 
-/** A team member's hours are billed once someone has approved them. Owners and managers answer for their own. */
-export const isApproved = sql`(${timeEntries.approvedAt} is not null or not exists (
+/** Hours are billed once someone has approved them. Owners and managers, while they are that, answer for their own. */
+export const isApproved = sql`(${timeEntries.approvedAt} is not null or exists (
   select 1 from public.memberships m
-  where m.workspace_id = ${timeEntries.workspaceId} and m.user_id = ${timeEntries.userId} and m.role = 'member'
+  where m.workspace_id = ${timeEntries.workspaceId} and m.user_id = ${timeEntries.userId} and m.role <> 'member'
 ))`;
 
 /** What can be billed now, by client: finished billable time and expenses on no live invoice. The largest first. */

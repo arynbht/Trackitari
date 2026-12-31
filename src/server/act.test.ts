@@ -102,6 +102,32 @@ describe("a reminder", () => {
     expect(await set.outcomes()).toEqual(["done"]);
   });
 
+  test("another rule already sent that day is left alone, that night and the next", async () => {
+    const set = await setUp(LATE);
+    await lateInvoice(set);
+    const second = {
+      workspaceId: set.ws.id,
+      name: "Second",
+      trigger: LATE.trigger,
+      action: LATE.action,
+      enabled: true,
+    };
+    const conditions = [{ field: LATE.field, is: "at_least", value: 7 }];
+    const [rule] = await d.as(set.ws.owner, (tx) =>
+      tx
+        .insert(automations)
+        .values({ ...second, conditions })
+        .returning(),
+    );
+    const runSecond = (now: Date) =>
+      d.asServer(async (tx) => runAutomation(tx, rule!, await peopleOf(tx, set.ws.id), now));
+    await set.run();
+    await runSecond(NOW);
+    await runSecond(A_WEEK_LATER);
+    expect(mails()).toHaveLength(1);
+    expect((await set.outcomes()).sort()).toEqual(["done", "nothing_to_do"]);
+  });
+
   test("that isn't accepted is tried again the next night", async () => {
     const set = await setUp(LATE);
     await lateInvoice(set);

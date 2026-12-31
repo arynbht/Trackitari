@@ -1,5 +1,6 @@
 .links {
   display: flex;
+  flex-shrink: 0;
   gap: 22px;
   white-space: nowrap;
 }
