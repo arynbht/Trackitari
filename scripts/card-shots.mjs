@@ -45,7 +45,18 @@ let browser;
 try {
   const base = await address();
   browser = await chromium.launch();
-  const pages = ["today", "time", "clients", "money", "reports", "settings", "team", "automations", "import"];
+  const pages = ["today", "time", "clients", "money", "reports", "settings", "team", "automations", "import"].concat([
+    "connections",
+    "money/close",
+    "money/estimates",
+    "money/repeating",
+    "money/expenses",
+  ]);
+  // One example of each page that needs an id: the list it is opened from, and the first link to follow there.
+  const examples = [
+    ["client", "clients", 'a[href^="/clients/"]'],
+    ["invoice", "money", 'li a[href^="/money/"]:not([href$="/close"])'],
+  ];
   for (const [size, viewport] of [
     ["desktop", { width: 1366, height: 820 }],
     ["phone", { width: 390, height: 844 }],
@@ -53,14 +64,13 @@ try {
     const page = await browser.newPage({ viewport });
     for (const name of pages) {
       await page.goto(`${base}/${name}`, { waitUntil: "networkidle" });
-      await page.screenshot({ path: `${out}/${name}-${size}.png`, fullPage: size === "phone" });
+      await page.screenshot({ path: `${out}/${name.replace("/", "-")}-${size}.png`, fullPage: size === "phone" });
     }
-    const client = await page.goto(`${base}/clients`).then(() => page.locator('a[href^="/clients/"]').first());
-    if (await client.count()) {
-      await client.click();
-      await page.waitForURL(/\/clients\/.+/, { timeout: 15_000 }).catch(() => {});
-      await page.waitForLoadState("networkidle");
-      await page.screenshot({ path: `${out}/client-${size}.png`, fullPage: size === "phone" });
+    for (const [name, list, link] of examples) {
+      await page.goto(`${base}/${list}`);
+      const href = await page.locator(link).first().getAttribute("href", { timeout: 15_000 });
+      await page.goto(`${base}${href}`, { waitUntil: "networkidle" });
+      await page.screenshot({ path: `${out}/${name}-${size}.png`, fullPage: size === "phone" });
     }
     await page.close();
   }
