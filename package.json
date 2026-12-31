@@ -20,6 +20,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "deadcode": "knip",
+    "shots": "node scripts/card-shots.mjs",
+    "full": "pnpm build && pnpm e2e --trace off",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm deadcode"
   },
   "dependencies": {

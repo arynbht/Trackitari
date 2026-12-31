@@ -1,0 +1,644 @@
+{
+  "date": "2026-12-31",
+  "budget": {
+    "linesPerRun": 1500,
+    "cardsPerRun": 5,
+    "minutesPerDay": 45
+  },
+  "riskPaths": {
+    "auth": [
+      "**/auth/**",
+      "**/oauth/**",
+      "**/auth.*",
+      "**/auth-*",
+      "**/auth_*",
+      "**/*.auth.*",
+      "**/*-auth.*",
+      "**/*_auth.*",
+      "**/oauth.*"
+    ],
+    "personalData": [
+      "**/pii/**",
+      "**/personal-data/**",
+      "**/privacy/**"
+    ],
+    "migrations": [
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql"
+    ],
+    "contracts": [
+      "**/contracts/**",
+      "**/*.proto",
+      "**/openapi.*",
+      "**/*.graphql"
+    ],
+    "ciAgentConfig": [
+      ".github/**",
+      ".claude/**",
+      "**/CLAUDE.md",
+      "**/AGENTS.md",
+      "operatari.json"
+    ],
+    "dependencies": [
+      "**/package.json",
+      "**/pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "pnpm-workspace.yaml",
+      "**/.npmrc",
+      "**/requirements*.txt",
+      "**/pyproject.toml",
+      "**/poetry.lock",
+      "**/uv.lock",
+      "**/go.mod",
+      "**/go.sum",
+      "**/Cargo.toml",
+      "**/Cargo.lock",
+      "**/Gemfile",
+      "**/Gemfile.lock"
+    ]
+  },
+  "cards": [
+    {
+      "id": "T-0001",
+      "title": "feat(time): show a week as a grid of projects and days",
+      "why": "The Time page is empty. A person needs to see a whole week at once, project by project, find the day that is wrong, and fix it there. The numbers must be the same ones Today shows.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/app/(app)/time/page.tsx",
+        "src/app/(app)/time/week-grid.tsx",
+        "src/app/(app)/time/week-grid.module.css",
+        "src/app/(app)/time/week-grid.test.tsx",
+        "src/domain/week.ts",
+        "src/domain/week.test.ts"
+      ],
+      "creates": [
+        "src/app/(app)/time/week-grid.tsx",
+        "src/app/(app)/time/week-grid.module.css",
+        "src/app/(app)/time/week-grid.test.tsx",
+        "src/domain/week.ts",
+        "src/domain/week.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`weekGrid(days: DayBlocks[])` returns one row per project that has logged time, with minutes per day, a row total and the row's cents, sorted by client then project, plus day totals and a grand total. Suggested and planned blocks are not counted.",
+          "check": "`pnpm vitest run src/domain/week.test.ts`"
+        },
+        {
+          "text": "The grid is a real `<table>` with row and column headers. Each cell with time is a button named like \"Harbor Dental, Online booking, Monday, 3:00\", and each empty past or present cell is a button to add time that day.",
+          "check": "`pnpm vitest run \"src/app/(app)/time/week-grid.test.tsx\"`"
+        },
+        {
+          "text": "A cell with one entry opens `EntryDialog` on that entry; a cell with several lists them (note, clock times, length) and each opens the dialog; an empty cell opens it as `{ kind: \"new\", date }`.",
+          "check": "`pnpm vitest run \"src/app/(app)/time/week-grid.test.tsx\"`"
+        },
+        {
+          "text": "`/time?week=2026-12-07` shows that week, with links named \"Previous week\" and \"Next week\"; a bad or future week falls back to this week. The headline reads like \"19:01 this week, worth $2,043.08.\"",
+          "check": "`pnpm vitest run src/domain/week.test.ts` covers `weekFrom(param, today)`; `pnpm build` passes"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`src/app/(app)/today/**` and `src/app/(app)/_time/**`: use them, do not change them.",
+        "Invoices, payments and anything under `/money`.",
+        "`src/db/demo/sample.ts`: the sample workspace already has the data these pages need."
+      ],
+      "constraints": [
+        "The page is a server component that starts with `requireMember()`, loads through one `asUser(member.userId, (tx) => …)` and passes plain data to small client parts, the way `src/app/(app)/today/page.tsx` does.",
+        "Look at `DESIGN.md` and at `src/app/(app)/today/*.module.css` before writing CSS. The page opens with `PageTop` and a headline that is a plain sentence with the one number that matters. Rows, not cards.",
+        "Component tests use `// @vitest-environment happy-dom` and `@testing-library/react`, call `cleanup` in `afterEach`, and mock the actions module with `vi.mock`.",
+        "Load the week with `daysOf(tx, member, monday, sunday, now())` from `src/server/days.ts`. Do not write a new query.",
+        "Each project row carries its client's colour as a small filled square before the name (`var(--${color})`). On a phone the table becomes one list per day, with the day as a heading: never a sideways scroll."
+      ],
+      "skills": [
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first",
+        "`docs/native-writing`: words people will read"
+      ],
+      "stopAndAsk": [],
+      "lines": 290,
+      "ui": true
+    },
+    {
+      "id": "T-0002",
+      "title": "feat(clients): list clients and add one",
+      "why": "The Clients page is empty, and without a client nobody can log time. The list should say who owes what and what is waiting to be billed, because that is why someone opens it.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/app/(app)/clients/page.tsx",
+        "src/app/(app)/clients/client-list.tsx",
+        "src/app/(app)/clients/client-dialog.tsx",
+        "src/app/(app)/clients/clients.module.css",
+        "src/app/(app)/clients/client-list.test.tsx",
+        "src/app/(app)/clients/actions.ts",
+        "src/server/clients.ts",
+        "src/server/clients.test.ts"
+      ],
+      "creates": [
+        "src/app/(app)/clients/client-list.tsx",
+        "src/app/(app)/clients/client-dialog.tsx",
+        "src/app/(app)/clients/clients.module.css",
+        "src/app/(app)/clients/client-list.test.tsx",
+        "src/app/(app)/clients/actions.ts",
+        "src/server/clients.ts",
+        "src/server/clients.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`listClients(tx, member)` returns each client with its unbilled cents, open balance cents (from `invoice_totals`, sent and not void), overdue flag, project count and archived flag; two hours and two invoices never multiply each other.",
+          "check": "`pnpm vitest run src/server/clients.test.ts`"
+        },
+        {
+          "text": "`saveClient(tx, member, input)` adds or changes a client: name, email, address, colour, hourly rate and payment days. A second client with the same name is refused as \"You already have a client called …\". A member (not a manager) can't save one.",
+          "check": "`pnpm vitest run src/server/clients.test.ts`"
+        },
+        {
+          "text": "Adding a client also makes its first project, named by the person or \"General\", in the same transaction, so time can be logged at once.",
+          "check": "`pnpm vitest run src/server/clients.test.ts`"
+        },
+        {
+          "text": "The list shows each client's colour, name (a link to `/clients/<id>`), unbilled and owed amounts; archived clients are behind a \"Show archived\" button; with no clients it shows `Empty` with \"Add your first client\". Only a manager sees the add button.",
+          "check": "`pnpm vitest run \"src/app/(app)/clients/client-list.test.tsx\"`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`src/app/(app)/today/**` and `src/app/(app)/_time/**`: use them, do not change them.",
+        "Invoices, payments and anything under `/money`.",
+        "`src/db/demo/sample.ts`: the sample workspace already has the data these pages need."
+      ],
+      "constraints": [
+        "The page is a server component that starts with `requireMember()`, loads through one `asUser(member.userId, (tx) => …)` and passes plain data to small client parts, the way `src/app/(app)/today/page.tsx` does.",
+        "Look at `DESIGN.md` and at `src/app/(app)/today/*.module.css` before writing CSS. The page opens with `PageTop` and a headline that is a plain sentence with the one number that matters. Rows, not cards.",
+        "Component tests use `// @vitest-environment happy-dom` and `@testing-library/react`, call `cleanup` in `afterEach`, and mock the actions module with `vi.mock`.",
+        "Changes are `memberAction`s in `actions.ts` that call `src/server/clients.ts`. Amounts typed by a person go through `parseMoney`.",
+        "`/clients/[id]` is built by T-0003. Link to it with a plain `<a>`-free `Link` whose `href` is typed `as Route` until that page exists."
+      ],
+      "skills": [
+        "`security/client-confidentiality`: what may be stored or sent to an AI",
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first"
+      ],
+      "stopAndAsk": [],
+      "lines": 300,
+      "ui": true,
+      "skipSkills": [
+        "security/security-and-hardening"
+      ]
+    },
+    {
+      "id": "T-0003",
+      "title": "feat(clients): one client's page, with its projects",
+      "why": "Rates, budgets and repositories live on projects, and there is nowhere to see or change them. This page is where a client is looked after.",
+      "priority": "must",
+      "dependsOn": [
+        "T-0002"
+      ],
+      "files": [
+        "src/app/(app)/clients/[id]/page.tsx",
+        "src/app/(app)/clients/[id]/project-rows.tsx",
+        "src/app/(app)/clients/[id]/project-dialog.tsx",
+        "src/app/(app)/clients/[id]/client.module.css",
+        "src/app/(app)/clients/[id]/project-rows.test.tsx",
+        "src/app/(app)/clients/[id]/actions.ts",
+        "src/server/projects.ts",
+        "src/server/projects.test.ts"
+      ],
+      "creates": [
+        "src/app/(app)/clients/[id]/page.tsx",
+        "src/app/(app)/clients/[id]/project-rows.tsx",
+        "src/app/(app)/clients/[id]/project-dialog.tsx",
+        "src/app/(app)/clients/[id]/client.module.css",
+        "src/app/(app)/clients/[id]/project-rows.test.tsx",
+        "src/app/(app)/clients/[id]/actions.ts",
+        "src/server/projects.ts",
+        "src/server/projects.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`projectsOf(tx, member, clientId)` returns each project with minutes logged, budget minutes, unbilled cents, its own rate or null, billable, linked repositories and archived flag. A client in another workspace is `notFound()` on the page.",
+          "check": "`pnpm vitest run src/server/projects.test.ts`"
+        },
+        {
+          "text": "`saveProject(tx, member, input)` adds or changes name, rate, budget in hours and billable. Changing a rate does not change time already logged, and the dialog says so.",
+          "check": "`pnpm vitest run src/server/projects.test.ts`"
+        },
+        {
+          "text": "`linkRepo(tx, member, projectId, fullName)` and `unlinkRepo` accept \"owner/name\" or a github.com address, refuse anything else in plain words, and refuse a repository already on another project.",
+          "check": "`pnpm vitest run src/server/projects.test.ts`"
+        },
+        {
+          "text": "A budget is a bar in the client's colour with words, such as \"31:15 of 40:00\"; past 100% it says how far over, in `--late`. Archiving hides a project from the time picker and can be undone.",
+          "check": "`pnpm vitest run \"src/app/(app)/clients/[id]/project-rows.test.tsx\"`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`src/app/(app)/today/**` and `src/app/(app)/_time/**`: use them, do not change them.",
+        "Invoices, payments and anything under `/money`.",
+        "`src/db/demo/sample.ts`: the sample workspace already has the data these pages need."
+      ],
+      "constraints": [
+        "The page is a server component that starts with `requireMember()`, loads through one `asUser(member.userId, (tx) => …)` and passes plain data to small client parts, the way `src/app/(app)/today/page.tsx` does.",
+        "Look at `DESIGN.md` and at `src/app/(app)/today/*.module.css` before writing CSS. The page opens with `PageTop` and a headline that is a plain sentence with the one number that matters. Rows, not cards.",
+        "Component tests use `// @vitest-environment happy-dom` and `@testing-library/react`, call `cleanup` in `afterEach`, and mock the actions module with `vi.mock`.",
+        "Reuse `ClientDialog` from `../client-dialog` to edit the client itself.",
+        "The headline is about this client, such as \"Harbor Dental has $2,340 to bill.\""
+      ],
+      "skills": [
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first"
+      ],
+      "stopAndAsk": [],
+      "lines": 300,
+      "ui": true,
+      "skipSkills": [
+        "security/client-confidentiality"
+      ]
+    },
+    {
+      "id": "T-0004",
+      "title": "feat(reports): hours and money for any period, by client, project or person",
+      "why": "An owner asks where the month went and what an hour really earns. The Reports page is empty.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/app/(app)/reports/page.tsx",
+        "src/app/(app)/reports/report-table.tsx",
+        "src/app/(app)/reports/reports.module.css",
+        "src/app/(app)/reports/report-table.test.tsx",
+        "src/app/(app)/reports/export/route.ts",
+        "src/server/reports.ts",
+        "src/server/reports.test.ts",
+        "src/domain/period.ts",
+        "src/domain/period.test.ts"
+      ],
+      "creates": [
+        "src/app/(app)/reports/report-table.tsx",
+        "src/app/(app)/reports/reports.module.css",
+        "src/app/(app)/reports/report-table.test.tsx",
+        "src/app/(app)/reports/export/route.ts",
+        "src/server/reports.ts",
+        "src/server/reports.test.ts",
+        "src/domain/period.ts",
+        "src/domain/period.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`periodFrom(name, today)` gives the first and last day of \"this-week\", \"last-week\", \"this-month\", \"last-month\", \"this-quarter\" and \"this-year\", right across a year end and a leap day.",
+          "check": "`pnpm vitest run src/domain/period.test.ts`"
+        },
+        {
+          "text": "`report(tx, member, { from, to, by })` groups finished time by client, project or person: minutes, billable minutes, earned cents, invoiced cents, and what an hour earned (earned over all minutes). A member gets only their own hours, by the database's rules.",
+          "check": "`pnpm vitest run src/server/reports.test.ts`"
+        },
+        {
+          "text": "The page has links for the period and the grouping, kept in the address (`?period=last-month&by=project`), and rows with a bar as long as the money, in the client's colour. The headline answers the period, such as \"$4,120 earned this month, $87 for every hour worked.\"",
+          "check": "`pnpm vitest run \"src/app/(app)/reports/report-table.test.tsx\"`"
+        },
+        {
+          "text": "`/reports/export` returns the same rows as CSV for the same address, with a cell that starts with =, +, - or @ made safe for a spreadsheet.",
+          "check": "`pnpm vitest run src/server/reports.test.ts` covers `toCsv`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`src/app/(app)/today/**` and `src/app/(app)/_time/**`: use them, do not change them.",
+        "Invoices, payments and anything under `/money`.",
+        "`src/db/demo/sample.ts`: the sample workspace already has the data these pages need."
+      ],
+      "constraints": [
+        "The page is a server component that starts with `requireMember()`, loads through one `asUser(member.userId, (tx) => …)` and passes plain data to small client parts, the way `src/app/(app)/today/page.tsx` does.",
+        "Look at `DESIGN.md` and at `src/app/(app)/today/*.module.css` before writing CSS. The page opens with `PageTop` and a headline that is a plain sentence with the one number that matters. Rows, not cards.",
+        "Component tests use `// @vitest-environment happy-dom` and `@testing-library/react`, call `cleanup` in `afterEach`, and mock the actions module with `vi.mock`."
+      ],
+      "skills": [
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first",
+        "`docs/native-writing`: words people will read"
+      ],
+      "stopAndAsk": [],
+      "lines": 300,
+      "ui": true,
+      "skipSkills": [
+        "data/safe-migrations"
+      ]
+    },
+    {
+      "id": "T-0005",
+      "title": "feat(import): read a spreadsheet of hours and say what is wrong with each row",
+      "why": "People arrive with years of hours in a spreadsheet. The old app imported half a file and stopped. First the reading: pure code, no database.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/domain/csv.ts",
+        "src/domain/csv.test.ts",
+        "src/domain/import-rows.ts",
+        "src/domain/import-rows.test.ts"
+      ],
+      "creates": [
+        "src/domain/csv.ts",
+        "src/domain/csv.test.ts",
+        "src/domain/import-rows.ts",
+        "src/domain/import-rows.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`parseCsv(text)` handles quoted cells, commas and line breaks inside quotes, doubled quotes, Windows line ends, a byte order mark, and semicolon or tab separated files.",
+          "check": "`pnpm vitest run src/domain/csv.test.ts`"
+        },
+        {
+          "text": "`guessColumns(header)` maps headings such as \"Date\", \"Client\", \"Project\", \"Task\", \"Description\", \"Hours\", \"Duration\", \"Start\", \"End\" to `date`, `client`, `project`, `note`, `length`, `start`, `end`, and leaves unknown ones out.",
+          "check": "`pnpm vitest run src/domain/import-rows.test.ts`"
+        },
+        {
+          "text": "`readRows(cells, columns, { dayFirst })` gives each row as `{ line, date, client, project, note, minutes, start }` or `{ line, problems: string[] }` in plain words (\"“32/13/2026” isn't a date\"). It reads 2026-12-09, 12/09/2026, Dec 9 2026, and lengths 1.5, 1:30, 90m, 1h 30m.",
+          "check": "`pnpm vitest run src/domain/import-rows.test.ts`"
+        },
+        {
+          "text": "`needsDayFirst(cells, columns)` returns \"yes\", \"no\" or \"ask\": ask when every date in the file could be read both ways.",
+          "check": "`pnpm vitest run src/domain/import-rows.test.ts`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`src/app/(app)/today/**` and `src/app/(app)/_time/**`: use them, do not change them.",
+        "Invoices, payments and anything under `/money`.",
+        "`src/db/demo/sample.ts`: the sample workspace already has the data these pages need."
+      ],
+      "constraints": [
+        "Pure functions in `src/domain`: no database, no framework, no clock.",
+        "Never guess silently: a row that can't be read is a problem with its line number, never a zero or today's date."
+      ],
+      "skills": [
+        "`testing/test-driven-development`: a failing test first"
+      ],
+      "stopAndAsk": [],
+      "lines": 300,
+      "skipSkills": [
+        "data/safe-migrations"
+      ]
+    },
+    {
+      "id": "T-0006",
+      "title": "feat(import): preview a file, bring it in all at once, and undo it",
+      "why": "With T-0005 a file can be read. Now a person can see what would come in, fix the names that don't match, and take it all back if it was the wrong file.",
+      "priority": "must",
+      "dependsOn": [
+        "T-0005"
+      ],
+      "files": [
+        "src/app/(app)/import/page.tsx",
+        "src/app/(app)/import/import-steps.tsx",
+        "src/app/(app)/import/import.module.css",
+        "src/app/(app)/import/import-steps.test.tsx",
+        "src/app/(app)/import/actions.ts",
+        "src/server/imports.ts",
+        "src/server/imports.test.ts"
+      ],
+      "creates": [
+        "src/app/(app)/import/import-steps.tsx",
+        "src/app/(app)/import/import.module.css",
+        "src/app/(app)/import/import-steps.test.tsx",
+        "src/app/(app)/import/actions.ts",
+        "src/server/imports.ts",
+        "src/server/imports.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`previewImport(tx, member, rows)` matches clients and projects by name without caring about case, and returns counts, the total minutes, the names it would create, and the rows already there (same day, project, minutes and note).",
+          "check": "`pnpm vitest run src/server/imports.test.ts`"
+        },
+        {
+          "text": "`runImport(tx, member, fileName, rows)` adds everything or nothing: one bad row in the middle leaves no rows, no clients and no import behind.",
+          "check": "`pnpm vitest run src/server/imports.test.ts`"
+        },
+        {
+          "text": "`undoImport(tx, member, id)` removes the import's hours and marks it undone. It refuses, naming how many, when some of those hours are on an invoice.",
+          "check": "`pnpm vitest run src/server/imports.test.ts`"
+        },
+        {
+          "text": "The page goes choose a file, check, bring in. The check step lists problem rows by line number, and the button says exactly what will happen: \"Bring in 214 rows, 312:30\". Past imports are listed with \"Undo\". Only managers can open it.",
+          "check": "`pnpm vitest run \"src/app/(app)/import/import-steps.test.tsx\"`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`src/app/(app)/today/**` and `src/app/(app)/_time/**`: use them, do not change them.",
+        "Invoices, payments and anything under `/money`.",
+        "`src/db/demo/sample.ts`: the sample workspace already has the data these pages need."
+      ],
+      "constraints": [
+        "The page is a server component that starts with `requireMember()`, loads through one `asUser(member.userId, (tx) => …)` and passes plain data to small client parts, the way `src/app/(app)/today/page.tsx` does.",
+        "Look at `DESIGN.md` and at `src/app/(app)/today/*.module.css` before writing CSS. The page opens with `PageTop` and a headline that is a plain sentence with the one number that matters. Rows, not cards.",
+        "Component tests use `// @vitest-environment happy-dom` and `@testing-library/react`, call `cleanup` in `afterEach`, and mock the actions module with `vi.mock`.",
+        "The file is read in the browser. The server parses the rows again with zod and never trusts a rate, a workspace or a user from the page. At most 5,000 rows."
+      ],
+      "skills": [
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first",
+        "`ux/flows-and-states`: empty, loading, error and done states"
+      ],
+      "stopAndAsk": [],
+      "lines": 300,
+      "ui": true
+    },
+    {
+      "id": "T-0007",
+      "title": "feat(activity): turn commits into suggested time",
+      "why": "The best part of Trackitari is seeing work nobody logged. Commits arrive as events; this turns a day of them into stretches a person can accept.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/domain/sessions.ts",
+        "src/domain/sessions.test.ts",
+        "src/server/activity.ts",
+        "src/server/activity.test.ts"
+      ],
+      "creates": [
+        "src/domain/sessions.ts",
+        "src/domain/sessions.test.ts",
+        "src/server/activity.ts",
+        "src/server/activity.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`sessionsFrom(events, taken, { gap: 90, lead: 30 })` groups commits on one project that are at most `gap` minutes apart into a stretch from `lead` minutes before the first commit to the last one, cuts away minutes in `taken` (time already logged), drops what is left under 10 minutes, and never lets two stretches overlap.",
+          "check": "`pnpm vitest run src/domain/sessions.test.ts`"
+        },
+        {
+          "text": "A stretch says what it is from: a label such as \"3 commits to harbor-booking\" and a note made from the commit titles, without prefixes like \"feat(x):\", merge commits or duplicates, at most 200 characters.",
+          "check": "`pnpm vitest run src/domain/sessions.test.ts`"
+        },
+        {
+          "text": "`recordEvents(tx, events)` saves events once however often they are sent, and `suggestDay(tx, member, date, now)` replaces that day's undecided suggestions with fresh ones and leaves accepted and dismissed ones alone. A dismissed stretch does not come back when the same commits are sent again.",
+          "check": "`pnpm vitest run src/server/activity.test.ts`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`src/app/(app)/today/**` and `src/app/(app)/_time/**`: use them, do not change them.",
+        "Invoices, payments and anything under `/money`.",
+        "`src/db/demo/sample.ts`: the sample workspace already has the data these pages need."
+      ],
+      "constraints": [
+        "`src/domain/sessions.ts` is pure and works in minutes after midnight; `src/server/activity.ts` turns instants into the person's own day with `localDate` and `minuteOfDay`.",
+        "A suggestion never counts as time. Do not touch `time_entries`.",
+        "Tables: `activity_events` and `suggestions` in `src/db/schema.ts`. `suggestions` is unique on (user, start, end)."
+      ],
+      "skills": [
+        "`testing/test-driven-development`: a failing test first"
+      ],
+      "stopAndAsk": [],
+      "lines": 290
+    },
+    {
+      "id": "T-0008",
+      "title": "feat(settings): business, invoice and personal settings",
+      "why": "A new workspace has no address, no rate and no footer for its invoices, and the only way to set them is the database.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/app/(app)/settings/page.tsx",
+        "src/app/(app)/settings/settings-forms.tsx",
+        "src/app/(app)/settings/settings.module.css",
+        "src/app/(app)/settings/settings-forms.test.tsx",
+        "src/app/(app)/settings/actions.ts",
+        "src/server/settings.ts",
+        "src/server/settings.test.ts"
+      ],
+      "creates": [
+        "src/app/(app)/settings/settings-forms.tsx",
+        "src/app/(app)/settings/settings.module.css",
+        "src/app/(app)/settings/settings-forms.test.tsx",
+        "src/app/(app)/settings/actions.ts",
+        "src/server/settings.ts",
+        "src/server/settings.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`saveWorkspace(tx, member, input)` changes name, address, currency, time zone, usual hourly rate, payment days, invoice prefix and invoice footer. A manager or a member is refused by the database, and the action says so in words.",
+          "check": "`pnpm vitest run src/server/settings.test.ts`"
+        },
+        {
+          "text": "`saveProfile(tx, member, input)` changes a person's own name, time zone and GitHub username, and refuses a time zone that does not exist or a username GitHub would not allow.",
+          "check": "`pnpm vitest run src/server/settings.test.ts`"
+        },
+        {
+          "text": "The page has three parts (You, Business, Invoices), each with its own Save that says \"Saved\" when done and keeps what was typed when it fails. Someone who isn't an owner sees only You.",
+          "check": "`pnpm vitest run \"src/app/(app)/settings/settings-forms.test.tsx\"`"
+        },
+        {
+          "text": "Invoices shows the next number as it will look, such as \"Your next invoice is INV-0041.\", updating as the prefix is typed.",
+          "check": "`pnpm vitest run \"src/app/(app)/settings/settings-forms.test.tsx\"`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`src/app/(app)/today/**` and `src/app/(app)/_time/**`: use them, do not change them.",
+        "Invoices, payments and anything under `/money`.",
+        "`src/db/demo/sample.ts`: the sample workspace already has the data these pages need."
+      ],
+      "constraints": [
+        "The page is a server component that starts with `requireMember()`, loads through one `asUser(member.userId, (tx) => …)` and passes plain data to small client parts, the way `src/app/(app)/today/page.tsx` does.",
+        "Look at `DESIGN.md` and at `src/app/(app)/today/*.module.css` before writing CSS. The page opens with `PageTop` and a headline that is a plain sentence with the one number that matters. Rows, not cards.",
+        "Component tests use `// @vitest-environment happy-dom` and `@testing-library/react`, call `cleanup` in `afterEach`, and mock the actions module with `vi.mock`.",
+        "Time zones come from `Intl.supportedValuesOf(\"timeZone\")`, in a `SelectField`."
+      ],
+      "skills": [
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first"
+      ],
+      "stopAndAsk": [],
+      "lines": 280,
+      "ui": true,
+      "skipSkills": [
+        "security/security-and-hardening",
+        "data/safe-migrations"
+      ]
+    },
+    {
+      "id": "T-0009",
+      "title": "feat(team): invite people, change roles and approve a week",
+      "why": "A team can't join: there is no way to invite anyone, see who is in, or approve their hours before they go on an invoice.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/app/(app)/team/page.tsx",
+        "src/app/(app)/team/team-list.tsx",
+        "src/app/(app)/team/team.module.css",
+        "src/app/(app)/team/team-list.test.tsx",
+        "src/app/(app)/team/actions.ts",
+        "src/server/team.ts",
+        "src/server/team.test.ts"
+      ],
+      "creates": [
+        "src/app/(app)/team/team-list.tsx",
+        "src/app/(app)/team/team.module.css",
+        "src/app/(app)/team/team-list.test.tsx",
+        "src/app/(app)/team/actions.ts",
+        "src/server/team.ts",
+        "src/server/team.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`invite(tx, member, email, role)` returns a link token once and stores only its SHA-256 hash, good for 7 days; `cancelInvite` ends it. Only an owner can invite, and nobody can be invited as an owner.",
+          "check": "`pnpm vitest run src/server/team.test.ts`"
+        },
+        {
+          "text": "`changeRole` and `removeMember` work for an owner, refuse everyone else, and the last owner can't be removed or demoted (the database says so; show its words).",
+          "check": "`pnpm vitest run src/server/team.test.ts`"
+        },
+        {
+          "text": "`weekOf(tx, member, monday)` lists each person's minutes and whether the week is approved; `approveWeek` stamps `approved_at` and `approved_by` on that person's finished entries of that week, and `reopenWeek` clears them. A member can do neither.",
+          "check": "`pnpm vitest run src/server/team.test.ts`"
+        },
+        {
+          "text": "The page lists people as rows: name, role, this week's hours, and \"Approve 38:15\" where there is something to approve. After an invite the link is shown once with a Copy button and the words \"Send this to them. It works for 7 days.\"",
+          "check": "`pnpm vitest run \"src/app/(app)/team/team-list.test.tsx\"`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`src/app/(app)/today/**` and `src/app/(app)/_time/**`: use them, do not change them.",
+        "Invoices, payments and anything under `/money`.",
+        "`src/db/demo/sample.ts`: the sample workspace already has the data these pages need."
+      ],
+      "constraints": [
+        "The page is a server component that starts with `requireMember()`, loads through one `asUser(member.userId, (tx) => …)` and passes plain data to small client parts, the way `src/app/(app)/today/page.tsx` does.",
+        "Look at `DESIGN.md` and at `src/app/(app)/today/*.module.css` before writing CSS. The page opens with `PageTop` and a headline that is a plain sentence with the one number that matters. Rows, not cards.",
+        "Component tests use `// @vitest-environment happy-dom` and `@testing-library/react`, call `cleanup` in `afterEach`, and mock the actions module with `vi.mock`.",
+        "The invite link is `/join/<token>`; that page is built by hand elsewhere.",
+        "Tokens are 32 random bytes in base64url from `node:crypto`. Never log one."
+      ],
+      "skills": [
+        "`ui/impeccable`: layout, type and craft",
+        "`security/security-and-hardening`: input, sign-in, secrets, limits",
+        "`testing/test-driven-development`: a failing test first"
+      ],
+      "stopAndAsk": [],
+      "lines": 300,
+      "ui": true,
+      "disciplines": [
+        "security",
+        "ux"
+      ],
+      "skipSkills": [
+        "data/safe-migrations"
+      ]
+    }
+  ],
+  "questions": [],
+  "pushback": [
+    {
+      "about": "Building the whole app in one night",
+      "problem": "A person has only seen the Today page. The other pages follow DESIGN.md, not a drawing someone approved.",
+      "evidence": "Two rounds of designs were turned down before Today was accepted.",
+      "cost": "Some pages may need a second pass.",
+      "instead": "Build them plainly in the accepted look, and show pictures of every page in the morning."
+    }
+  ]
+}

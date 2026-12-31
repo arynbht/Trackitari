@@ -13,12 +13,22 @@
     "tests": [
       "pnpm",
       "test"
+    ],
+    "screenshots": [
+      "pnpm",
+      "shots"
+    ],
+    "full": [
+      "pnpm",
+      "full"
     ]
   },
   "userOwned": [
     "commands.lint",
     "commands.typecheck",
-    "commands.tests"
+    "commands.tests",
+    "commands.screenshots",
+    "commands.full"
   ],
   "reviewBudget": {
     "linesPerRun": 1500,
