@@ -151,4 +151,17 @@ describe("the team page", () => {
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
   });
+
+  test("pay and hours show only when the page was given them, which it is for owners and managers", () => {
+    show({ terms: { u2: { contractor: true, payCents: 5500, weekMinutes: 1200 } } });
+    expect(rowOf("Sam Whitlow").getByText("Contractor, $55 an hour, 20 hours a week")).toBeTruthy();
+    expect(rowOf("Jordan Pike").getByText("Pay and hours not set")).toBeTruthy();
+    fireEvent.click(rowOf("Sam Whitlow").getByRole("button", { name: "Pay and hours" }));
+    expect(screen.getByRole("heading", { name: "Pay and hours of Sam Whitlow" })).toBeTruthy();
+
+    cleanup();
+    show({ myRole: "member" });
+    expect(screen.queryByRole("button", { name: "Pay and hours" })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/an hour|Pay and hours/);
+  });
 });

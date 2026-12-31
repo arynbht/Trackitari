@@ -35,11 +35,13 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 
-/** A spreadsheet runs a cell that starts like a formula, so such a cell is marked as text. */
-function writeCell(text: string): string {
+/** Words as a cell. A spreadsheet runs a cell that starts like a formula, so such a cell is marked as text. */
+export function csvText(text: string): string {
   const safe = /^[=+\-@\t\r\n]/.test(text) ? `'${text}` : text;
   return /[",;\t\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
-/** Rows of cells as the text of a CSV file. */
-export const writeCsv = (rows: string[][]): string => rows.map((row) => `${row.map(writeCell).join(",")}\r\n`).join("");
+/** Rows of finished cells as the text of a CSV file. */
+export const joinCsv = (rows: string[][]): string => rows.map((row) => `${row.join(",")}\r\n`).join("");
+
+export const writeCsv = (rows: string[][]): string => joinCsv(rows.map((row) => row.map(csvText)));

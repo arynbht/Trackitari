@@ -1,0 +1,92 @@
+.picture figcaption {
+  padding-bottom: 14px;
+  color: var(--pale);
+  font-size: 13px;
+}
+
+.picture ol {
+  display: flex;
+  gap: 14px;
+}
+
+.picture li {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-rows: 46px 170px;
+}
+
+.who {
+  display: grid;
+  align-content: start;
+  padding-left: 10px;
+  border-left: 1px solid var(--grid);
+}
+
+.who b,
+.who span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who b {
+  font-weight: 650;
+}
+
+.who span {
+  color: var(--pale);
+  font-size: 13px;
+}
+
+.ground {
+  display: flex;
+  grid-row: 2;
+  gap: 2px;
+  align-items: flex-end;
+  border-bottom: 1.5px solid var(--grid);
+}
+
+.ground i {
+  flex: 1 1 0;
+  container-type: inline-size;
+  min-height: 3px;
+  overflow: hidden;
+  border-radius: 5px 5px 0 0;
+  color: var(--on-colour);
+  font-style: normal;
+}
+
+.ground small {
+  display: block;
+  padding: 7px 8px;
+  font-size: 13px;
+}
+
+.ground b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 650;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* A name cut in half says less than none. The hours still fit, and the table has them all. */
+@container (max-width: 90px) {
+  .ground b {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .picture ol {
+    gap: 8px;
+  }
+
+  .picture li {
+    grid-template-rows: 46px 130px;
+  }
+
+  .ground small {
+    padding: 6px 4px;
+  }
+}

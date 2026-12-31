@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { formatDate, formatMinutes } from "@/domain/time";
+import type { Terms } from "@/server/people";
 import type { PendingInvite, Role, Teammate } from "@/server/team";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
@@ -10,6 +11,7 @@ import { Problem } from "@/ui/notice";
 import { useAction } from "@/ui/use-action";
 import { approve, createInvite, endInvite, remove, reopen, setRole } from "./actions";
 import styles from "./team.module.css";
+import { sayTerms, TermsForm } from "./terms-form";
 
 const ROLE_NAMES: Record<Role, string> = { owner: "Owner", manager: "Manager", member: "Member" };
 
@@ -19,11 +21,15 @@ type Props = {
   me: string;
   myRole: Role;
   monday: string;
+  /** What each person is paid and their week, by person. Only whoever runs the workspace gets them. */
+  terms?: Record<string, Terms>;
+  currency?: string;
 };
 
-export function TeamList({ people, invites, me, myRole, monday }: Props) {
+export function TeamList({ people, invites, me, myRole, monday, terms, currency = "USD" }: Props) {
   const [inviting, setInviting] = useState(false);
   const [leaving, setLeaving] = useState<Teammate | null>(null);
+  const [paying, setPaying] = useState<Teammate | null>(null);
   const isOwner = myRole === "owner";
 
   return (
@@ -45,6 +51,8 @@ export function TeamList({ people, invites, me, myRole, monday }: Props) {
               isMe={person.userId === me}
               myRole={myRole}
               monday={monday}
+              about={terms && person.role ? sayTerms(terms[person.userId], currency) : null}
+              onPay={() => setPaying(person)}
               onRemove={() => setLeaving(person)}
             />
           ))}
@@ -66,13 +74,27 @@ export function TeamList({ people, invites, me, myRole, monday }: Props) {
       <Dialog open={leaving !== null} onClose={() => setLeaving(null)} title={`Remove ${leaving?.name}?`}>
         {leaving ? <RemoveForm person={leaving} onDone={() => setLeaving(null)} /> : null}
       </Dialog>
+      <Dialog open={paying !== null} onClose={() => setPaying(null)} title={`Pay and hours of ${paying?.name}`}>
+        {paying ? (
+          <TermsForm userId={paying.userId} terms={terms?.[paying.userId]} onDone={() => setPaying(null)} />
+        ) : null}
+      </Dialog>
     </>
   );
 }
 
-type RowProps = { person: Teammate; isMe: boolean; myRole: Role; monday: string; onRemove: () => void };
+type RowProps = {
+  person: Teammate;
+  isMe: boolean;
+  myRole: Role;
+  monday: string;
+  /** Their pay and week in words. Null when this person may not see it. */
+  about: string | null;
+  onPay: () => void;
+  onRemove: () => void;
+};
 
-function PersonRow({ person, isMe, myRole, monday, onRemove }: RowProps) {
+function PersonRow({ person, isMe, myRole, monday, about, onPay, onRemove }: RowProps) {
   const { run, busy, error } = useAction();
   const { userId, name, minutes } = person;
 
@@ -81,6 +103,7 @@ function PersonRow({ person, isMe, myRole, monday, onRemove }: RowProps) {
       <div className={styles.who}>
         <b>{name}</b>
         {isMe ? <small>You</small> : null}
+        {about ? <small>{about}</small> : null}
       </div>
       {person.role === null ? (
         <span className={styles.roleName}>Left the team</span>
@@ -115,6 +138,11 @@ function PersonRow({ person, isMe, myRole, monday, onRemove }: RowProps) {
           {person.canReopen ? (
             <Button look="text" disabled={busy} onClick={() => run(() => reopen({ userId, monday }))}>
               Reopen week
+            </Button>
+          ) : null}
+          {about ? (
+            <Button look="text" onClick={onPay}>
+              Pay and hours
             </Button>
           ) : null}
           {myRole === "owner" && person.role ? (

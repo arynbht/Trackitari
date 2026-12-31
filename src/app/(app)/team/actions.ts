@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { memberAction } from "@/server/action";
 import { env } from "@/server/env";
+import { saveTerms, termsForm } from "@/server/people";
 import * as team from "@/server/team";
 
 const role = z.enum(["owner", "manager", "member"], "Choose a role.");
@@ -37,4 +38,8 @@ export const approve = memberAction(week, (tx, member, { userId, monday }) =>
 
 export const reopen = memberAction(week, (tx, member, { userId, monday }) =>
   team.reopenWeek(tx, member, userId, monday),
+);
+
+export const setTerms = memberAction(termsForm, (tx, member, { userId, terms }) =>
+  saveTerms(tx, member, userId, terms),
 );

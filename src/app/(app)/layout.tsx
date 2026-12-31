@@ -34,11 +34,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         {children}
       </TimeKeeper>
       <footer className={styles.footer}>
-        {workspaces.length > 1 ? (
-          <WorkspaceSwitch mine={workspaces} open={workspaceId} />
-        ) : (
-          <b>{workspaceName}</b>
-        )}
+        {workspaces.length > 1 ? <WorkspaceSwitch mine={workspaces} open={workspaceId} /> : <b>{workspaceName}</b>}
         <Link href="/settings">Settings</Link>
         <Link href="/connections">Connections</Link>
         <Link href="/team">Team</Link>
