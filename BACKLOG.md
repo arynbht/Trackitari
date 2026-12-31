@@ -15,3 +15,8 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2026-12-31 [tool] `pnpm build` fails in a card worktree: "Could not find the Next.js package" (Turbopack, with the shared `node_modules`). · seen on T-0002
 - 2026-12-31 `pnpm deadcode` now hints that `@testing-library/react` can leave `ignoreDependencies` in `knip.json`. · seen on T-0002
 - 2026-12-31 A `Dialog` opened from inside `PageTop` would take the dark field's button and focus colours. · seen on T-0002
+- 2026-12-31 [crash] `/today?day=0001-01-01` should crash the page: `instantAt("0001-01-01", …)` throws (confirmed in a temporary test; the page itself was not opened). · seen on T-0001
+- 2026-12-31 Clicking an empty cell can't preselect that row's project, because `Editing` kind "new" carries only a date (`src/app/(app)/_time/entry-dialog.tsx`). · seen on T-0001
+- 2026-12-31 `DESIGN.md` lists an `Empty` part in `src/ui`, but there is none. · seen on T-0001
+- 2026-12-31 [tool] `pnpm build` fails in an operatari worktree: Turbopack won't follow the `node_modules` link to the main checkout. · seen on T-0001
+- 2026-12-31 [tool] Builder permissions refuse starting the demo server, so a page can't be checked as it renders. · seen on T-0001
