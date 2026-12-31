@@ -45,6 +45,7 @@ export async function latestTime(
       color: clients.color,
       who: nameOf,
       approved: sql<boolean>`${isApproved}`,
+      priced: isNotNull(projects.fixedCents).mapWith(Boolean),
       invoiceId: billedTime.invoiceId,
       number: invoiceTotals.number,
       status: invoiceTotals.status,
@@ -91,7 +92,7 @@ export async function latestTime(
       block,
       who,
       cents: member.canManage ? blockAmount(block) : null,
-      standing: member.canManage ? standingOf(entry.billable, row) : null,
+      standing: member.canManage ? standingOf(entry.billable && !row.priced, row) : null,
     };
   });
   return { entries, count: all?.entries ?? 0 };

@@ -10,12 +10,14 @@ import { addDays, minuteOfDay } from "@/domain/time";
 import type { Member } from "./member";
 import { isApproved } from "./unbilled";
 
+/** A fixed price is billed instead of the hours, also when an invoice with some of them was voided. */
+const canBill = sql`${timeEntries.billable} and ${projects.fixedCents} is null`;
 const isBilled = sql`${billedTime.id} is not null`;
 const cents = sql`round(${timeEntries.chargeMinutes}::numeric * ${timeEntries.rateCents} / 60)`;
 
 const SHOWN: Record<Show, SQL> = {
-  unbilled: sql`(${timeEntries.billable} and not ${isBilled})`,
-  waiting: sql`(${timeEntries.billable} and not ${isBilled} and not ${isApproved})`,
+  unbilled: sql`(${canBill} and not ${isBilled})`,
+  waiting: sql`(${canBill} and not ${isBilled} and not ${isApproved})`,
   billed: isBilled,
   typed: sql`${timeEntries.source} = 'typed'`,
   billable: sql`${timeEntries.billable}`,

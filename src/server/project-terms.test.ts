@@ -1,10 +1,14 @@
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { testDatabase } from "@test/database";
 import { projectAtWork, toldWhy } from "@test/project-work";
-import { billedPrices, clients, projects, timeEntries } from "@/db/schema";
+import { billedPrices, clients, invoices, projects, timeEntries } from "@/db/schema";
+import { readView } from "@/domain/log-view";
 import { saveClient } from "./clients";
 import { draftInvoice } from "./invoices";
-import { projectForm, saveProject, type ProjectInput } from "./projects";
+import { moneyOf } from "./project-page";
+import { projectForm, projectsOf, saveProject, type ProjectInput } from "./projects";
+import { logTotals } from "./time-log";
 
 let d: Awaited<ReturnType<typeof testDatabase>>;
 beforeAll(async () => {
@@ -73,7 +77,7 @@ describe("how a project bills", () => {
     expect(await project()).toMatchObject({ fixedCents: null, budgetCents: 500000, budgetEvery: "month" });
   });
 
-  test("a price can cover the time that was logged before it, except what was billed", async () => {
+  test("a price covers the time that was logged before it, except what is on an invoice", async () => {
     const { ws, owner, run, log, save } = await setUp();
     await log(1);
     await run((tx) => draftInvoice(tx, owner, ws.clientId, new Date("2026-12-09T15:00:00Z")));
@@ -81,9 +85,27 @@ describe("how a project bills", () => {
     const billable = async () =>
       (await run((tx) => tx.select().from(timeEntries).orderBy(timeEntries.minutes))).map((row) => row.billable);
     await save({ fixedCents: 180000 });
-    expect(await billable()).toEqual([true, true]);
-    await save({ fixedCents: 180000, priceCoversLogged: true });
     expect(await billable()).toEqual([true, false]);
+  });
+
+  test("hours an invoice gave back are not waiting to be billed once there is a price", async () => {
+    const { ws, owner, run, log, save } = await setUp();
+    await log(1);
+    const id = await run((tx) => draftInvoice(tx, owner, ws.clientId, new Date("2026-12-09T15:00:00Z")));
+    await save({ fixedCents: 180000 });
+    await run((tx) => tx.delete(invoices).where(eq(invoices.id, id)));
+    const [project] = await run((tx) => projectsOf(tx, owner, ws.clientId));
+    expect(project).toMatchObject({ unbilledCents: 0 });
+    expect(await run((tx) => moneyOf(tx, owner, project!))).toMatchObject({
+      earnedCents: 0,
+      openCents: 180000,
+      waitingCents: 0,
+    });
+    const view = readView({}, "2026-12-09", true);
+    expect(await run((tx) => logTotals(tx, owner, view))).toMatchObject({
+      unbilledCents: 0,
+      counts: { unbilled: 0, waiting: 0 },
+    });
   });
 
   test("a price that is on an invoice stays as it is", async () => {

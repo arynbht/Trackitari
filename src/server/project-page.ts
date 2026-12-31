@@ -127,7 +127,7 @@ export type ProjectMoney = {
 export async function moneyOf(tx: Db, member: Member, project: ProjectSummary): Promise<ProjectMoney | null> {
   if (!member.canManage) return null;
   const cents = (sum: ReturnType<typeof sql>) => sql<number>`coalesce(sum(${sum}), 0)`.mapWith(Number);
-  const time = await tx
+  const all = await tx
     .select({ invoiceId: billedTime.invoiceId, approved: sql<boolean>`${isApproved}`, cents: cents(worth) })
     .from(timeEntries)
     .leftJoin(billedTime, and(eq(billedTime.timeEntryId, timeEntries.id), isNull(billedTime.releasedAt)))
@@ -143,6 +143,8 @@ export async function moneyOf(tx: Db, member: Member, project: ProjectSummary): 
     .select({ invoiceId: billedPrices.invoiceId })
     .from(billedPrices)
     .where(and(eq(billedPrices.projectId, project.id), isNull(billedPrices.releasedAt)));
+  // The price is billed instead of the hours, except those that were on an invoice before there was one.
+  const time = project.fixedCents ? all.filter((row) => row.invoiceId !== null) : all;
   const price = project.fixedCents ? [{ invoiceId: billedPrice?.invoiceId ?? null, cents: project.fixedCents }] : [];
   const sum = (rows: { cents: number }[]) => rows.reduce((total, row) => total + row.cents, 0);
   const waiting = time.filter((row) => row.invoiceId === null && !row.approved);

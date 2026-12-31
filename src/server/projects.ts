@@ -108,7 +108,7 @@ async function timeByProject(tx: Db, workspaceId: string, clientId: string) {
       minutes: sql<number>`sum(${timeEntries.minutes})`.mapWith(Number),
       unbilledCents: sql<number>`coalesce(
         sum(round(${timeEntries.chargeMinutes}::numeric * ${timeEntries.rateCents} / 60))
-          filter (where ${timeEntries.billable} and ${billedTime.timeEntryId} is null and ${isApproved}),
+          filter (where ${timeEntries.billable} and ${projects.fixedCents} is null and ${billedTime.timeEntryId} is null and ${isApproved}),
         0
       )`.mapWith(Number),
     })
@@ -183,7 +183,6 @@ export const projectForm = z
     budgetEvery: z.enum(["once", "month"]).default("once"),
     price: typedAmount("Enter the price as an amount, such as 1800."),
     billable: z.boolean(),
-    priceCoversLogged: z.boolean().default(false),
   })
   .transform(({ rate, budgetHours, budgetAmount, price, ...input }) => ({
     ...input,
@@ -213,7 +212,7 @@ export async function saveProject(tx: Db, member: Member, input: ProjectInput): 
   if (!(await clientOf(tx, member, input.clientId))) throw new Refusal("That client isn't there. Reload the page.");
   await refuseSameName(tx, input);
   await refuseSameCode(tx, member, input);
-  const { id, clientId, priceCoversLogged, ...typed } = input;
+  const { id, clientId, ...typed } = input;
   const details = settled(typed);
   if (!id) {
     const [added] = await tx
@@ -237,7 +236,7 @@ export async function saveProject(tx: Db, member: Member, input: ProjectInput): 
     .returning({ id: projects.id });
   if (!changed.length) throw new Refusal("That project can't be changed. Reload the page.");
   await priceUnpriced(tx, member.workspaceId, before?.rateCents, details.rateCents);
-  if (details.fixedCents && priceCoversLogged) await coverLogged(tx, member, id);
+  if (details.fixedCents && !before?.fixedCents) await coverLogged(tx, member, id);
   return id;
 }
 

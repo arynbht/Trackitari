@@ -62,7 +62,6 @@ function fieldsOf({ name, code, startsOn, budgetEvery, ...from }: Settings) {
     bills,
     rate: typedAmount(from.rateCents),
     price: typedAmount(from.fixedCents),
-    priceCoversLogged: true,
     budgetIn,
     budgetHours: from.budgetMinutes ? String(Math.round((from.budgetMinutes / 60) * 100) / 100) : "",
     budgetAmount: typedAmount(from.budgetCents),
@@ -83,7 +82,6 @@ function toSend({ bills, budgetIn, ...fields }: Fields, project?: ProjectSummary
     billable: bills === "hour",
     rate: bills === "hour" ? fields.rate : typedAmount(project?.rateCents ?? null),
     price: priced ? fields.price : "",
-    priceCoversLogged: priced && !project?.fixedCents && fields.priceCoversLogged,
     budgetHours: !priced && budgetIn === "hours" ? fields.budgetHours : "",
     budgetAmount: !priced && budgetIn === "money" ? fields.budgetAmount : "",
     budgetEvery: priced ? ("once" as const) : fields.budgetEvery,
@@ -167,7 +165,7 @@ export function ClientField({ clients, value, onChange }: ClientFieldProps) {
 type PartProps = { fields: Fields; set: (change: Partial<Fields>) => void };
 
 function Billing({ fields, set, project }: PartProps & { project?: ProjectSummary }) {
-  const turnsFixed = fields.bills === "price" && project && !project.fixedCents && project.unbilledCents;
+  const turnsFixed = fields.bills === "price" && project && !project.fixedCents && project.minutes > 0;
   return (
     <>
       <div className={styles.pair}>
@@ -201,14 +199,10 @@ function Billing({ fields, set, project }: PartProps & { project?: ProjectSummar
         ) : null}
       </div>
       {turnsFixed ? (
-        <label className={styles.check}>
-          <input
-            type="checkbox"
-            checked={fields.priceCoversLogged}
-            onChange={(event) => set({ priceCoversLogged: event.target.checked })}
-          />
-          The price covers the time that isn&apos;t billed yet
-        </label>
+        <p className={styles.aside}>
+          The price also covers time that isn&apos;t billed yet. To charge for that time too, bill it before you save
+          this.
+        </p>
       ) : null}
     </>
   );

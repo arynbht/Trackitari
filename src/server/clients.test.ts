@@ -129,6 +129,16 @@ describe("the list of clients", () => {
     expect(await list()).toMatchObject([{ balanceCents: 0, overdue: false }]);
   });
 
+  test("an invoice paid too much settles no other", async () => {
+    const { ws, run, list } = await setUp();
+    await run(async (tx) => {
+      await invoice(tx, ws, 5000, { number: "1" });
+      const invoiceId = await invoice(tx, ws, 7000, { number: "2" });
+      await tx.insert(payments).values({ workspaceId: ws.id, invoiceId, amountCents: 9000, paidOn: "2026-01-03" });
+    });
+    expect(await list()).toMatchObject([{ balanceCents: 5000 }]);
+  });
+
   test("a client with money past its date is overdue", async () => {
     const { ws, run, list } = await setUp();
     await run(async (tx) => {

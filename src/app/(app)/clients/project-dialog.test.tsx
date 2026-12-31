@@ -60,7 +60,6 @@ test("a new project by the hour sends what was typed, and nothing it wasn't aske
       billable: true,
       rate: "130",
       price: "",
-      priceCoversLogged: false,
       budgetHours: "12.5",
       budgetAmount: "",
       budgetEvery: "month",
@@ -90,7 +89,7 @@ test("a budget that is turned off is not sent", async () => {
   );
 });
 
-test("a fixed price has no budget, and asks what becomes of time that isn't billed yet", async () => {
+test("a fixed price has no budget, and says what becomes of time that isn't billed yet", async () => {
   show(booking);
   type("How it bills", "price");
   expect(screen.queryByLabelText("Budget")).toBeNull();
@@ -98,7 +97,7 @@ test("a fixed price has no budget, and asks what becomes of time that isn't bill
   expect(screen.getByRole("alert").textContent).toBe("Enter the price you agreed.");
   expect(saveProject).not.toHaveBeenCalled();
   type("Price", "1800");
-  fireEvent.click(screen.getByLabelText("The price covers the time that isn't billed yet"));
+  expect(screen.getByText(/also covers time that isn't billed yet/)).toBeTruthy();
   press("Save project");
   await vi.waitFor(() =>
     expect(saveProject).toHaveBeenCalledWith(
@@ -106,14 +105,13 @@ test("a fixed price has no budget, and asks what becomes of time that isn't bill
         price: "1800",
         billable: false,
         budgetHours: "",
-        priceCoversLogged: false,
       }),
     ),
   );
 });
 
-test("a project that already has a price isn't asked again", () => {
+test("a project that already has a price isn't told again", () => {
   show({ ...booking, fixedCents: 180000, budgetMinutes: null, billable: false });
   expect(value("Price")).toBe("1800");
-  expect(screen.queryByLabelText(/price covers/)).toBeNull();
+  expect(screen.queryByText(/also covers time/)).toBeNull();
 });

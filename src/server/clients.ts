@@ -41,12 +41,12 @@ export async function listClients(tx: Db, member: Member): Promise<ClientSummary
   }));
 }
 
-/** What each client still owes on invoices that were sent and not voided. */
+/** What each client still owes on invoices that were sent and not voided. One paid too much doesn't settle another. */
 async function openBalances(tx: Db, workspaceId: string) {
   const rows = await tx
     .select({
       clientId: invoiceTotals.clientId,
-      balanceCents: sql<number>`sum(${invoiceTotals.balanceCents})`.mapWith(Number),
+      balanceCents: sql<number>`sum(greatest(${invoiceTotals.balanceCents}, 0))`.mapWith(Number),
       overdue: sql<boolean>`bool_or(${invoiceTotals.status} = 'overdue')`,
     })
     .from(invoiceTotals)
