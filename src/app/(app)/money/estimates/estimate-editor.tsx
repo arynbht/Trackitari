@@ -13,24 +13,21 @@ import { PageTop } from "@/ui/page-top";
 import { useAction } from "@/ui/use-action";
 import { MoneyLinks } from "../money-links";
 import { saveDraft, send } from "./actions";
+import { ClientLink, sentence, StartProject, Words } from "./estimate-list";
+import styles from "./estimates.module.css";
 import {
   asInput,
   blankLine,
-  ClientLink,
   fieldsOf,
   isClean,
   problemsIn,
   readLine,
-  sentence,
   shownAs,
-  StartProject,
-  Words,
   type EditedEstimate,
   type Fields,
   type Line,
   type Problems,
-} from "./estimate-list";
-import styles from "./estimates.module.css";
+} from "./typed-estimate";
 
 type Client = { id: string; name: string };
 
@@ -253,11 +250,11 @@ type LinesProps = {
 function Lines({ lines, problems, currency, onChange }: LinesProps) {
   const list = useRef<HTMLDivElement>(null);
   /** Where the keyboard goes once the lines have changed: a line's description, or the first add button. */
-  const [focus, setFocus] = useState<number | "add" | null>(null);
+  const [focus, setFocus] = useState<{ on: number | "add" } | null>(null);
 
   useEffect(() => {
-    if (focus === null) return;
-    const target = focus === "add" ? "[data-add]" : `[data-line="${focus}"] input`;
+    if (!focus) return;
+    const target = focus.on === "add" ? "[data-add]" : `[data-line="${focus.on}"] input`;
     list.current?.querySelector<HTMLElement>(target)?.focus();
   }, [focus]);
 
@@ -265,12 +262,12 @@ function Lines({ lines, problems, currency, onChange }: LinesProps) {
     const key = Math.max(-1, ...lines.map((line) => line.key)) + 1;
     const rate = lines.findLast((line) => line.kind === "hours")?.rate;
     onChange([...lines, blankLine(key, kind, rate)]);
-    setFocus(key);
+    setFocus({ on: key });
   };
   const remove = (index: number) => {
     const rest = lines.filter((_, i) => i !== index);
     onChange(rest);
-    setFocus(rest[Math.max(0, index - 1)]?.key ?? "add");
+    setFocus({ on: rest[Math.max(0, index - 1)]?.key ?? "add" });
   };
 
   return (

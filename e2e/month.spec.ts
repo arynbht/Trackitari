@@ -39,3 +39,18 @@ test("money spent for a client goes on their next invoice @phone", async ({ page
   await page.getByRole("button", { name: "Draft an invoice for Calloway Architects" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("$177.50 for Calloway Architects");
 });
+
+test("an estimate is written and sent @phone", async ({ page }) => {
+  await page.goto("/money/estimates");
+  await page.getByRole("button", { name: "New estimate" }).click();
+  await page.getByLabel("Client").selectOption({ label: "Marsh Bakery" });
+  await page.getByLabel("Title").fill("Loyalty cards");
+  await page.getByLabel("Description").fill("Design and build");
+  await page.getByLabel("Hours").fill("8");
+  await page.getByLabel("Rate an hour").fill("100");
+  await page.getByRole("button", { name: "Send estimate" }).click();
+  await page.getByRole("button", { name: "Send it" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("$800");
+  await page.goto("/money/estimates");
+  await expect(page.getByRole("link", { name: "Marsh Bakery Loyalty cards" })).toBeVisible();
+});

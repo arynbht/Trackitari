@@ -67,7 +67,14 @@ test("another day opens from the week", async ({ page }) => {
 });
 
 test("no page scrolls sideways @phone", async ({ page }) => {
-  const money = ["/money", "/money/close", "/money/estimates", "/money/repeating", "/money/expenses"];
+  const money = [
+    "/money",
+    "/money/close",
+    "/money/estimates",
+    "/money/estimates/new",
+    "/money/repeating",
+    "/money/expenses",
+  ];
   const rest = ["/settings", "/connections", "/team", "/import", "/automations"];
   for (const path of ["/today", "/time", "/clients", "/reports", ...money, ...rest]) {
     await page.goto(path);
