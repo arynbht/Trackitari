@@ -50,3 +50,9 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2026-12-31 Adding, changing or removing a line on a draft does not show in History: the card reads only the invoice and its payments, so "changed the draft" covers terms, discount, tax and note. · seen on T-0017
 - 2026-12-31 `audit_log.at` is the database's own time, not `now()` from `src/server/clock.ts`, so in the sample workspace History shows the real day next to invoices dated 2026. · seen on T-0017
 - 2026-12-31 The History section on `/money/[id]` has not been seen rendered, wide or on a phone. Open a sent, a paid and a void invoice at both sizes. · seen on T-0017
+- 2026-12-31 Done since they were parked: the CSV's byte-order mark (T-0004), the client page (T-0003), invoice numbers over 9999 (T-0008), a member deleting approved time (T-0009), rates on $0 hours (T-0016) and an estimate's own rate (T-0011). · seen on the fuller pages
+- 2026-12-31 A weekly bill turned monthly can overlap its last weeks, because the month it starts in is named whole. · seen on the money review
+- 2026-12-31 An accepted estimate with hours and fixed amounts becomes an hourly project, and its fixed amounts have to be put on the bill by hand. · seen on the money review
+- 2026-12-31 Two people changing money at once is judged by reading: the test database has one connection. · seen on the money review
+- 2026-12-31 Whether Supabase itself asks for the second step before a password, email or device change has to be tried on the real project. · seen on the security review
+- 2026-12-31 Time kept while offline stays readable in the browser's storage until it is sent. · seen on the security review
