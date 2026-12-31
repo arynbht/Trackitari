@@ -1,13 +1,27 @@
 # Trackitari
 
-**Every hour you work gets billed, and every bill gets paid.**
+**For people who bill by the hour and lose some of those hours.**
 
-Trackitari is time tracking and invoicing for people who bill by the hour. It draws your day as a
+Trackitari is time tracking and invoicing in one place. It draws your day as a
 skyline: a block is as wide as the time took and as tall as its hourly rate, so its area is what you
 earned. Work the app can see and you haven't logged, such as three commits between two calls, shows
 as a dashed hole with a price on it.
 
 ![Today, in the sample workspace](design/today.png)
+
+## What it does
+
+- **Fills the day in for you.** It reads your commits on GitHub, your calendar and your Claude Code
+  sessions, and offers the time they show. You accept, change or skip each one.
+- **Bills it.** One click drafts an invoice from everything a client hasn't been billed for, and the end
+  of the month drafts them all at once. Repeating bills, expenses, tax and discounts are included.
+- **Gets you paid.** Each client has a private link to their invoices, where they can pay by card and
+  accept an estimate. An accepted estimate becomes a project with its agreed rate and budget.
+- **Does the chores.** Remind a late client, warn you when a budget is nearly gone, draft an invoice at an
+  amount you choose, or catch a timer left running. Each one shows what it would do before you turn it on.
+- **Works for a team.** Owners and managers approve hours before they are billed. Team members never see
+  rates or invoices.
+- **Brings your past with you.** Import time from any CSV file. It guesses the columns, and you check them.
 
 ## Try it
 
