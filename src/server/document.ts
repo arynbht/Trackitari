@@ -117,13 +117,14 @@ export type LinkOwner = {
   workspaceName: string;
   workspaceAddress: string;
   footer: string;
+  currency: string;
 };
 
 /** Whose page a client link opens. Null when the link is wrong, turned off or too old. */
 export async function linkOwner(tx: Db): Promise<LinkOwner | null> {
   const found = await tx.execute(sql`select client_id as "clientId", client_name as "clientName",
     client_address as "clientAddress", workspace_id as "workspaceId", workspace_name as "workspaceName",
-    workspace_address as "workspaceAddress", invoice_footer as footer from public.client_page()`);
+    workspace_address as "workspaceAddress", invoice_footer as footer, currency from public.client_page()`);
   return rowsOf<LinkOwner>(found)[0] ?? null;
 }
 

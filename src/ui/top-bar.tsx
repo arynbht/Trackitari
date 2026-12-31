@@ -11,7 +11,8 @@ const PLACES = [
 ] as const;
 
 /** Pages the footer links to have no place of their own in the bar. */
-export type Place = (typeof PLACES)[number]["href"] | "/settings" | "/team" | "/automations" | "/import";
+export type Place =
+  (typeof PLACES)[number]["href"] | "/settings" | "/connections" | "/team" | "/automations" | "/import";
 
 /** The app's one navigation. `children` sits at its right end. Render it inside a `.field`. */
 export function TopBar({ here, children }: { here: Place; children?: ReactNode }) {

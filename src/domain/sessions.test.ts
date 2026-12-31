@@ -79,6 +79,7 @@ describe("what a stretch is from", () => {
         "feat(booking): Hold a slot",
         "fix!: Release held slots",
         "Merge branch 'main' into holds",
+        "Merge remote-tracking branches 'origin/a' and 'origin/b'",
         "Merge pull request #4 from pike/holds",
         "chore: hold a slot",
         "Note: ask the front desk",

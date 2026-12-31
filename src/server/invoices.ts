@@ -17,6 +17,7 @@ import { hourlyAmount } from "@/domain/money";
 import { addDays, daysBetween, localDate } from "@/domain/time";
 import { Refusal } from "./action";
 import type { Member } from "./member";
+import { isApproved } from "./unbilled";
 
 type Invoice = typeof invoices.$inferSelect;
 type NewLine = typeof invoiceLines.$inferInsert;
@@ -66,9 +67,11 @@ async function unbilledWork(tx: Db, clientId: string) {
         eq(timeEntries.billable, true),
         sql`${timeEntries.minutes} is not null`,
         isNull(billedTime.id),
+        isApproved,
       ),
     )
-    .orderBy(asc(projects.name), asc(timeEntries.workDate), asc(timeEntries.startedAt), asc(timeEntries.id));
+    .orderBy(asc(projects.name), asc(timeEntries.workDate), asc(timeEntries.startedAt), asc(timeEntries.id))
+    .for("update", { of: timeEntries });
   const spent = await tx
     .select({
       id: expenses.id,
@@ -81,7 +84,8 @@ async function unbilledWork(tx: Db, clientId: string) {
     .innerJoin(projects, eq(projects.id, expenses.projectId))
     .leftJoin(billedExpenses, and(eq(billedExpenses.expenseId, expenses.id), isNull(billedExpenses.releasedAt)))
     .where(and(eq(projects.clientId, clientId), eq(expenses.billable, true), isNull(billedExpenses.id)))
-    .orderBy(asc(expenses.spentOn), asc(expenses.id));
+    .orderBy(asc(expenses.spentOn), asc(expenses.id))
+    .for("update", { of: expenses });
   return { time, spent };
 }
 

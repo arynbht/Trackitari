@@ -6,7 +6,13 @@ import { daysBetween } from "@/domain/time";
 
 export type Unbilled = { clientId: string; clientName: string; color: string; minutes: number; cents: number };
 
-/** Finished billable time and billable expenses that are on no live invoice, by client. The largest first. */
+/** A team member's hours are billed once someone has approved them. Owners and managers answer for their own. */
+export const isApproved = sql`(${timeEntries.approvedAt} is not null or not exists (
+  select 1 from public.memberships m
+  where m.workspace_id = ${timeEntries.workspaceId} and m.user_id = ${timeEntries.userId} and m.role = 'member'
+))`;
+
+/** What can be billed now, by client: finished billable time and expenses on no live invoice. The largest first. */
 export async function unbilledByClient(tx: Db, workspaceId: string): Promise<Unbilled[]> {
   const time = tx
     .select({
@@ -22,6 +28,7 @@ export async function unbilledByClient(tx: Db, workspaceId: string): Promise<Unb
         eq(timeEntries.billable, true),
         isNotNull(timeEntries.minutes),
         isNull(billedTime.id),
+        isApproved,
       ),
     );
   const spent = tx

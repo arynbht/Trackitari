@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import type { Block } from "@/domain/day";
 import { formatMoney } from "@/domain/money";
-import { addDays, formatClock, formatDate, formatMinutes, weekStart } from "@/domain/time";
+import { formatClock, formatDate, formatMinutes } from "@/domain/time";
 import type { Cell, ProjectWeek, Week } from "@/domain/week";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
@@ -28,25 +27,6 @@ function clockTimes({ kind, start, minutes }: Block) {
   if (start === null) return "No set time";
   const until = kind === "running" ? "now" : formatClock(start + minutes, true);
   return `${formatClock(start, true)} to ${until}`;
-}
-
-export function WeekLinks({ monday, today }: { monday: string; today: string }) {
-  const sunday = addDays(monday, 6);
-  return (
-    <nav className={styles.weeks} aria-label="Weeks">
-      <Link href={`/time?week=${addDays(monday, -7)}`}>Previous week</Link>
-      <span>
-        {formatDate(monday)} to {formatDate(sunday)}
-      </span>
-      {monday < weekStart(today) ? (
-        <Link href={`/time?week=${addDays(monday, 7)}`}>Next week</Link>
-      ) : (
-        <span role="link" aria-disabled="true">
-          Next week
-        </span>
-      )}
-    </nav>
-  );
 }
 
 /** The week by project and day. A wide screen gets a table, a phone one list per day. */

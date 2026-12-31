@@ -11,6 +11,7 @@ import {
   pgEnum,
   pgTable,
   pgView,
+  primaryKey,
   text,
   timestamp,
   uuid,
@@ -207,6 +208,19 @@ export const automations = pgTable("automations", {
   enabled: boolean().default(false).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+export const calendarFeeds = pgTable(
+  "calendar_feeds",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    userId: uuid("user_id").notNull(),
+    url: text().notNull(),
+    lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+    problem: text().default("").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.workspaceId, table.userId] })],
+);
 
 export const deviceTokens = pgTable("device_tokens", {
   id: uuid().defaultRandom().primaryKey().notNull(),

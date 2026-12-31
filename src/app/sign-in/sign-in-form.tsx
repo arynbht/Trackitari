@@ -9,19 +9,19 @@ import styles from "./sign-in.module.css";
 
 const START: SignInState = { step: "email", email: "", error: null };
 
-export function SignInForm() {
+export function SignInForm({ invite }: { invite: string | null }) {
   const [again, setAgain] = useState(0);
-  return <Steps key={again} startOver={() => setAgain((n) => n + 1)} />;
+  return <Steps key={again} invite={invite} startOver={() => setAgain((n) => n + 1)} />;
 }
 
-function Steps({ startOver }: { startOver: () => void }) {
+function Steps({ invite, startOver }: { invite: string | null; startOver: () => void }) {
   const [sent, send, sending] = useActionState(sendCode, START);
   const [checked, check, checking] = useActionState(checkCode, START);
 
   if (sent.step === "email") {
     return (
       <form action={send} className={styles.steps}>
-        <h2 className={styles.heading}>Sign in</h2>
+        <h2 className={styles.heading}>{invite ? "Sign in to join the team" : "Sign in"}</h2>
         <TextField
           label="Email"
           name="email"
@@ -35,7 +35,10 @@ function Steps({ startOver }: { startOver: () => void }) {
         <Button look="main" type="submit" disabled={sending}>
           {sending ? "Sending your code" : "Email me a code"}
         </Button>
-        <p className={styles.small}>New here? The same code makes your account. There is no password to remember.</p>
+        <p className={styles.small}>
+          {invite ? "Use the address the invite was sent to. " : ""}New here? The same code makes your account. There is
+          no password to remember.
+        </p>
       </form>
     );
   }
@@ -44,6 +47,7 @@ function Steps({ startOver }: { startOver: () => void }) {
       <h2 className={styles.heading}>Check your email</h2>
       <p>We sent a six-digit code to {sent.email}. It works for ten minutes.</p>
       <input type="hidden" name="email" value={sent.email} />
+      <input type="hidden" name="join" value={invite ?? ""} />
       <TextField
         label="Code"
         name="code"

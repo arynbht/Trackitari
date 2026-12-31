@@ -35,6 +35,19 @@ export const env = {
   get mailFrom() {
     return need("MAIL_FROM");
   },
+  /** Null until the GitHub App is made. Suggestions from commits need it. */
+  get github() {
+    if (!process.env.GITHUB_APP_ID) return null;
+    return {
+      appId: process.env.GITHUB_APP_ID,
+      slug: need("GITHUB_APP_SLUG"),
+      clientId: need("GITHUB_APP_CLIENT_ID"),
+      clientSecret: need("GITHUB_APP_CLIENT_SECRET"),
+      // Hosts keep a key on one line, with its line breaks written out.
+      privateKey: need("GITHUB_APP_PRIVATE_KEY").replaceAll("\\n", "\n"),
+      webhookSecret: need("GITHUB_APP_WEBHOOK_SECRET"),
+    };
+  },
   /** Null until card payments are set up. The app works without them. */
   get stripe() {
     if (!process.env.STRIPE_SECRET_KEY) return null;

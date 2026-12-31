@@ -316,9 +316,10 @@ describe("who can reach an estimate", () => {
     expect(await mine.list()).toEqual([]);
     expect(await mine.show(draft)).toBeNull();
     const gone = "That estimate isn't there any more. Reload the page.";
-    for (const work of [mine.save({ id: draft }), mine.send(draft), mine.remove(draft), mine.start(yes)]) {
-      expect(await refused(work)).toBe(gone);
-    }
+    expect(await refused(mine.save({ id: draft }))).toBe(gone);
+    expect(await refused(mine.send(draft))).toBe(gone);
+    expect(await refused(mine.remove(draft))).toBe(gone);
+    expect(await refused(mine.start(yes))).toBe(gone);
     expect(await theirs.stored(draft)).toMatchObject({ title: "Booking page", sentAt: null });
     expect(await theirs.stored(yes)).toMatchObject({ projectId: null });
   });

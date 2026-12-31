@@ -51,8 +51,72 @@
   font-weight: 600;
 }
 
-.list {
-  padding: 14px var(--gutter) 60px;
+.part {
+  padding: 22px var(--gutter) 0;
+}
+
+.part:last-child {
+  padding-bottom: 60px;
+}
+
+.list .offer {
+  grid-template-columns: 1fr 1fr 120px;
+}
+
+.answer {
+  display: grid;
+  gap: 8px;
+  color: var(--pale);
+}
+
+.answer div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.answer button {
+  min-height: 50px;
+}
+
+.estimate {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 26px var(--gutter) 60px;
+}
+
+.estimate li,
+.total {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 130px 120px;
+  gap: 4px 16px;
+  align-items: center;
+  min-height: 56px;
+  border-bottom: 1px solid var(--edge);
+}
+
+.estimate b {
+  font-weight: 650;
+  text-align: right;
+}
+
+.hours {
+  color: var(--sub);
+  text-align: right;
+}
+
+.total {
+  grid-template-columns: 1fr 160px;
+  margin-bottom: 14px;
+  border: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.estimate > a {
+  display: inline-block;
+  padding: 11px 0;
+  font-weight: 650;
 }
 
 .list a {
@@ -140,5 +204,33 @@
 
   .standing {
     text-align: right;
+  }
+
+  .list .offer {
+    grid-template-columns: 1fr auto;
+  }
+
+  .offer .standing {
+    text-align: left;
+  }
+
+  .answer,
+  .answer div {
+    display: grid;
+  }
+
+  .estimate li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 10px 0;
+  }
+
+  .estimate li b {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .estimate .hours {
+    grid-row: 2;
+    text-align: left;
   }
 }
