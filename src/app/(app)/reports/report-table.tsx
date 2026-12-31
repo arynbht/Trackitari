@@ -100,7 +100,8 @@ function Row({ row, most, currency, showInvoiced }: RowProps) {
         />
       </span>
       <span className={styles.hours}>
-        {formatMinutes(row.minutes)} hours, {formatMinutes(row.billableMinutes)} billable
+        {formatMinutes(row.minutes)}
+        {row.billableMinutes < row.minutes ? `, ${formatMinutes(row.billableMinutes)} billable` : " hours"}
       </span>
       <span className={styles.rate}>{perHour(row.hourCents, currency)} an hour</span>
       {showInvoiced ? (

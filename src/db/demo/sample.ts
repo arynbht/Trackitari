@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { hourlyAmount } from "@/domain/money";
 import { addDays, instantAt } from "@/domain/time";
 import type { Db } from "../client";
@@ -93,9 +93,13 @@ const one = <T>(rows: T[]): T => {
 
 export async function fillSample(db: Db): Promise<void> {
   const ws = DEMO_WORKSPACE_ID;
-  await db.execute(`insert into auth.users (id, email, raw_user_meta_data) values
-    ('${DEMO_USER_ID}', 'jordan@example.com', '{"name":"Jordan Pike"}'),
-    ('${TEAMMATE_ID}', 'sam@example.com', '{"name":"Sam Whitlow"}')`);
+  for (const [id, email, name] of [
+    [DEMO_USER_ID, "jordan@example.com", "Jordan Pike"],
+    [TEAMMATE_ID, "sam@example.com", "Sam Whitlow"],
+  ]) {
+    await db.execute(sql`insert into auth.users (id, email, raw_user_meta_data)
+      values (${id}, ${email}, ${JSON.stringify({ name })}::jsonb)`);
+  }
   await db.update(t.profiles).set({ timezone: TZ });
   await db.insert(t.workspaces).values({
     id: ws,

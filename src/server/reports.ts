@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gte, isNotNull, isNull, lte, sql, type SQL } from "
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import { billedTime, clients, invoices, profiles, projects, timeEntries } from "@/db/schema";
+import type { Earned } from "@/domain/bins";
 import { PERIODS, periodFrom, type Period, type PeriodName } from "@/domain/period";
 import { formatMinutes } from "@/domain/time";
 import type { Member } from "./member";
@@ -92,6 +93,31 @@ export async function report(tx: Db, member: Member, { from, to, by }: Period & 
     .orderBy(desc(earnedCents), desc(minutes), asc(group.name));
 
   return rows.map((row): ReportRow => ({ ...row, hourCents: Math.round((row.earnedCents * 60) / row.minutes) }));
+}
+
+/** What each day of a period earned, client by client, for the picture at the top of the page. */
+export async function earnedByDay(tx: Db, member: Member, { from, to }: Period): Promise<Earned[]> {
+  return tx
+    .select({
+      date: timeEntries.workDate,
+      clientId: clients.id,
+      clientName: clients.name,
+      color: clients.color,
+      cents: sql<number>`sum(round(${timeEntries.minutes}::numeric * ${timeEntries.rateCents} / 60))`.mapWith(Number),
+    })
+    .from(timeEntries)
+    .innerJoin(projects, eq(projects.id, timeEntries.projectId))
+    .innerJoin(clients, eq(clients.id, projects.clientId))
+    .where(
+      and(
+        eq(timeEntries.workspaceId, member.workspaceId),
+        eq(timeEntries.billable, true),
+        isNotNull(timeEntries.minutes),
+        gte(timeEntries.workDate, from),
+        lte(timeEntries.workDate, to),
+      ),
+    )
+    .groupBy(timeEntries.workDate, clients.id);
 }
 
 const plain = (cents: number) => (cents / 100).toFixed(2);

@@ -1,0 +1,66 @@
+.picture {
+  display: flex;
+  gap: 4px;
+  height: 212px;
+  padding-top: 26px;
+}
+
+.picture li {
+  position: relative;
+  display: grid;
+  flex: 1 1 0;
+  grid-template-rows: minmax(0, 1fr) 27px;
+  align-items: end;
+}
+
+.column {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.column b {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  padding-bottom: 3px;
+  white-space: nowrap;
+}
+
+.column i {
+  flex-basis: 0;
+}
+
+.column i:first-of-type {
+  border-radius: 4px 4px 0 0;
+}
+
+.when {
+  height: 27px;
+  padding-top: 5px;
+  border-top: 1.5px solid var(--grid);
+  color: var(--pale);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* Stretches the line across the gaps between columns. */
+.when {
+  margin-right: -4px;
+}
+
+.picture li:last-child .when {
+  margin-right: 0;
+}
+
+@media (max-width: 760px) {
+  .picture {
+    gap: 2px;
+    height: 170px;
+  }
+
+  .when {
+    margin-right: -2px;
+  }
+}
