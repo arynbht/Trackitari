@@ -22,3 +22,4 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2026-12-31 [tool] Builder permissions refuse starting the demo server, so a page can't be checked as it renders. · seen on T-0001
 - 2026-12-31 The CSV has no byte-order mark, so Excel may garble names with accents when the file is opened directly. · seen on T-0004
 - 2026-12-31 [tool] Builder permissions block reading `node_modules/next/dist/docs/`, because `node_modules` links outside the worktree. · seen on T-0004
+- 2026-12-31 Import reads "1,5" hours, "09.12.2026" dates and "1:30:00" durations as problems; spreadsheets set to European formats and some time tracker exports may write them (`src/domain/import-rows.ts`). · seen on T-0005
