@@ -35,8 +35,12 @@ export async function addApp(): Promise<NewApp> {
     logFailure("Starting two-step sign-in failed", error);
     throw new Refusal("That didn't start. Try again.");
   }
-  return { id: data.id, picture: data.totp.qr_code, key: data.totp.secret };
+  return { id: data.id, picture: encoded(data.totp.qr_code), key: data.totp.secret };
 }
+
+/** Supabase sends the picture as raw SVG text after a comma, which a browser can cut short or refuse. */
+const encoded = (address: string) =>
+  `data:image/svg+xml;base64,${Buffer.from(address.slice(address.indexOf(",") + 1)).toString("base64")}`;
 
 export async function confirmApp(id: string, typed: string): Promise<void> {
   if (!(await isRight(id, typed))) throw new Refusal(WRONG);
