@@ -61,7 +61,7 @@ export async function report(tx: Db, member: Member, { from, to, by }: Period & 
       keys: [timeEntries.userId, profiles.id],
     },
   }[by];
-  const worth = sql`round(${timeEntries.minutes}::numeric * ${timeEntries.rateCents} / 60)`;
+  const worth = sql`round(${timeEntries.chargeMinutes}::numeric * ${timeEntries.rateCents} / 60)`;
   const minutes = total(sql`${timeEntries.minutes}`, sql`true`);
   const earnedCents = total(worth, sql`${timeEntries.billable}`);
 
@@ -110,7 +110,9 @@ export async function earnedByDay(tx: Db, member: Member, { from, to }: Period):
       clientId: clients.id,
       clientName: clients.name,
       color: clients.color,
-      cents: sql<number>`sum(round(${timeEntries.minutes}::numeric * ${timeEntries.rateCents} / 60))`.mapWith(Number),
+      cents: sql<number>`sum(round(${timeEntries.chargeMinutes}::numeric * ${timeEntries.rateCents} / 60))`.mapWith(
+        Number,
+      ),
     })
     .from(timeEntries)
     .innerJoin(projects, eq(projects.id, timeEntries.projectId))

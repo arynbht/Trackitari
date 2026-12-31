@@ -2,9 +2,11 @@ import "server-only";
 import { and, asc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { activityEvents, billedTime, clients, projects, suggestions, timeEntries } from "@/db/schema";
+import { roundUp } from "@/domain/money";
 import { overlapWith, type Block, type DayBlocks } from "@/domain/day";
 import { addDays, formatClock, instantAt, localDate, minuteOfDay } from "@/domain/time";
 import type { Member } from "./member";
+import { roundingOf, type StepFor } from "./rounding";
 
 type ProjectRow = typeof projects.$inferSelect | null;
 type ClientRow = typeof clients.$inferSelect | null;
@@ -26,36 +28,52 @@ export async function daysOf(tx: Db, member: Member, from: string, to: string, n
   const days = new Map<string, DayBlocks>();
   for (let date = from; date <= to; date = addDays(date, 1)) days.set(date, { date, blocks: [], commits: [] });
 
-  for (const { date, block } of await loggedBlocks(tx, member, from, to, now)) days.get(date)?.blocks.push(block);
-  for (const { date, block } of await missingBlocks(tx, member, from, to)) days.get(date)?.blocks.push(block);
+  const stepFor = await roundingOf(tx, member.workspaceId);
+  for (const { date, block } of await loggedBlocks(tx, member, from, to, now, stepFor))
+    days.get(date)?.blocks.push(block);
+  for (const { date, block } of await missingBlocks(tx, member, from, to, stepFor)) days.get(date)?.blocks.push(block);
 
-  for (const { event, project, client } of await eventsBetween(tx, member, from, to)) {
-    const day = days.get(localDate(event.happenedAt, member.timezone));
-    if (!day) continue;
-    const start = minuteOfDay(event.happenedAt, member.timezone);
-    if (event.source === "github") day.commits.push(start);
-    if (event.source !== "calendar" || !event.endedAt || event.happenedAt <= now) continue;
-    const minutes = length(event.happenedAt, event.endedAt);
-    if (overlapWith(day.blocks, start, minutes)) continue;
-    day.blocks.push({
-      ...belongsTo(project, client),
-      id: event.id,
-      kind: "planned",
-      start,
-      minutes,
-      billable: true,
-      rateCents: rateFor(member, true, client?.rateCents ?? 0),
-      note: event.title,
-      source: "From your calendar",
-      billed: false,
-    });
+  for (const row of await eventsBetween(tx, member, from, to)) {
+    const day = days.get(localDate(row.event.happenedAt, member.timezone));
+    if (day) addEvent(day, row, member, now, stepFor);
   }
   return [...days.values()];
 }
 
+type EventRow = Awaited<ReturnType<typeof eventsBetween>>[number];
+
+/** A commit is a dot on the day. A meeting still to come is a planned block, unless its time is taken. */
+function addEvent(day: DayBlocks, { event, project, client }: EventRow, member: Member, now: Date, stepFor: StepFor) {
+  const start = minuteOfDay(event.happenedAt, member.timezone);
+  if (event.source === "github") day.commits.push(start);
+  if (event.source !== "calendar" || !event.endedAt || event.happenedAt <= now) return;
+  const minutes = length(event.happenedAt, event.endedAt);
+  if (overlapWith(day.blocks, start, minutes)) return;
+  day.blocks.push({
+    ...belongsTo(project, client),
+    id: event.id,
+    kind: "planned",
+    start,
+    minutes,
+    chargeMinutes: roundUp(minutes, stepFor(client?.id)),
+    billable: true,
+    rateCents: rateFor(member, true, client?.rateCents ?? 0),
+    note: event.title,
+    source: "From your calendar",
+    billed: false,
+  });
+}
+
 type Dated = { date: string; block: Block };
 
-async function loggedBlocks(tx: Db, member: Member, from: string, to: string, now: Date): Promise<Dated[]> {
+async function loggedBlocks(
+  tx: Db,
+  member: Member,
+  from: string,
+  to: string,
+  now: Date,
+  stepFor: StepFor,
+): Promise<Dated[]> {
   const rows = await tx
     .select({ entry: timeEntries, project: projects, client: clients, invoiceId: billedTime.invoiceId })
     .from(timeEntries)
@@ -85,18 +103,30 @@ async function loggedBlocks(tx: Db, member: Member, from: string, to: string, no
     if (entry.minutes !== null) {
       return {
         date: entry.workDate,
-        block: { ...shared, kind: "done", minutes: entry.minutes, source: entry.sourceLabel },
+        block: {
+          ...shared,
+          kind: "done",
+          minutes: entry.minutes,
+          chargeMinutes: entry.chargeMinutes ?? entry.minutes,
+          source: entry.sourceLabel,
+        },
       };
     }
     const minutes = length(entry.startedAt ?? now, now);
     return {
       date: entry.workDate,
-      block: { ...shared, kind: "running", minutes, source: `Since ${formatClock(start ?? 0)}` },
+      block: {
+        ...shared,
+        kind: "running",
+        minutes,
+        chargeMinutes: roundUp(minutes, stepFor(client.id)),
+        source: `Since ${formatClock(start ?? 0)}`,
+      },
     };
   });
 }
 
-async function missingBlocks(tx: Db, member: Member, from: string, to: string): Promise<Dated[]> {
+async function missingBlocks(tx: Db, member: Member, from: string, to: string, stepFor: StepFor): Promise<Dated[]> {
   const rate = sql<string | null>`private.rate_for(${member.userId}, ${suggestions.projectId})`;
   const rows = await tx
     .select({ draft: suggestions, project: projects, client: clients, rate })
@@ -120,6 +150,7 @@ async function missingBlocks(tx: Db, member: Member, from: string, to: string): 
       kind: "missing",
       start: minuteOfDay(draft.startedAt, member.timezone),
       minutes: length(draft.startedAt, draft.endedAt),
+      chargeMinutes: roundUp(length(draft.startedAt, draft.endedAt), stepFor(client?.id)),
       billable: project?.billable ?? true,
       rateCents: rateFor(member, project?.billable ?? false, Number(rate ?? 0)),
       note: draft.note,

@@ -21,12 +21,13 @@ test("the TypeScript tables and the migrations name the same columns", async () 
 });
 
 test("the sample workspace fills without breaking a rule", async () => {
-  const [{ demoDb }, { DEMO_WORKSPACE_ID }] = await Promise.all([import("./demo/db"), import("./demo/sample")]);
+  const [{ demoDb }, { DEMO_WORKSPACE_ID }] = await Promise.all([import("./demo/db"), import("./demo/cast")]);
   const db = await demoDb();
   const statuses = (await db.select().from(schema.invoiceTotals))
     .map((i) => `${i.number} ${i.status} ${i.totalCents}`)
     .sort();
-  expect(statuses).toEqual(["INV-0038 overdue 94000", "INV-0039 paid 132000", "INV-0040 sent 95000"]);
-  expect(await db.$count(schema.timeEntries)).toBeGreaterThan(20);
+  expect(statuses.slice(0, -3).every((line) => line.includes(" paid "))).toBe(true);
+  expect(statuses.slice(-3)).toEqual(["INV-0038 overdue 94000", "INV-0039 paid 132000", "INV-0040 sent 95000"]);
+  expect(await db.$count(schema.timeEntries)).toBeGreaterThan(300);
   expect(DEMO_WORKSPACE_ID).toHaveLength(36);
 });

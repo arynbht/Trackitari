@@ -18,7 +18,7 @@ export async function unbilledByClient(tx: Db, workspaceId: string): Promise<Unb
     .select({
       projectId: timeEntries.projectId,
       minutes: timeEntries.minutes,
-      cents: sql<number>`round(${timeEntries.minutes}::numeric * ${timeEntries.rateCents} / 60)`.as("cents"),
+      cents: sql<number>`round(${timeEntries.chargeMinutes}::numeric * ${timeEntries.rateCents} / 60)`.as("cents"),
     })
     .from(timeEntries)
     .leftJoin(billedTime, and(eq(billedTime.timeEntryId, timeEntries.id), isNull(billedTime.releasedAt)))

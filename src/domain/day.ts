@@ -11,7 +11,10 @@ export type Block = {
   color: string;
   /** Minutes after midnight, or null when only a length was given. */
   start: number | null;
+  /** What was worked, which is how wide the block stands. */
   minutes: number;
+  /** What the client is charged for: the minutes, rounded up the way that was agreed. */
+  chargeMinutes: number;
   billable: boolean;
   /** Zero when the time isn't billable, has no rate yet, or belongs to someone who isn't shown money. */
   rateCents: number;
@@ -34,8 +37,8 @@ const ROOM = 15;
 /** How tall every block stands, out of 1, when there are no rates to compare. */
 export const EVEN = 0.7;
 
-export const blockAmount = (block: Pick<Block, "minutes" | "rateCents">): number =>
-  hourlyAmount(block.minutes, block.rateCents);
+export const blockAmount = (block: Pick<Block, "chargeMinutes" | "rateCents">): number =>
+  hourlyAmount(block.chargeMinutes, block.rateCents);
 
 const logged = (block: Block) => block.kind === "done" || block.kind === "running";
 

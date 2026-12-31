@@ -29,6 +29,7 @@ const block = (over: Partial<Block>): Block => ({
   color: "sun",
   start: 540,
   minutes: 180,
+  chargeMinutes: over.minutes ?? 180,
   billable: true,
   rateCents: 12000,
   note: "Booking calendar",

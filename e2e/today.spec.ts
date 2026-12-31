@@ -4,9 +4,9 @@ const headline = "h1";
 
 test("the missing time can be added, and the day adds up @phone", async ({ page }) => {
   await page.goto("/today");
-  await expect(page.locator(headline)).toHaveText("$471 earned today,and $82 about to slip by.");
+  await expect(page.locator(headline)).toHaveText("$471 earned today,and $90 about to slip by.");
   await page.getByRole("button", { name: "Add to Harbor" }).click();
-  await expect(page.locator(headline)).toHaveText("$553 earned today.");
+  await expect(page.locator(headline)).toHaveText("$561 earned today.");
 });
 
 test("a break is not asked about again", async ({ page }) => {
@@ -17,19 +17,43 @@ test("a break is not asked about again", async ({ page }) => {
   await expect(page.locator(headline)).toHaveText("$471 earned today.");
 });
 
-test("time can be typed in plain words @phone", async ({ page }) => {
+test("time can be typed in plain words @phone", async ({ page, isMobile }) => {
   await page.goto("/today");
-  const box = page.getByLabel("Add time in your own words");
+  if (!isMobile) await page.keyboard.press("Control+k");
+  const box = isMobile ? page.getByLabel("Add time in your own words") : page.getByLabel("What to find or add");
   await box.fill("45m call with Harbor at 2");
+  if (!isMobile) await expect(page.getByRole("option", { name: /^Add 0:45 to Harbor Dental/ })).toBeVisible();
   await box.press("Enter");
   await expect(page.locator(headline)).toContainText("$561 earned today");
   await expect(page.getByText("Call with Harbor")).toBeVisible();
-  await expect(box).toHaveValue("");
 
+  if (!isMobile) await page.keyboard.press("Control+k");
   await box.fill("1h Northline at 9");
+  if (!isMobile) await expect(page.getByRole("option", { name: /^Add 1:00 to Northline/ })).toBeVisible();
   await box.press("Enter");
   await expect(page.getByText("You already have Harbor Dental from 8:30 to 10:00.")).toBeVisible();
   await expect(box).toHaveValue("1h Northline at 9");
+});
+
+test("one box finds a client, an invoice and work done months ago @phone", async ({ page }) => {
+  await page.goto("/money");
+  await page.getByRole("button", { name: "Find anything, or add time" }).click();
+  const box = page.getByLabel("What to find or add");
+  await box.fill("INV-0038");
+  await expect(page.getByRole("option", { name: /INV-0038 Marsh Bakery/ })).toBeVisible();
+  await box.fill("lunch menus");
+  await expect(page.getByRole("option", { name: /Lunch menus Fernwood School/ }).first()).toBeVisible();
+  await box.fill("calloway arch");
+  await expect(page.getByRole("option", { name: /Calloway Architects Client/ })).toBeVisible();
+  await box.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Calloway Architects");
+});
+
+test("time can be started from any page @phone", async ({ page }) => {
+  await page.goto("/reports");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("button", { name: "Time", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Add time" })).toBeVisible();
 });
 
 test("the timer stops, and the next one starts @phone", async ({ page }) => {

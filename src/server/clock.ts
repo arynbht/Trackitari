@@ -1,5 +1,5 @@
 import "server-only";
-import { DEMO_NOW } from "@/db/demo/sample";
+import { DEMO_NOW } from "@/db/demo/cast";
 import { env } from "./env";
 
 /** The time to use everywhere. The sample workspace stays on its own Wednesday afternoon. */

@@ -103,7 +103,7 @@ export async function pauseRepeating(tx: Db, member: Member, id: string): Promis
 export async function resumeRepeating(tx: Db, member: Member, id: string): Promise<void> {
   const { pausedAt, nextOn, dayOfMonth } = await hold(tx, member, id);
   if (!pausedAt) return;
-  const fromToday = firstDue(localDate(now(), member.timezone), dayOfMonth);
+  const fromToday = firstDue(localDate(now(), member.timezone), dayOfMonth ?? 1);
   await tx
     .update(recurringInvoices)
     .set({ pausedAt: null, nextOn: nextOn > fromToday ? nextOn : fromToday })

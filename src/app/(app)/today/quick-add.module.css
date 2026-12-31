@@ -1,8 +1,6 @@
 .add {
   position: relative;
-  display: flex;
-  width: 340px;
-  margin-left: auto;
+  display: none;
   border-radius: 10px;
   background: var(--paper);
   color: var(--ink);
@@ -50,13 +48,12 @@
 
 @media (max-width: 760px) {
   .add {
+    display: flex;
     position: fixed;
     z-index: 5;
     right: 12px;
     bottom: calc(12px + env(safe-area-inset-bottom));
     left: 12px;
-    width: auto;
-    margin: 0;
     box-shadow: 0 6px 24px rgb(10 35 41 / 0.32);
   }
 

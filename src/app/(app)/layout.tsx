@@ -1,13 +1,28 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { env } from "@/server/env";
+import { asUser } from "@/db/client";
+import { localDate } from "@/domain/time";
+import { now } from "@/server/clock";
 import { requireMember } from "@/server/member";
+import { openProjects } from "@/server/time";
+import { BarToolsProvider } from "@/ui/bar-tools";
+import { FindBox } from "./_find/find-box";
+import { NewMenu } from "./_find/new-menu";
 import styles from "./layout.module.css";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const member = await requireMember();
-  return (
+  const [recent] = await asUser(member.userId, (tx) => openProjects(tx, member));
+  const who = recent?.clientName.split(" ")[0] ?? "a client";
+  const tools = (
     <>
+      <FindBox example={`45m call with ${who} at 2`} />
+      <NewMenu today={localDate(now(), member.timezone)} canManage={member.canManage} />
+    </>
+  );
+  return (
+    <BarToolsProvider tools={tools}>
       {children}
       <footer className={styles.footer}>
         <b>{member.workspaceName}</b>
@@ -28,6 +43,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           </form>
         )}
       </footer>
-    </>
+    </BarToolsProvider>
   );
 }

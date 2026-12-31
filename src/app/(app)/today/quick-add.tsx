@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { quickAdd } from "../_time/actions";
 import styles from "./quick-add.module.css";
 
-/** Add time in one line of plain words. Fixed to the bottom of a phone, where the thumb is. */
+/** Add time in one line of plain words. Only on a phone, at the bottom, where the thumb is: Ctrl K does it elsewhere. */
 export function QuickAdd({ date, example }: { date: string; example: string }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);

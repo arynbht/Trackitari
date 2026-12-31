@@ -87,7 +87,7 @@ async function timeByProject(tx: Db, workspaceId: string, clientId: string) {
       projectId: timeEntries.projectId,
       minutes: sql<number>`sum(${timeEntries.minutes})`.mapWith(Number),
       unbilledCents: sql<number>`coalesce(
-        sum(round(${timeEntries.minutes}::numeric * ${timeEntries.rateCents} / 60))
+        sum(round(${timeEntries.chargeMinutes}::numeric * ${timeEntries.rateCents} / 60))
           filter (where ${timeEntries.billable} and ${billedTime.timeEntryId} is null and ${isApproved}),
         0
       )`.mapWith(Number),

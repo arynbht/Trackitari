@@ -11,6 +11,7 @@ const block = (over: Partial<Block>): Block => ({
   color: "sun",
   start: 540,
   minutes: 60,
+  chargeMinutes: over.minutes ?? 60,
   rateCents: 12000,
   note: "",
   source: "",

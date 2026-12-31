@@ -34,23 +34,23 @@
   }
 }
 
+/* The brand and the tools take one row and the five places the next, so nothing has to go. */
 @media (max-width: 760px) {
   .bar {
-    gap: 6px;
-    height: 58px;
-  }
-
-  .brand {
-    display: none;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    height: auto;
+    padding-top: 6px;
   }
 
   .nav {
-    flex: 1;
+    order: 1;
+    flex: 1 0 100%;
     justify-content: space-between;
     margin: 0 -10px;
   }
 
   .nav a {
-    padding: 12px 10px;
+    padding: 11px 10px;
   }
 }

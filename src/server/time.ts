@@ -9,9 +9,10 @@ import { Refusal } from "./action";
 import { daysOf } from "./days";
 import type { Member } from "./member";
 
-/** Projects time can go on, the last used first. */
+/** Projects time can go on, the last worked on first. Old time brought in today doesn't count as used today. */
 export async function openProjects(tx: Db, member: Member): Promise<QuickAddProject[]> {
-  const used = max(timeEntries.createdAt);
+  const worked = max(timeEntries.workDate);
+  const logged = max(timeEntries.createdAt);
   return tx
     .select({ id: projects.id, name: projects.name, clientId: clients.id, clientName: clients.name })
     .from(projects)
@@ -19,7 +20,7 @@ export async function openProjects(tx: Db, member: Member): Promise<QuickAddProj
     .leftJoin(timeEntries, and(eq(timeEntries.projectId, projects.id), eq(timeEntries.userId, member.userId)))
     .where(and(eq(projects.workspaceId, member.workspaceId), isNull(projects.archivedAt), isNull(clients.archivedAt)))
     .groupBy(projects.id, clients.id)
-    .orderBy(sql`${used} desc nulls last`, asc(clients.name), asc(projects.name));
+    .orderBy(sql`${worked} desc nulls last`, sql`${logged} desc nulls last`, asc(clients.name), asc(projects.name));
 }
 
 export type EntryInput = {

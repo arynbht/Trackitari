@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { BarTools } from "./bar-tools";
 import styles from "./top-bar.module.css";
 
 const PLACES = [
@@ -14,8 +14,8 @@ const PLACES = [
 export type Place =
   (typeof PLACES)[number]["href"] | "/settings" | "/connections" | "/team" | "/automations" | "/import";
 
-/** The app's one navigation. `children` sits at its right end. Render it inside a `.field`. */
-export function TopBar({ here, children }: { here: Place; children?: ReactNode }) {
+/** The app's one navigation, with the tools the app's layout gives it. Render it inside a `.field`. */
+export function TopBar({ here }: { here: Place }) {
   return (
     <header className={styles.bar}>
       <b className={styles.brand}>Trackitari</b>
@@ -26,7 +26,7 @@ export function TopBar({ here, children }: { here: Place; children?: ReactNode }
           </Link>
         ))}
       </nav>
-      {children}
+      <BarTools />
     </header>
   );
 }

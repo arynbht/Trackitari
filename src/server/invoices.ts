@@ -55,7 +55,8 @@ async function unbilledWork(tx: Db, clientId: string) {
       heading: projects.name,
       workDate: timeEntries.workDate,
       note: timeEntries.note,
-      minutes: sql<number>`${timeEntries.minutes}`,
+      /** What is charged, not what was worked, so the hours on the invoice add up to its amounts. */
+      minutes: sql<number>`${timeEntries.chargeMinutes}`,
       rateCents: timeEntries.rateCents,
     })
     .from(timeEntries)

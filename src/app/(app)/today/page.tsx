@@ -49,12 +49,6 @@ export default async function TodayPage({ searchParams }: PageProps<"/today">) {
     <main>
       <PageTop
         here="/today"
-        bar={
-          <QuickAdd
-            date={shown}
-            example={`45m call with ${projects[0]?.clientName.split(" ")[0] ?? "a client"} at 2`}
-          />
-        }
         {...headline(totals, when, member.currency)}
         action={
           totals.cents ? (
@@ -64,6 +58,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/today">) {
           ) : null
         }
       />
+      <QuickAdd date={shown} example={`45m call with ${projects[0]?.clientName.split(" ")[0] ?? "a client"} at 2`} />
       {overnight ? <OvernightTimer date={overnight.workDate} /> : null}
       <DayView
         key={shown}

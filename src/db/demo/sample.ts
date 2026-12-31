@@ -1,34 +1,43 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { hourlyAmount } from "@/domain/money";
 import { addDays, instantAt } from "@/domain/time";
 import type { Db } from "../client";
 import * as t from "../schema";
-
-/** The sample workspace: made-up people, clients and amounts, frozen on one Wednesday afternoon. */
-export const DEMO_TODAY = "2026-12-09";
-const TZ = "America/New_York";
-export const DEMO_NOW = instantAt(DEMO_TODAY, 13 * 60 + 47, TZ);
-export const DEMO_USER_ID = "00000000-0000-4000-8000-000000000001";
-const TEAMMATE_ID = "00000000-0000-4000-8000-000000000002";
-export const DEMO_WORKSPACE_ID = "00000000-0000-4000-8000-0000000000aa";
+import { DEMO_NOW, DEMO_TODAY, DEMO_USER_ID, DEMO_WORKSPACE_ID, TEAMMATE_ID, TZ } from "./cast";
+import { fillDesk, fillTasks } from "./desk";
+import { fillYear } from "./year";
 
 type Source = (typeof t.entrySource.enumValues)[number];
 /** Day, start and end in minutes after midnight, project, note, where the note came from. */
 type Row = [string, number, number, keyof typeof PROJECTS, string, Source, string];
 
 const CLIENTS = {
-  harbor: { name: "Harbor Dental", color: "sun", rateCents: 12000, email: "accounts@harbordental.example" },
+  harbor: {
+    name: "Harbor Dental",
+    color: "sun",
+    rateCents: 12000,
+    email: "accounts@harbordental.example",
+    roundMinutes: 15,
+    noteRequired: true,
+  },
   northline: { name: "Northline Freight", color: "coral", rateCents: 9500, email: "billing@northline.example" },
   calloway: { name: "Calloway Architects", color: "sky", rateCents: 11000, email: "studio@calloway.example" },
   marsh: { name: "Marsh Bakery", color: "mint", rateCents: 9400, email: "hello@marshbakery.example" },
+  fernwood: { name: "Fernwood School", color: "lilac", rateCents: 10500, email: "office@fernwood.example" },
   office: { name: "Our own work", color: "sand", rateCents: null, email: "" },
 } as const;
 
 const PROJECTS = {
-  booking: { client: "harbor", name: "Online booking", budgetMinutes: 40 * 60 },
-  dispatch: { client: "northline", name: "Dispatch board", budgetMinutes: 60 * 60 },
-  brand: { client: "calloway", name: "New website", budgetMinutes: 25 * 60 },
-  orders: { client: "marsh", name: "Order form", budgetMinutes: 10 * 60 },
+  booking: {
+    client: "harbor",
+    code: "HAR-2",
+    name: "Online booking",
+    budgetMinutes: 40 * 60,
+    startsOn: "2026-11-09",
+  },
+  dispatch: { client: "northline", code: "NOR-2", name: "Dispatch board", budgetMinutes: 60 * 60 },
+  brand: { client: "calloway", code: "CAL-2", name: "New website", budgetMinutes: 25 * 60 },
+  orders: { client: "marsh", code: "MAR-2", name: "Order form", budgetMinutes: 10 * 60 },
   admin: { client: "office", name: "Admin", budgetMinutes: null },
 } as const;
 
@@ -51,6 +60,15 @@ const NOT_BILLED: Row[] = [
   [TUE, 915, 1005, "dispatch", "Call log on the dispatch board", "github", "From 4 commits"],
   [DEMO_TODAY, 510, 600, "booking", "Booking page shows open times only", "github", "From 4 commits"],
   [DEMO_TODAY, 615, 705, "dispatch", "Planned the driver calls feature", "calendar", "From your calendar"],
+];
+
+/** Sam's time on Harbor. Nobody has approved it, so none of it can be billed yet. */
+const SAMS: Row[] = [
+  ["2026-12-02", 780, 870, "booking", "Logins for three people at the front desk", "github", "From 4 commits"],
+  ["2026-12-03", 795, 870, "booking", "The front desk can move a visit", "github", "From 3 commits"],
+  ["2026-12-04", 600, 690, "booking", "Tried every login on the office computers", "typed", "Typed by Sam"],
+  [MON, 780, 855, "booking", "Wrote the confirmation email", "github", "From 2 commits"],
+  [TUE, 675, 750, "booking", "The email says where to park", "github", "From 2 commits"],
 ];
 
 const NOVEMBER: Row[] = [
@@ -141,6 +159,14 @@ export async function fillSample(db: Db): Promise<void> {
   const project = (key: string) => projectIds.get(key) ?? "";
   const projectNames = new Map(Object.entries(PROJECTS).map(([key, { name }]) => [project(key), name]));
 
+  // Set before any time is logged, because time keeps the rate it was logged at.
+  await db.insert(t.projectRates).values({
+    workspaceId: ws,
+    projectId: project("booking"),
+    userId: TEAMMATE_ID,
+    rateCents: 9500,
+  });
+
   const entry = ([day, from, to, key, note, source, sourceLabel]: Row, userId = DEMO_USER_ID) => ({
     workspaceId: ws,
     userId,
@@ -158,6 +184,7 @@ export async function fillSample(db: Db): Promise<void> {
   await db
     .insert(t.timeEntries)
     .values([
+      ...SAMS.map((row) => entry(row, TEAMMATE_ID)),
       entry([MON, 540, 720, "admin", "Set up the new laptop", "typed", "Typed by Sam"], TEAMMATE_ID),
       entry([TUE, 540, 660, "admin", "Read the dispatch board code", "typed", "Typed by Sam"], TEAMMATE_ID),
     ]);
@@ -176,6 +203,7 @@ export async function fillSample(db: Db): Promise<void> {
     .insert(t.timeEntries)
     .values(NOVEMBER.map((row) => entry(row)))
     .returning();
+  await fillTasks(db, project);
   /** From here on, Jordan does things at this moment, so each invoice has a history that makes sense. */
   const on = (moment: Date) =>
     db.execute(sql`select set_config('app.now', ${moment.toISOString()}, false),
@@ -223,6 +251,7 @@ export async function fillSample(db: Db): Promise<void> {
       .where(eq(t.invoices.id, invoice.id));
     return invoice.id;
   };
+  await fillYear(db, { clientId: (key) => clientIds.get(key) ?? "", as: on });
   const late = await bill("marsh", "INV-0038", "2026-10-31", "2026-11-30");
   const paid = await bill("harbor", "INV-0039", "2026-11-30", "2026-12-30");
   await bill("northline", "INV-0040", "2026-11-30", "2026-12-30");
@@ -375,8 +404,5 @@ export async function fillSample(db: Db): Promise<void> {
       enabled: true,
     },
   ]);
-  await db
-    .update(t.timeEntries)
-    .set({ approvedAt: instantAt("2026-11-30", 1000, TZ), approvedBy: DEMO_USER_ID })
-    .where(and(eq(t.timeEntries.workspaceId, ws), eq(t.timeEntries.userId, TEAMMATE_ID)));
+  await fillDesk(db, { clientId: (key) => clientIds.get(key) ?? "", projectId: project });
 }

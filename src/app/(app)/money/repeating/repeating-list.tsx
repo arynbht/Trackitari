@@ -67,7 +67,7 @@ function Row({ row, currency, onChange }: { row: RepeatingRow; currency: string;
         <span>{row.description}</span>
       </div>
       <span className={styles.when}>
-        {row.paused ? "Paused" : `On the ${ordinal(row.dayOfMonth)}, next ${formatDate(row.nextOn)}`}
+        {row.paused ? "Paused" : `On the ${ordinal(row.dayOfMonth ?? 1)}, next ${formatDate(row.nextOn)}`}
       </span>
       <b className={styles.amount}>{formatMoney(row.amountCents, currency)}</b>
       <div className={styles.act}>

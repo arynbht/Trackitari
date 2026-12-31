@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { asUser } from "@/db/client";
-import { DEMO_USER_ID } from "@/db/demo/sample";
+import { DEMO_USER_ID } from "@/db/demo/cast";
 import { memberships, profiles, workspaces } from "@/db/schema";
 import { env } from "./env";
 import { supabase } from "./supabase";

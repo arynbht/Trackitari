@@ -5,6 +5,7 @@ import {
   bigint,
   boolean,
   char,
+  customType,
   date,
   integer,
   jsonb,
@@ -46,6 +47,8 @@ export const clients = pgTable("clients", {
   paymentTermsDays: integer("payment_terms_days"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  roundMinutes: integer("round_minutes"),
+  noteRequired: boolean("note_required").default(false).notNull(),
 });
 
 export const projects = pgTable("projects", {
@@ -58,6 +61,13 @@ export const projects = pgTable("projects", {
   billable: boolean().default(true).notNull(),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  code: text().default("").notNull(),
+  startsOn: date("starts_on"),
+  budgetCents: bigint("budget_cents", { mode: "number" }),
+  budgetEvery: text("budget_every", { enum: ["once", "month"] })
+    .default("once")
+    .notNull(),
+  fixedCents: bigint("fixed_cents", { mode: "number" }),
 });
 
 export const imports = pgTable("imports", {
@@ -89,6 +99,9 @@ export const timeEntries = pgTable("time_entries", {
   approvedBy: uuid("approved_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  taskId: uuid("task_id"),
+  /** What the client is charged for. The database works it out, so nothing here sets it. */
+  chargeMinutes: integer("charge_minutes"),
 });
 
 export const repos = pgTable("repos", {
@@ -144,6 +157,9 @@ export const expenses = pgTable("expenses", {
   billable: boolean().default(true).notNull(),
   receiptPath: text("receipt_path"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  receiptId: uuid("receipt_id"),
+  milesTenths: integer("miles_tenths"),
+  mileRateTenths: integer("mile_rate_tenths"),
 });
 
 export const billedTime = pgTable("billed_time", {
@@ -170,7 +186,11 @@ export const recurringInvoices = pgTable("recurring_invoices", {
   clientId: uuid("client_id").notNull(),
   description: text().notNull(),
   amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
-  dayOfMonth: integer("day_of_month").notNull(),
+  /** Null when it repeats every week. */
+  dayOfMonth: integer("day_of_month"),
+  every: text({ enum: ["week", "month", "quarter", "year"] })
+    .default("month")
+    .notNull(),
   nextOn: date("next_on").notNull(),
   pausedAt: timestamp("paused_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -276,6 +296,9 @@ export const workspaces = pgTable("workspaces", {
   invoiceFooter: text("invoice_footer").default("").notNull(),
   createdBy: uuid("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  roundMinutes: integer("round_minutes"),
+  mileRateTenths: integer("mile_rate_tenths"),
+  claudeNotes: boolean("claude_notes").default(false).notNull(),
 });
 
 export const profiles = pgTable("profiles", {
@@ -396,6 +419,101 @@ export const timesheets = pgTable("timesheets", {
   returnedNote: text("returned_note").default("").notNull(),
 });
 
+export const tasks = pgTable("tasks", {
+  id: uuid().defaultRandom().primaryKey().notNull(),
+  workspaceId: uuid("workspace_id").notNull(),
+  projectId: uuid("project_id").notNull(),
+  name: text().notNull(),
+  estimateMinutes: integer("estimate_minutes"),
+  assignedTo: uuid("assigned_to"),
+  position: integer().default(0).notNull(),
+  doneAt: timestamp("done_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const contacts = pgTable("contacts", {
+  id: uuid().defaultRandom().primaryKey().notNull(),
+  workspaceId: uuid("workspace_id").notNull(),
+  clientId: uuid("client_id").notNull(),
+  name: text().notNull(),
+  role: text().default("").notNull(),
+  email: text().default("").notNull(),
+  phone: text().default("").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const notes = pgTable("notes", {
+  id: uuid().defaultRandom().primaryKey().notNull(),
+  workspaceId: uuid("workspace_id").notNull(),
+  clientId: uuid("client_id").notNull(),
+  /** Null when the note is about the client as a whole. */
+  projectId: uuid("project_id"),
+  writtenBy: uuid("written_by"),
+  body: text().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+const bytes = customType<{ data: Uint8Array }>({ dataType: () => "bytea" });
+
+export const files = pgTable("files", {
+  id: uuid().defaultRandom().primaryKey().notNull(),
+  workspaceId: uuid("workspace_id").notNull(),
+  /** Null for a receipt. */
+  clientId: uuid("client_id"),
+  projectId: uuid("project_id"),
+  uploadedBy: uuid("uploaded_by"),
+  name: text().notNull(),
+  contentType: text("content_type").default("application/octet-stream").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  content: bytes().notNull(),
+  externalId: text("external_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const receiptInboxes = pgTable("receipt_inboxes", {
+  workspaceId: uuid("workspace_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  token: text().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const billedPrices = pgTable("billed_prices", {
+  id: uuid().defaultRandom().primaryKey().notNull(),
+  workspaceId: uuid("workspace_id").notNull(),
+  invoiceId: uuid("invoice_id").notNull(),
+  projectId: uuid("project_id").notNull(),
+  lineId: uuid("line_id"),
+  releasedAt: timestamp("released_at", { withTimezone: true }),
+});
+
+export const personTerms = pgTable("person_terms", {
+  workspaceId: uuid("workspace_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  contractor: boolean().default(false).notNull(),
+  payCents: bigint("pay_cents", { mode: "number" }),
+  weekMinutes: integer("week_minutes").default(2400).notNull(),
+});
+
+export const dailyReports = pgTable("daily_reports", {
+  workspaceId: uuid("workspace_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  day: date().notNull(),
+  did: text().default("").notNull(),
+  next: text().default("").notNull(),
+  blocked: text().default("").notNull(),
+  unblockedAt: timestamp("unblocked_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const savedViews = pgTable("saved_views", {
+  id: uuid().defaultRandom().primaryKey().notNull(),
+  workspaceId: uuid("workspace_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  name: text().notNull(),
+  query: text().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 /** Totals and status, worked out by the database from the facts. */
 export const invoiceTotals = pgView("invoice_totals", {
   invoiceId: uuid("invoice_id").notNull(),
@@ -415,4 +533,6 @@ export const invoiceTotals = pgView("invoice_totals", {
   paidCents: bigint("paid_cents", { mode: "number" }).notNull(),
   balanceCents: bigint("balance_cents", { mode: "number" }).notNull(),
   status: text().notNull(),
+  creditedCents: bigint("credited_cents", { mode: "number" }).notNull(),
+  creditsInvoiceId: uuid("credits_invoice_id"),
 }).existing();

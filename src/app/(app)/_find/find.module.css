@@ -1,0 +1,171 @@
+.box {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 330px;
+  height: 42px;
+  margin-left: auto;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--deep-2);
+  color: var(--pale);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.box svg {
+  flex: none;
+  width: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+
+.box span {
+  overflow: hidden;
+}
+
+.box kbd {
+  margin-left: auto;
+  font: inherit;
+  font-size: 13px;
+}
+
+.new {
+  height: 42px;
+  margin-left: -20px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--deep-2);
+  color: #fff;
+  font-weight: 650;
+  transition: transform var(--press);
+}
+
+.new:active {
+  transform: scale(0.97);
+}
+
+.menu {
+  position: fixed;
+  inset: auto;
+  width: 190px;
+  margin: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 12px 36px rgb(10 35 41 / 0.3);
+}
+
+.menu > * {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  text-align: left;
+  text-decoration: none;
+}
+
+.menu :focus-visible {
+  outline-color: var(--deep);
+}
+
+.finder input {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  background: var(--paper);
+  font-size: 16px;
+}
+
+.finder input::placeholder {
+  color: var(--sub);
+  opacity: 1;
+}
+
+.list {
+  margin: 10px -10px 0;
+}
+
+.list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 10px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.list li[aria-selected="true"] {
+  background: var(--band);
+}
+
+.list b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list small {
+  flex: none;
+  max-width: 55%;
+  overflow: hidden;
+  color: var(--sub);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.none {
+  margin-top: 14px;
+  color: var(--sub);
+}
+
+@media (hover: hover) {
+  .box:hover,
+  .new:hover {
+    background: var(--grid);
+  }
+
+  .menu > *:hover {
+    background: var(--band);
+  }
+}
+
+@media (max-width: 1080px) {
+  .box {
+    width: 44px;
+    height: 44px;
+    padding: 0 14px;
+  }
+
+  .box span,
+  .box kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .new {
+    height: 44px;
+    margin-left: 0;
+  }
+
+  .menu {
+    width: 220px;
+  }
+
+  .menu > * {
+    padding: 12px;
+  }
+}

@@ -4,6 +4,9 @@ test("at the end of the month everyone is billed at once @phone", async ({ page 
   await page.goto("/money");
   await page.getByRole("link", { name: "Bill everyone" }).click();
   const headline = page.getByRole("heading", { level: 1 });
+  // Some of Harbor's hours still wait for approval, so Harbor isn't ticked until someone says so.
+  await expect(headline).toContainText("$1,795.83 is ready to bill.");
+  await page.getByRole("checkbox", { name: /Harbor Dental/ }).check();
   await expect(headline).toContainText("$4,180.83 is ready to bill.");
   await page.getByRole("checkbox", { name: /Calloway Architects/ }).uncheck();
   await expect(headline).toContainText("$4,015.83 is ready to bill.");
