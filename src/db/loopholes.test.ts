@@ -91,11 +91,46 @@ test("an hour on a draft can't be let go by hand and billed again", async () => 
   expect(await refusal(release)).toMatch(/until it is void/);
 });
 
+test("an hour can't be taken off its invoice, or put on already let go, to be billed twice", async () => {
+  const ws = await d.workspace();
+  const entry = await logged(ws);
+  const invoice = await invoiceOf(ws);
+  const link = { workspaceId: ws.id, invoiceId: invoice.id, timeEntryId: entry.id };
+  const put = (more: object) => d.as(ws.owner, (tx) => tx.insert(t.billedTime).values({ ...link, ...more }));
+  expect(await refusal(put({ releasedAt: new Date() }))).toMatch(/Take the line off/);
+  await put({});
+  const remove = d.as(ws.owner, (tx) => tx.delete(t.billedTime).where(eq(t.billedTime.timeEntryId, entry.id)));
+  expect(await refusal(remove)).toMatch(/Take the line off/);
+  await d.as(ws.owner, (tx) => tx.delete(t.invoices).where(eq(t.invoices.id, invoice.id)));
+  expect(await d.db.select().from(t.billedTime).where(eq(t.billedTime.timeEntryId, entry.id))).toEqual([]);
+});
+
+test("Supabase's public roles can read and run nothing", async () => {
+  const open = await d.query(sql`
+    select c.relname as name, r.rolname as role from pg_class c, pg_roles r
+    where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v') and r.rolname in ('anon', 'authenticated')
+      and has_table_privilege(r.oid, c.oid, 'select, insert, update, delete')
+    union all
+    select p.proname, r.rolname from pg_proc p, pg_roles r
+    where p.pronamespace = 'public'::regnamespace and r.rolname in ('anon', 'authenticated')
+      and has_function_privilege(r.oid, p.oid, 'execute')`);
+  expect(open).toEqual([]);
+});
+
+test("one person can own five workspaces and no more", async () => {
+  const someone = await d.person();
+  const make = () => d.as(someone, (tx) => tx.execute(sql`select public.create_workspace('X', 'UTC')`));
+  for (let i = 0; i < 5; i++) await make();
+  expect(await refusal(make())).toMatch(/already own 5/);
+});
+
 test("a workspace needs a time zone that exists", async () => {
   const someone = await d.person();
   const make = (zone: string) => d.as(someone, (tx) => tx.execute(sql`select public.create_workspace('X', ${zone})`));
   expect(await refusal(make("Not/AZone"))).toMatch(/time zone/);
+  expect(await refusal(make("Factory"))).toMatch(/time zone/);
   await make("Asia/Kolkata");
+  await make("America/Argentina/Buenos_Aires");
 });
 
 test("the database takes the currencies the app offers, and only those", async () => {

@@ -18,3 +18,6 @@ $$;
 create function auth.role() returns text language sql stable as $$ select auth.jwt() ->> 'role' $$;
 grant execute on all functions in schema auth to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
+-- Supabase gives its public roles every new table, so the schema has to take that back.
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;

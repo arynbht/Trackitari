@@ -38,16 +38,16 @@ const href = (name: string) => screen.getByRole("link", { name }).getAttribute("
 
 describe("the headline", () => {
   test("answers the period with the money and what an hour earned", () => {
-    expect(headline([harbor, northline], "this-month", "USD")).toBe(
+    expect(headline([harbor, northline], "this-month", "USD", true)).toBe(
       "$4,120 earned this month, $87 for every hour worked.",
     );
-    expect(headline([harbor], "last-week", "USD")).toBe("$3,000 earned last week, $100 for every hour worked.");
+    expect(headline([harbor], "last-week", "USD", true)).toBe("$3,000 earned last week, $100 for every hour worked.");
   });
 
   test("says hours when they earned nothing, and says so when there are none", () => {
     const unpaid = { ...harbor, earnedCents: 0, hourCents: 0 };
-    expect(headline([unpaid], "this-year", "USD")).toBe("30:00 logged this year, and none of it earned money.");
-    expect(headline([], "this-quarter", "USD")).toBe("No time logged this quarter.");
+    expect(headline([unpaid], "this-year", "USD", true)).toBe("30:00 logged this year, and none of it earned money.");
+    expect(headline([], "this-quarter", "USD", true)).toBe("No time logged this quarter.");
   });
 });
 
@@ -85,9 +85,13 @@ describe("the rows", () => {
     expect(screen.getByRole("listitem").querySelector("i")?.getAttribute("style")).toContain("var(--deep)");
   });
 
-  test("a member is told nothing about invoices", () => {
+  test("a member sees hours and no money, and the bars show the hours", () => {
     show({ canManage: false });
-    expect(screen.queryByText(/invoiced/)).toBeNull();
+    const [first, second] = screen.getAllByRole("listitem");
+    expect(screen.getByRole("list").textContent).not.toMatch(/\$|earned|invoiced|an hour/);
+    expect(first?.querySelector("i")?.getAttribute("style")).toContain("width: 100%");
+    expect(second?.querySelector("i")?.getAttribute("style")).toContain("width: 57.8");
+    expect(headline([harbor, northline], "this-month", "USD", false)).toBe("47:22 logged this month.");
   });
 });
 

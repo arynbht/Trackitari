@@ -2,10 +2,12 @@ import "server-only";
 import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import { asService, type Db } from "@/db/client";
 import { activityEvents, calendarFeeds } from "@/db/schema";
-import { meetingsIn, projectNamed } from "@/domain/calendar";
+import { projectNamed, type Meeting } from "@/domain/calendar";
 import { Refusal } from "./action";
 import { suggestDays } from "./activity";
+import { logFailure } from "./log";
 import type { Member } from "./member";
+import { readCalendar } from "./read-calendar";
 import { openProjects } from "./time";
 
 const A_DAY = 24 * 60 * 60_000;
@@ -65,15 +67,20 @@ async function download(url: string): Promise<string> {
   return text;
 }
 
+const windowAt = (now: Date) => ({ from: new Date(now.getTime() - BACK), to: new Date(now.getTime() + AHEAD) });
+
+/** The meetings around now in the text of a calendar. */
+export const meetingsAround = (now: Date, ics: string, { timezone }: Member): Promise<Meeting[]> =>
+  readCalendar({ ics, ...windowAt(now), timezone });
+
 /**
  * Keeps the meetings that name one of the workspace's clients, and only those: the rest of
  * someone's calendar is nobody's business. Meetings that moved or went away are updated.
  */
-export async function takeMeetings(tx: Db, member: Member, ics: string, now: Date): Promise<void> {
-  const from = new Date(now.getTime() - BACK);
-  const to = new Date(now.getTime() + AHEAD);
+export async function takeMeetings(tx: Db, member: Member, found: Meeting[], now: Date): Promise<void> {
+  const { from, to } = windowAt(now);
   const projects = await openProjects(tx, member);
-  const meetings = meetingsIn(ics, from, to, member.timezone).flatMap(({ id, title, start, end }) => {
+  const meetings = found.flatMap(({ id, title, start, end }) => {
     const project = projectNamed(title, projects);
     if (!project) return [];
     return [
@@ -132,14 +139,14 @@ export async function syncCalendar(member: Member, now: Date): Promise<boolean> 
   try {
     // Checked again, because a person can write to their own row without going through the app.
     const ics = await download(feedAddress(feed.url));
+    const meetings = await meetingsAround(now, ics, member);
     await asService(async (tx) => {
-      await takeMeetings(tx, member, ics, now);
+      await takeMeetings(tx, member, meetings, now);
       await tx.update(calendarFeeds).set({ lastSyncedAt: now, problem: "" }).where(mine);
     });
     return true;
   } catch (error) {
-    // The address is a secret, so only the kind of error is written down.
-    console.error("Reading a calendar failed", error instanceof Error ? error.message : "unknown");
+    logFailure("Reading a calendar failed", error);
     const problem = "It couldn't be read last time. If this keeps happening, paste the address again.";
     await asService((tx) => tx.update(calendarFeeds).set({ problem }).where(mine));
     return false;

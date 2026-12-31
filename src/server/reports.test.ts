@@ -4,7 +4,7 @@ import { first, testDatabase } from "@test/database";
 import type { Db } from "@/db/client";
 import { billedTime, clients, invoiceLines, invoices, memberships, profiles, projects, timeEntries } from "@/db/schema";
 import type { Member } from "./member";
-import { report, reportAsked, toCsv, type Grouping, type ReportRow } from "./reports";
+import { earnedByDay, report, reportAsked, toCsv, type Grouping, type ReportRow } from "./reports";
 
 let d: Awaited<ReturnType<typeof testDatabase>>;
 beforeAll(async () => {
@@ -177,6 +177,9 @@ describe("a report", () => {
       expect(await grouped("person", who)).toMatchObject([{ id: userId, minutes: 45 }]);
       expect(await grouped("client", who)).toMatchObject([{ minutes: 45, invoicedCents: 0 }]);
     }
+    expect(await grouped("client", honest)).toMatchObject([{ earnedCents: 0, hourCents: 0 }]);
+    const month = { from: "2026-12-01", to: "2026-12-31" };
+    expect(await d.as(userId, (tx) => earnedByDay(tx, honest, month))).toEqual([]);
   });
 
   test("the hours of someone who has left still count, by person too", async () => {
@@ -242,10 +245,9 @@ describe("the report as a spreadsheet", () => {
     expect(csv).toContain("Booking,Harbor Dental,12:30,");
   });
 
-  test("a member's spreadsheet says nothing about invoices", () => {
+  test("a member's spreadsheet says nothing about money", () => {
     const csv = toCsv([row], { ...owner, by: "person", canManage: false });
-    expect(csv).not.toContain("Invoiced");
-    expect(csv).toContain("Harbor Dental,12:30,10:00,4120.50,329.64\r\n");
+    expect(csv).toBe("Person,Hours,Billable hours\r\nHarbor Dental,12:30,10:00\r\n");
   });
 
   test.each(["=1+1", "+1", "-1", "@SUM(A1)", "\t=1", "\r=1"])("a name starting like a formula, %j, is text", (name) => {

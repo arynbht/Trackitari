@@ -92,7 +92,9 @@ describe("the rows", () => {
     fireEvent.click(screen.getByRole("switch", { name: BUDGET }));
     expect(setAutomation).toHaveBeenCalledTimes(1);
     press("Show what it would do");
-    fireEvent.click(await screen.findByRole("button", { name: "Switch it on" }));
+    const switchOn = await screen.findByRole("button", { name: "Switch it on" });
+    await vi.waitFor(() => expect((switchOn as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(switchOn);
     await vi.waitFor(() =>
       expect(saveAutomation).toHaveBeenCalledWith(expect.objectContaining({ id: "a2", switchOn: true })),
     );

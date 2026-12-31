@@ -78,6 +78,8 @@ function SendForm({ invoice, email, onSent }: { invoice: InvoiceDocument; email:
 const OUTCOME = {
   yes: (email: string) => `It is on its way to ${email}. They can also open it from this link.`,
   no: () => "Send this link to your client. It opens their page, with every invoice you have sent them.",
+  limit: (email: string) =>
+    `The invoice is final, but it wasn't emailed: today's 100 emails have all gone out. Send ${email} this link instead.`,
   failed: (email: string) =>
     `The invoice is final, but the email to ${email} didn't go out. Send them this link instead.`,
 };

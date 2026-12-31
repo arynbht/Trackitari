@@ -24,11 +24,12 @@ const GROUPING_LABELS: Record<Grouping, string> = {
 /** What an hour earned is an average, so it is read to the nearest dollar. */
 const perHour = (cents: number, currency: string) => formatMoney(Math.round(cents / 100) * 100, currency);
 
-export function headline(rows: ReportRow[], period: PeriodName, currency: string): string {
+export function headline(rows: ReportRow[], period: PeriodName, currency: string, canManage: boolean): string {
   const when = PERIOD_LABELS[period].toLowerCase();
   const minutes = rows.reduce((sum, row) => sum + row.minutes, 0);
   const cents = rows.reduce((sum, row) => sum + row.earnedCents, 0);
   if (!minutes) return `No time logged ${when}.`;
+  if (!canManage) return `${formatMinutes(minutes)} logged ${when}.`;
   if (!cents) return `${formatMinutes(minutes)} logged ${when}, and none of it earned money.`;
   const hour = perHour((cents * 60) / minutes, currency);
   return `${formatMoney(cents, currency)} earned ${when}, ${hour} for every hour worked.`;
@@ -37,7 +38,8 @@ export function headline(rows: ReportRow[], period: PeriodName, currency: string
 type Props = { rows: ReportRow[]; period: PeriodName; by: Grouping; currency: string; canManage: boolean };
 
 export function ReportTable({ rows, period, by, currency, canManage }: Props) {
-  const most = Math.max(1, ...rows.map((row) => row.earnedCents));
+  const size = (row: ReportRow) => (canManage ? row.earnedCents : row.minutes);
+  const most = Math.max(1, ...rows.map(size));
   return (
     <section className={styles.report}>
       <div className={styles.choose}>
@@ -60,7 +62,7 @@ export function ReportTable({ rows, period, by, currency, canManage }: Props) {
         <>
           <ul className={styles.rows}>
             {rows.map((row) => (
-              <Row key={row.id} row={row} most={most} currency={currency} showInvoiced={canManage} />
+              <Row key={row.id} row={row} share={size(row) / most} currency={currency} showMoney={canManage} />
             ))}
           </ul>
           <a className={styles.action} href={`/reports/export?period=${period}&by=${by}`} download>
@@ -82,9 +84,9 @@ export function ReportTable({ rows, period, by, currency, canManage }: Props) {
   );
 }
 
-type RowProps = { row: ReportRow; most: number; currency: string; showInvoiced: boolean };
+type RowProps = { row: ReportRow; share: number; currency: string; showMoney: boolean };
 
-function Row({ row, most, currency, showInvoiced }: RowProps) {
+function Row({ row, share, currency, showMoney }: RowProps) {
   return (
     <li className={styles.row}>
       <span className={styles.who}>
@@ -94,7 +96,7 @@ function Row({ row, most, currency, showInvoiced }: RowProps) {
       <span className={styles.track}>
         <i
           style={{
-            width: `${(row.earnedCents / most) * 100}%`,
+            width: `${share * 100}%`,
             background: `var(--${row.color ?? "deep"})`,
           }}
         />
@@ -103,13 +105,15 @@ function Row({ row, most, currency, showInvoiced }: RowProps) {
         {formatMinutes(row.minutes)}
         {row.billableMinutes < row.minutes ? `, ${formatMinutes(row.billableMinutes)} billable` : " hours"}
       </span>
-      <span className={styles.rate}>{perHour(row.hourCents, currency)} an hour</span>
-      {showInvoiced ? (
-        <span className={styles.invoiced}>{formatMoney(row.invoicedCents, currency)} invoiced</span>
+      {showMoney ? (
+        <>
+          <span className={styles.rate}>{perHour(row.hourCents, currency)} an hour</span>
+          <span className={styles.invoiced}>{formatMoney(row.invoicedCents, currency)} invoiced</span>
+          <span className={styles.earned}>
+            <b>{formatMoney(row.earnedCents, currency)}</b> earned
+          </span>
+        </>
       ) : null}
-      <span className={styles.earned}>
-        <b>{formatMoney(row.earnedCents, currency)}</b> earned
-      </span>
     </li>
   );
 }

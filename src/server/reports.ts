@@ -21,6 +21,7 @@ export type ReportRow = {
   color: string | null;
   minutes: number;
   billableMinutes: number;
+  /** This and `hourCents` are zero for a member, who isn't shown what their hours are billed at. */
   earnedCents: number;
   /** The part of what was earned that is on a sent invoice. Zero for a member, who can't see invoices. */
   invoicedCents: number;
@@ -92,11 +93,17 @@ export async function report(tx: Db, member: Member, { from, to, by }: Period & 
     .groupBy(...group.keys)
     .orderBy(desc(earnedCents), desc(minutes), asc(group.name));
 
+  if (!member.canManage) {
+    return rows
+      .map((row): ReportRow => ({ ...row, earnedCents: 0, invoicedCents: 0, hourCents: 0 }))
+      .sort((a, b) => b.minutes - a.minutes);
+  }
   return rows.map((row): ReportRow => ({ ...row, hourCents: Math.round((row.earnedCents * 60) / row.minutes) }));
 }
 
 /** What each day of a period earned, client by client, for the picture at the top of the page. */
 export async function earnedByDay(tx: Db, member: Member, { from, to }: Period): Promise<Earned[]> {
+  if (!member.canManage) return [];
   return tx
     .select({
       date: timeEntries.workDate,
@@ -135,21 +142,18 @@ export function toCsv(
   rows: ReportRow[],
   { by, currency, canManage }: { by: Grouping; currency: string; canManage: boolean },
 ): string {
-  const columns: [string, (row: ReportRow) => string][] = [
+  type Column = [string, (row: ReportRow) => string];
+  const money: Column[] = [
+    [`Earned (${currency})`, (row) => plain(row.earnedCents)],
+    [`Invoiced (${currency})`, (row) => plain(row.invoicedCents)],
+    [`Earned per hour (${currency})`, (row) => plain(row.hourCents)],
+  ];
+  const columns: Column[] = [
     [NAMED[by], (row) => row.name],
-    ...(by === "project" ? [["Client", (row: ReportRow) => row.detail] as [string, (row: ReportRow) => string]] : []),
+    ...(by === "project" ? [["Client", (row: ReportRow) => row.detail] as Column] : []),
     ["Hours", (row) => formatMinutes(row.minutes)],
     ["Billable hours", (row) => formatMinutes(row.billableMinutes)],
-    [`Earned (${currency})`, (row) => plain(row.earnedCents)],
-    ...(canManage
-      ? [
-          [`Invoiced (${currency})`, (row: ReportRow) => plain(row.invoicedCents)] as [
-            string,
-            (row: ReportRow) => string,
-          ],
-        ]
-      : []),
-    [`Earned per hour (${currency})`, (row) => plain(row.hourCents)],
+    ...(canManage ? money : []),
   ];
   const lines = [columns.map(([title]) => title), ...rows.map((row) => columns.map(([, value]) => value(row)))];
   return lines.map((line) => `${line.map(cell).join(",")}\r\n`).join("");

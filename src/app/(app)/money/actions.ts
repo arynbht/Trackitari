@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { formatMoney } from "@/domain/money";
 import { formatDate } from "@/domain/time";
-import { memberAction, type Result } from "@/server/action";
+import { memberAction, Refusal, type Result } from "@/server/action";
 import { newClientLink, turnOffClientLinks } from "@/server/client-links";
 import { now } from "@/server/clock";
 import { invoiceForMember } from "@/server/document";
@@ -70,7 +70,7 @@ const finish = memberAction(id, async (tx, member, invoiceId) => {
   return { number, url, mail };
 });
 
-export type Sent = { number: string; url: string; emailed: "yes" | "no" | "failed" };
+export type Sent = { number: string; url: string; emailed: "yes" | "no" | "failed" | "limit" };
 
 /**
  * Makes an invoice final, then emails it. The email goes after the invoice is saved: a mail
@@ -86,7 +86,7 @@ export async function send(input: { id: string; email: boolean }): Promise<Resul
     return { ok: true, data: { ...sent, emailed: "yes" } };
   } catch (error) {
     logFailure("Invoice email failed", error);
-    return { ok: true, data: { ...sent, emailed: "failed" } };
+    return { ok: true, data: { ...sent, emailed: error instanceof Refusal ? "limit" : "failed" } };
   }
 }
 

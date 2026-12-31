@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 import { first, ownerOf, refusal, testDatabase } from "@test/database";
 import type { Db } from "@/db/client";
 import { activityEvents, memberships, profiles, repos, suggestions } from "@/db/schema";
-import { feedAddress, takeMeetings } from "./calendar";
+import { feedAddress, meetingsAround, takeMeetings } from "./calendar";
 import { addDevice, removeDevice, takeSigns } from "./devices";
 import { appToken, commitsSince, isFromGitHub, readGone, readPush } from "./github/api";
 import { connectRepos, disconnectRepos, takePush } from "./github/sync";
@@ -195,7 +195,10 @@ describe("a calendar", () => {
 
   test("meetings that name a client are kept, and the rest are never saved", async () => {
     const { member, run, events, drafts } = await setUp();
-    const take = (...all: string[]) => run((tx) => takeMeetings(tx, member, calendar(...all), NOW));
+    const take = async (...all: string[]) => {
+      const found = await meetingsAround(NOW, calendar(...all), member);
+      await run((tx) => takeMeetings(tx, member, found, NOW));
+    };
     const dentist = meeting("b", "Dentist", "1300", "1330");
     const later = meeting("c", "Harbor demo", "2000", "2030");
     await take(meeting("a", "Call with Harbor", "1000", "1045"), dentist, later);
@@ -214,7 +217,8 @@ describe("a calendar", () => {
     await d.asServer((tx) =>
       takePush(tx, repo, [commit("a", "10:00"), commit("b", "10:30"), commit("c", "11:10")], NOW),
     );
-    await run((tx) => takeMeetings(tx, member, calendar(meeting("m", "Harbor call", "1020", "1050")), NOW));
+    const found = await meetingsAround(NOW, calendar(meeting("m", "Harbor call", "1020", "1050")), member);
+    await run((tx) => takeMeetings(tx, member, found, NOW));
     const spans = (await drafts()).map((draft) => [draft.source, draft.startedAt, draft.endedAt]);
     expect(spans.sort((a, b) => Number(a[1]) - Number(b[1]))).toEqual([
       ["github", at("09:30"), at("10:20")],

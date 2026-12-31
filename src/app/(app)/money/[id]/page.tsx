@@ -87,6 +87,8 @@ function headline(invoice: InvoiceDocument, today: string) {
     case "paid":
       return { title: `${to.name} paid ${number} in full.` };
     case "void":
-      return { title: `${number} is void. Nobody owes it.` };
+      return invoice.paidCents > 0
+        ? { title: `${number} is void,`, attention: `but ${money(invoice.paidCents)} was paid on it. Pay it back.` }
+        : { title: `${number} is void. Nobody owes it.` };
   }
 }

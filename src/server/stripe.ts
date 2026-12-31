@@ -1,12 +1,14 @@
 import "server-only";
 import { and, eq, isNotNull } from "drizzle-orm";
 import Stripe from "stripe";
+import { z } from "zod";
 import type { Db } from "@/db/client";
 import { invoices, payments } from "@/db/schema";
 import { localDate } from "@/domain/time";
 import { now } from "./clock";
 import type { InvoiceDocument } from "./document";
 import { env } from "./env";
+import { logFailure } from "./log";
 import { recordStripeMoney } from "./payments";
 
 const AN_HOUR = 60 * 60;
@@ -45,7 +47,9 @@ export async function closeCheckouts(invoiceId: string, workspaceId: string): Pr
   if (!env.stripe || !takesCards(workspaceId)) return;
   const { sessions } = new Stripe(env.stripe.secretKey).checkout;
   for await (const session of sessions.list({ status: "open", limit: 100 })) {
-    if (session.metadata?.invoice === invoiceId) await sessions.expire(session.id);
+    if (session.metadata?.invoice !== invoiceId) continue;
+    // One that was paid or closed a moment ago can't be closed, and the rest still have to be.
+    await sessions.expire(session.id).catch((error: unknown) => logFailure("Closing a payment page failed", error));
   }
 }
 
@@ -69,6 +73,7 @@ export async function handleStripeEvent(service: Db, event: Stripe.Event): Promi
       return paid(service, event.data.object, event.created);
     case "refund.created":
     case "refund.updated":
+    case "refund.failed":
       return refunded(service, event.data.object, event.created);
     case "charge.dispute.funds_withdrawn":
       return disputed(service, event.data.object, event.created, -1);
@@ -79,11 +84,11 @@ export async function handleStripeEvent(service: Db, event: Stripe.Event): Promi
 
 /** The invoice a payment is for, only if it belongs to the workspace this account collects for. */
 async function invoiceFor(service: Db, id: string | undefined) {
-  if (!id || !env.stripe) return null;
+  if (!env.stripe || !z.uuid().safeParse(id).success) return null;
   const [invoice] = await service
     .select({ id: invoices.id, workspaceId: invoices.workspaceId, currency: invoices.currency })
     .from(invoices)
-    .where(and(eq(invoices.id, id), eq(invoices.workspaceId, env.stripe.workspaceId), isNotNull(invoices.sentAt)));
+    .where(and(eq(invoices.id, id!), eq(invoices.workspaceId, env.stripe.workspaceId), isNotNull(invoices.sentAt)));
   return invoice ?? null;
 }
 
@@ -92,9 +97,9 @@ const dayOf = (seconds: number) => localDate(new Date(seconds * 1000), "UTC");
 async function paid(service: Db, session: Stripe.Checkout.Session, created: number): Promise<void> {
   const externalId = idOf(session.payment_intent);
   // A payment page this app didn't open.
-  if (!session.metadata?.invoice) return;
+  if (!z.uuid().safeParse(session.metadata?.invoice).success) return;
   if (session.payment_status !== "paid" || !externalId || !session.amount_total) return;
-  const invoice = await invoiceFor(service, session.metadata.invoice);
+  const invoice = await invoiceFor(service, session.metadata?.invoice);
   if (!invoice) throw new Error(`Stripe payment ${externalId} is for no invoice here`);
   if (invoice.currency.toLowerCase() !== session.currency) {
     throw new Error(`Stripe payment ${externalId} is in ${session.currency}, not ${invoice.currency}`);
@@ -126,7 +131,9 @@ async function paidFor(service: Db, payment: string) {
 
 async function refunded(service: Db, refund: Stripe.Refund, created: number): Promise<void> {
   const payment = idOf(refund.payment_intent);
-  if (refund.status !== "succeeded" || !payment) return;
+  if (!payment) return;
+  if (refund.status === "failed" || refund.status === "canceled") return refundCameBack(service, refund, created);
+  if (refund.status !== "succeeded") return;
   const original = await paidFor(service, payment);
   if (!original) return;
   await recordStripeMoney(service, {
@@ -135,6 +142,22 @@ async function refunded(service: Db, refund: Stripe.Refund, created: number): Pr
     amountCents: -refund.amount,
     receivedOn: dayOf(created),
     note: "Refunded to the card",
+  });
+}
+
+/** A refund can be refused by the client's bank days later. If it was written down, the money is back here. */
+async function refundCameBack(service: Db, refund: Stripe.Refund, created: number): Promise<void> {
+  const [given] = await service
+    .select({ invoiceId: payments.invoiceId, workspaceId: payments.workspaceId })
+    .from(payments)
+    .where(eq(payments.externalId, refund.id));
+  if (!given) return;
+  await recordStripeMoney(service, {
+    ...given,
+    externalId: `${refund.id}/failed`,
+    amountCents: refund.amount,
+    receivedOn: dayOf(created),
+    note: "The refund didn't go through, so the money came back",
   });
 }
 

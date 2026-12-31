@@ -45,7 +45,7 @@ Wednesday afternoon that never ends. Nothing you change is kept after you stop i
 Some decisions worth a look:
 
 - **The database decides who sees what.** Every query runs as the signed-in person, so row level
-  security applies even if a page forgets to check. `src/db/rules.test.ts` attacks it: another
+  security applies even if a page forgets to check. Supabase's public roles can read nothing. `src/db/rules.test.ts` attacks it: another
   workspace, a team member looking at money, a client's link pointed at someone else's invoice.
 - **Money is whole cents and time is whole minutes.** Totals, "billed" and "overdue" are worked out
   from the facts by one database view, never stored, so no screen can disagree with another.
@@ -63,12 +63,10 @@ Some decisions worth a look:
 
 1. Create a [Supabase](https://supabase.com) project and apply `supabase/migrations` with
    `supabase db push`.
-2. In Supabase, turn the Data API off (Project settings, Data API). The app talks to the database itself, and
-   with that door shut nobody can ask the database anything the app wouldn't.
-3. Turn on email sign-in, and put `{{ .Token }}` in the sign-in email so it carries a code.
-4. Copy `.env.example` to `.env.local` and fill it in.
-5. `pnpm dev`, or deploy to any host that runs Next.js.
-6. Have the host's scheduler call `/api/jobs/nightly` once a night with the header
+2. In Supabase, turn on email sign-in, and put `{{ .Token }}` in the sign-in email so it carries a code.
+3. Copy `.env.example` to `.env.local` and fill it in.
+4. `pnpm dev`, or deploy to any host that runs Next.js.
+5. Have the host's scheduler call `/api/jobs/nightly` once a night with the header
    `Authorization: Bearer <CRON_SECRET>`. Vercel does this by itself from `vercel.json`.
 
 ### Fill the day from GitHub

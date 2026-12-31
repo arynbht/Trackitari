@@ -21,7 +21,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
 
   return (
     <main>
-      <PageTop here="/reports" title={headline(rows, asked.period, member.currency)}>
+      <PageTop here="/reports" title={headline(rows, asked.period, member.currency, member.canManage)}>
         {earned.length ? (
           <EarnedPicture
             bins={earningBins(earned, asked.from, asked.to)}

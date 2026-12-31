@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, isNull, max, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, max, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import {
   billedExpenses,
@@ -216,6 +216,12 @@ export async function deleteDraft(tx: Db, member: Member, id: string): Promise<v
  * so a send that fails leaves no gap.
  */
 export async function sendInvoice(tx: Db, member: Member, id: string, now: Date): Promise<string> {
+  // The client first and then the invoice, in the order drafting holds them, so neither waits on the other.
+  await tx
+    .select({ id: clients.id })
+    .from(clients)
+    .where(inArray(clients.id, tx.select({ id: invoices.clientId }).from(invoices).where(eq(invoices.id, id))))
+    .for("update");
   const draft = await holdDraft(tx, member, id);
   const totals = await totalsOf(tx, id);
   if (totals.totalCents <= 0) throw new Refusal("This invoice comes to nothing. Add a line before you send it.");

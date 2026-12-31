@@ -36,8 +36,9 @@ export async function testDatabase() {
     return id;
   }
 
-  const as = <T>(userId: string, work: (tx: Db) => Promise<T>) => runAs(db, "authenticated", { sub: userId }, work);
-  const asLink = <T>(hash: string, work: (tx: Db) => Promise<T>) => runAs(db, "anon", { link_hash: hash }, work);
+  const as = <T>(userId: string, work: (tx: Db) => Promise<T>) => runAs(db, "trackitari_person", { sub: userId }, work);
+  const asLink = <T>(hash: string, work: (tx: Db) => Promise<T>) =>
+    runAs(db, "trackitari_link", { link_hash: hash }, work);
 
   /** A workspace with an owner, one client at $100 an hour and one project. */
   async function workspace(name = "Test workspace") {

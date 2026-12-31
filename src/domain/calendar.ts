@@ -1,5 +1,5 @@
 import ICAL from "ical.js";
-import { instantAt } from "./time";
+import { instantAt } from "./time.ts";
 
 export type Meeting = { id: string; title: string; start: Date; end: Date };
 

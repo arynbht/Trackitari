@@ -33,7 +33,7 @@ export function restartDemo(): void {
   delete globals.trackitariDb;
 }
 
-type Role = "authenticated" | "anon" | "service_role";
+type Role = "trackitari_person" | "trackitari_link" | "service_role";
 
 /** Runs `work` in one transaction, as one role, so the database applies that role's rules. */
 export async function runAs<T>(
@@ -53,7 +53,7 @@ export async function runAs<T>(
 
 /** As the signed-in person. This is the one to use: they can only reach what is theirs. */
 export async function asUser<T>(userId: string, work: (tx: Db) => Promise<T>): Promise<T> {
-  return runAs(await db(), "authenticated", { sub: userId }, work);
+  return runAs(await db(), "trackitari_person", { sub: userId }, work);
 }
 
 /**
@@ -61,7 +61,7 @@ export async function asUser<T>(userId: string, work: (tx: Db) => Promise<T>): P
  * @public
  */
 export async function asClientLink<T>(linkHash: string, work: (tx: Db) => Promise<T>): Promise<T> {
-  return runAs(await db(), "anon", { link_hash: linkHash }, work);
+  return runAs(await db(), "trackitari_link", { link_hash: linkHash }, work);
 }
 
 /**

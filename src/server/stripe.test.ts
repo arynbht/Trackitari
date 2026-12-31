@@ -25,7 +25,7 @@ beforeAll(async () => {
 afterAll(() => d.close());
 beforeEach(() => {
   retrieve.mockReset();
-  expire.mockReset();
+  expire.mockReset().mockResolvedValue({});
   open.length = 0;
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -89,17 +89,42 @@ test("a disputed payment is owed again, until the dispute is won", async () => {
   expect(await balance()).toBe(0);
 });
 
+test("a refund the client's bank refuses is money you still have", async () => {
+  const { id, payment, say, pay, balance } = await setUp();
+  await pay();
+  const refund = { id: `re_${id}`, payment_intent: payment, amount: 5000 };
+  await say("refund.created", { ...refund, status: "succeeded" });
+  expect(await balance()).toBe(5000);
+  await say("refund.failed", { ...refund, status: "failed" });
+  await say("refund.updated", { ...refund, status: "failed" });
+  expect(await balance()).toBe(0);
+});
+
+test("a refund that never went through changes nothing", async () => {
+  const { id, payment, say, pay, balance } = await setUp();
+  await pay();
+  await say("refund.failed", { id: `re_${id}`, payment_intent: payment, amount: 5000, status: "failed" });
+  expect(await balance()).toBe(0);
+});
+
 test("money for something else on the same Stripe account is left alone", async () => {
   const { ws, payment, say, pay } = await setUp();
   retrieve.mockResolvedValue({ metadata: {} });
   await pay({});
+  await pay({ invoice: "order 12" });
   await say("refund.created", { id: "re_other", status: "succeeded", payment_intent: payment, amount: 100 });
   expect(await d.as(ws.owner, (tx) => tx.select().from(payments))).toEqual([]);
 });
 
 test("voiding closes that invoice's payment pages and no others", async () => {
   const { ws, id } = await setUp();
-  open.push({ id: "cs_ours", metadata: { invoice: id } }, { id: "cs_other", metadata: { invoice: "another" } });
+  const ours = { invoice: id };
+  open.push(
+    { id: "cs_just_paid", metadata: ours },
+    { id: "cs_other", metadata: { invoice: "another" } },
+    { id: "cs_ours", metadata: ours },
+  );
+  expire.mockRejectedValueOnce(new Error("Already complete"));
   await closeCheckouts(id, ws.id);
-  expect(expire.mock.calls).toEqual([["cs_ours"]]);
+  expect(expire.mock.calls).toEqual([["cs_just_paid"], ["cs_ours"]]);
 });

@@ -4,7 +4,27 @@
 
 create schema if not exists private;
 revoke all on schema private from public;
-grant usage on schema private to authenticated, anon, service_role;
+
+-- The app's own roles: someone signed in, and someone with a client's link. Supabase's public roles
+-- (anon and authenticated) get nothing at all, so its web address for the database opens nothing, whatever
+-- its settings say.
+do $$
+declare r text;
+begin
+  foreach r in array array['trackitari_person', 'trackitari_link'] loop
+    if not exists (select 1 from pg_roles where rolname = r) then execute format('create role %I nologin', r); end if;
+    execute format('grant %I to current_user', r);
+  end loop;
+end $$;
+grant usage on schema private, public to trackitari_person, trackitari_link, service_role;
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon, authenticated;
+alter default privileges in schema public revoke all on functions from anon, authenticated;
+
+-- Who is asking, as the server said when it opened this transaction.
+create function private.uid() returns uuid language sql stable set search_path = '' as $$
+  select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid
+$$;
 
 -- The clock. The sample workspace runs on a fixed day, so its pages always look the same.
 -- Nobody signed in can change this setting through the app.
@@ -77,7 +97,7 @@ create table public.invites (
 create function private.role_in(ws uuid) returns public.member_role
 language sql stable security definer set search_path = '' as $$
   select m.role from public.memberships m
-  where m.workspace_id = ws and m.user_id = (select auth.uid())
+  where m.workspace_id = ws and m.user_id = (select private.uid())
 $$;
 
 create function private.is_member(ws uuid) returns boolean
@@ -100,7 +120,7 @@ language sql stable security definer set search_path = '' as $$
   select exists (
     select 1 from public.memberships mine
     join public.memberships theirs using (workspace_id)
-    where mine.user_id = (select auth.uid()) and theirs.user_id = other
+    where mine.user_id = (select private.uid()) and theirs.user_id = other
   )
 $$;
 
@@ -523,7 +543,7 @@ begin
   insert into public.audit_log (workspace_id, actor_id, table_name, row_id, action, before, after)
   values (
     (coalesce(new_row, old_row) ->> 'workspace_id')::uuid,
-    (select auth.uid()), tg_table_name, (coalesce(new_row, old_row) ->> 'id')::uuid,
+    (select private.uid()), tg_table_name, (coalesce(new_row, old_row) ->> 'id')::uuid,
     lower(tg_op), old_row, new_row
   );
   return null;
@@ -582,6 +602,11 @@ begin
     for no key update;
   if tg_op = 'UPDATE' and new.released_at is distinct from old.released_at and inv.voided_at is null then
     raise exception 'Time and expenses stay on an invoice until it is void.' using errcode = 'P0001';
+  end if;
+  if tg_op = 'INSERT' and new.released_at is not null
+    -- A line that goes takes its hours with it. On its own, an hour stays with the line that charges for it.
+    or tg_op = 'DELETE' and pg_trigger_depth() = 1 then
+    raise exception 'Take the line off the invoice to let its time go.' using errcode = 'P0001';
   end if;
   if inv.sent_at is null then
     return case when tg_op = 'DELETE' then old else new end;
@@ -695,7 +720,9 @@ end $$;
 create function private.known_timezone() returns trigger language plpgsql
 security definer set search_path = '' as $$
 begin
-  if not exists (select 1 from pg_catalog.pg_timezone_names z where z.name = new.timezone) then
+  if not exists (select 1 from pg_catalog.pg_timezone_names z where z.name = new.timezone)
+    -- Only places. The rest of the list holds entries that programs outside the database refuse.
+    or new.timezone !~ '^[A-Z][A-Za-z_]+/' then
     raise exception 'Choose a time zone from the list.' using errcode = 'P0001';
   end if;
   return new;
@@ -710,7 +737,7 @@ create function public.take_invoice_number(ws uuid) returns text
 language plpgsql security definer set search_path = '' as $$
 declare taken text;
 begin
-  if not private.can_manage(ws) and coalesce((select auth.role()), '') <> 'service_role' then
+  if not private.can_manage(ws) and current_setting('request.jwt.claims', true)::jsonb ->> 'role' is distinct from 'service_role' then
     raise exception 'Only an owner or a manager can number an invoice.' using errcode = '42501';
   end if;
   update public.workspaces set next_invoice_number = next_invoice_number + 1 where id = ws
@@ -759,9 +786,14 @@ create trigger on_auth_user_created after insert on auth.users
 
 create function public.create_workspace(workspace_name text, tz text default 'UTC') returns uuid
 language plpgsql security definer set search_path = '' as $$
-declare ws uuid; me uuid := (select auth.uid());
+declare ws uuid; me uuid := (select private.uid());
 begin
   if me is null then raise exception 'Sign in first.' using errcode = '42501'; end if;
+  -- Each workspace may send its own emails, so nobody can make them without end.
+  perform 1 from public.profiles p where p.id = me for update;
+  if (select count(*) from public.memberships m where m.user_id = me and m.role = 'owner') >= 5 then
+    raise exception 'You already own 5 workspaces, which is the most for one person.' using errcode = 'P0001';
+  end if;
   insert into public.workspaces (name, timezone) values (workspace_name, tz) returning id into ws;
   insert into public.memberships (workspace_id, user_id, role) values (ws, me, 'owner');
   return ws;
@@ -771,7 +803,7 @@ create function public.accept_invite(hash text) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare inv public.invites; me public.profiles;
 begin
-  select * into me from public.profiles where id = (select auth.uid());
+  select * into me from public.profiles where id = (select private.uid());
   select * into inv from public.invites where token_hash = hash for update;
   if me.id is null or inv.id is null or inv.accepted_at is not null or inv.expires_at < private.now()
     or lower(inv.email) <> lower(me.email) then
@@ -817,7 +849,7 @@ language sql stable security definer set search_path = '' as $$
   select exists (
     select 1 from public.time_entries t
     join public.memberships mine using (workspace_id)
-    where t.user_id = other and mine.user_id = (select auth.uid()) and mine.role <> 'member'
+    where t.user_id = other and mine.user_id = (select private.uid()) and mine.role <> 'member'
   )
 $$;
 create function private.works_here(ws uuid, person uuid) returns boolean
@@ -841,51 +873,52 @@ begin
   for t in select tablename from pg_tables where schemaname = 'public' loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
-    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('grant select, insert, update, delete on public.%I to trackitari_person', t);
     execute format('grant all on public.%I to service_role', t);
   end loop;
 end $$;
-revoke insert, update, delete on public.mail_counts from authenticated;
-revoke insert, update, delete on public.audit_log from authenticated;
-revoke insert, delete on public.workspaces from authenticated;
-revoke update on public.workspaces from authenticated;
+revoke insert, update, delete on public.mail_counts from trackitari_person;
+revoke insert, update, delete on public.audit_log from trackitari_person;
+revoke insert, delete on public.workspaces from trackitari_person;
+revoke update on public.workspaces from trackitari_person;
 grant update (name, currency, timezone, default_rate_cents, payment_terms_days, invoice_prefix, address, invoice_footer)
-  on public.workspaces to authenticated;
-revoke insert, delete on public.profiles from authenticated;
-revoke update on public.profiles from authenticated;
-grant update (name, timezone, github_login) on public.profiles to authenticated;
-revoke insert, update on public.memberships from authenticated;
-grant update (role) on public.memberships to authenticated;
-revoke update, delete on public.payments from authenticated;
-revoke update, delete on public.automation_runs from authenticated;
-grant select on public.invoice_totals to authenticated, anon, service_role;
+  on public.workspaces to trackitari_person;
+revoke insert, delete on public.profiles from trackitari_person;
+revoke update on public.profiles from trackitari_person;
+grant update (name, timezone, github_login) on public.profiles to trackitari_person;
+revoke insert, update on public.memberships from trackitari_person;
+grant update (role) on public.memberships to trackitari_person;
+revoke update, delete on public.payments from trackitari_person;
+revoke update, delete on public.automation_runs from trackitari_person;
+revoke all on public.invoice_totals from anon, authenticated;
+grant select on public.invoice_totals to trackitari_person, trackitari_link, service_role;
 grant usage, select on all sequences in schema public to service_role;
 
-revoke execute on all functions in schema public from public, anon;
+revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function public.create_workspace(text, text), public.accept_invite(text),
-  public.take_invoice_number(uuid) to authenticated, service_role;
+  public.take_invoice_number(uuid) to trackitari_person, service_role;
 revoke execute on all functions in schema private from public;
 grant execute on function private.role_in(uuid), private.is_member(uuid), private.can_manage(uuid),
   private.is_owner(uuid), private.shares_workspace(uuid), private.worked_for_me(uuid),
-  private.works_here(uuid, uuid), private.link_client(), private.now(), private.today()
-  to authenticated, anon, service_role;
+  private.works_here(uuid, uuid), private.link_client(), private.uid(), private.now(), private.today()
+  to trackitari_person, trackitari_link, service_role;
 
-create policy "me and my teammates" on public.profiles for select to authenticated
-  using (id = (select auth.uid()) or private.shares_workspace(id) or private.worked_for_me(id));
-create policy "my own profile" on public.profiles for update to authenticated
-  using (id = (select auth.uid())) with check (id = (select auth.uid()));
+create policy "me and my teammates" on public.profiles for select to trackitari_person
+  using (id = (select private.uid()) or private.shares_workspace(id) or private.worked_for_me(id));
+create policy "my own profile" on public.profiles for update to trackitari_person
+  using (id = (select private.uid())) with check (id = (select private.uid()));
 
-create policy "my workspaces" on public.workspaces for select to authenticated using (private.is_member(id));
-create policy "owners change settings" on public.workspaces for update to authenticated
+create policy "my workspaces" on public.workspaces for select to trackitari_person using (private.is_member(id));
+create policy "owners change settings" on public.workspaces for update to trackitari_person
   using (private.is_owner(id)) with check (private.is_owner(id));
 
-create policy "teammates" on public.memberships for select to authenticated using (private.is_member(workspace_id));
-create policy "owners change roles" on public.memberships for update to authenticated
+create policy "teammates" on public.memberships for select to trackitari_person using (private.is_member(workspace_id));
+create policy "owners change roles" on public.memberships for update to trackitari_person
   using (private.is_owner(workspace_id)) with check (private.is_owner(workspace_id));
-create policy "owners remove, or I leave" on public.memberships for delete to authenticated
-  using (private.is_owner(workspace_id) or user_id = (select auth.uid()));
+create policy "owners remove, or I leave" on public.memberships for delete to trackitari_person
+  using (private.is_owner(workspace_id) or user_id = (select private.uid()));
 
-create policy "owners invite" on public.invites for all to authenticated
+create policy "owners invite" on public.invites for all to trackitari_person
   using (private.is_owner(workspace_id)) with check (private.is_owner(workspace_id));
 
 -- Everyone in the workspace reads clients and projects. Owners and managers change them.
@@ -893,39 +926,39 @@ do $$
 declare t text;
 begin
   foreach t in array array['clients', 'projects', 'repos'] loop
-    execute format('create policy "team reads" on public.%I for select to authenticated using (private.is_member(workspace_id))', t);
-    execute format('create policy "managers add" on public.%I for insert to authenticated with check (private.can_manage(workspace_id))', t);
-    execute format('create policy "managers change" on public.%I for update to authenticated using (private.can_manage(workspace_id)) with check (private.can_manage(workspace_id))', t);
-    execute format('create policy "managers delete" on public.%I for delete to authenticated using (private.can_manage(workspace_id))', t);
+    execute format('create policy "team reads" on public.%I for select to trackitari_person using (private.is_member(workspace_id))', t);
+    execute format('create policy "managers add" on public.%I for insert to trackitari_person with check (private.can_manage(workspace_id))', t);
+    execute format('create policy "managers change" on public.%I for update to trackitari_person using (private.can_manage(workspace_id)) with check (private.can_manage(workspace_id))', t);
+    execute format('create policy "managers delete" on public.%I for delete to trackitari_person using (private.can_manage(workspace_id))', t);
   end loop;
   -- Money and its rules are for owners and managers only.
   foreach t in array array['project_rates', 'invoices', 'invoice_lines', 'billed_time', 'billed_expenses', 'payments',
     'estimates', 'estimate_lines', 'recurring_invoices', 'reminders', 'client_links', 'automations', 'automation_runs', 'imports'] loop
-    execute format('create policy "managers only" on public.%I for all to authenticated using (private.can_manage(workspace_id)) with check (private.can_manage(workspace_id))', t);
+    execute format('create policy "managers only" on public.%I for all to trackitari_person using (private.can_manage(workspace_id)) with check (private.can_manage(workspace_id))', t);
   end loop;
   -- What a person records is theirs. Owners and managers see and fix everyone's.
   foreach t in array array['time_entries', 'expenses'] loop
-    execute format('create policy "mine, or I manage" on public.%I for select to authenticated using (private.is_member(workspace_id) and (user_id = (select auth.uid()) or private.can_manage(workspace_id)))', t);
-    execute format('create policy "I add mine" on public.%I for insert to authenticated with check (private.is_member(workspace_id) and (user_id = (select auth.uid()) or private.can_manage(workspace_id) and private.works_here(workspace_id, user_id)))', t);
-    execute format('create policy "I change mine" on public.%I for update to authenticated using (private.is_member(workspace_id) and (user_id = (select auth.uid()) or private.can_manage(workspace_id))) with check (private.is_member(workspace_id) and (user_id = (select auth.uid()) or private.can_manage(workspace_id)))', t);
-    execute format('create policy "I delete mine" on public.%I for delete to authenticated using (private.is_member(workspace_id) and (user_id = (select auth.uid()) or private.can_manage(workspace_id)))', t);
+    execute format('create policy "mine, or I manage" on public.%I for select to trackitari_person using (private.is_member(workspace_id) and (user_id = (select private.uid()) or private.can_manage(workspace_id)))', t);
+    execute format('create policy "I add mine" on public.%I for insert to trackitari_person with check (private.is_member(workspace_id) and (user_id = (select private.uid()) or private.can_manage(workspace_id) and private.works_here(workspace_id, user_id)))', t);
+    execute format('create policy "I change mine" on public.%I for update to trackitari_person using (private.is_member(workspace_id) and (user_id = (select private.uid()) or private.can_manage(workspace_id))) with check (private.is_member(workspace_id) and (user_id = (select private.uid()) or private.can_manage(workspace_id)))', t);
+    execute format('create policy "I delete mine" on public.%I for delete to trackitari_person using (private.is_member(workspace_id) and (user_id = (select private.uid()) or private.can_manage(workspace_id)))', t);
   end loop;
   -- Raw activity is private to the person, managers included.
   foreach t in array array['activity_events', 'suggestions', 'device_tokens', 'calendar_feeds'] loop
-    execute format('create policy "only mine" on public.%I for all to authenticated using (user_id = (select auth.uid()) and private.is_member(workspace_id)) with check (user_id = (select auth.uid()) and private.is_member(workspace_id))', t);
+    execute format('create policy "only mine" on public.%I for all to trackitari_person using (user_id = (select private.uid()) and private.is_member(workspace_id)) with check (user_id = (select private.uid()) and private.is_member(workspace_id))', t);
   end loop;
 end $$;
 
-create policy "mine, or I manage" on public.timesheets for select to authenticated
-  using (private.is_member(workspace_id) and (user_id = (select auth.uid()) or private.can_manage(workspace_id)));
-create policy "I hand in mine" on public.timesheets for insert to authenticated
-  with check (private.is_member(workspace_id) and user_id = (select auth.uid()) and approved_at is null);
-create policy "managers approve" on public.timesheets for update to authenticated
+create policy "mine, or I manage" on public.timesheets for select to trackitari_person
+  using (private.is_member(workspace_id) and (user_id = (select private.uid()) or private.can_manage(workspace_id)));
+create policy "I hand in mine" on public.timesheets for insert to trackitari_person
+  with check (private.is_member(workspace_id) and user_id = (select private.uid()) and approved_at is null);
+create policy "managers approve" on public.timesheets for update to trackitari_person
   using (private.can_manage(workspace_id)) with check (private.can_manage(workspace_id));
-create policy "I take mine back before approval" on public.timesheets for delete to authenticated
-  using (user_id = (select auth.uid()) and approved_at is null and private.is_member(workspace_id));
+create policy "I take mine back before approval" on public.timesheets for delete to trackitari_person
+  using (user_id = (select private.uid()) and approved_at is null and private.is_member(workspace_id));
 
-create policy "owners and managers read history" on public.audit_log for select to authenticated
+create policy "owners and managers read history" on public.audit_log for select to trackitari_person
   using (private.can_manage(workspace_id));
 
 -- A member can't approve their own time or set the rate they are billed at.
@@ -934,12 +967,12 @@ begin
   if tg_op = 'DELETE' then
     -- Deleting a workspace takes its time with it, so only a person's own delete is stopped.
     if old.approved_at is not null and pg_trigger_depth() = 1
-      and (select auth.uid()) is not null and not private.can_manage(old.workspace_id) then
+      and (select private.uid()) is not null and not private.can_manage(old.workspace_id) then
       raise exception 'Approved time can''t be changed. Ask a manager to return it.' using errcode = 'P0001';
     end if;
     return old;
   end if;
-  if (select auth.uid()) is null or private.can_manage(new.workspace_id) then return new; end if;
+  if (select private.uid()) is null or private.can_manage(new.workspace_id) then return new; end if;
   if tg_op = 'INSERT' and (new.approved_at is not null or new.approved_by is not null) then
     raise exception 'Only an owner or a manager can approve time.' using errcode = '42501';
   end if;
@@ -959,7 +992,7 @@ create trigger guard_entry before insert or update or delete on public.time_entr
 -- could set it themselves could read the commits of a stranger's repository.
 create function private.guard_repo() returns trigger language plpgsql set search_path = '' as $$
 begin
-  if (select auth.uid()) is null then return new; end if;
+  if (select private.uid()) is null then return new; end if;
   if tg_op = 'INSERT' and new.installation_id is not null
     or tg_op = 'UPDATE' and (new.installation_id, new.full_name) is distinct from (old.installation_id, old.full_name) then
     raise exception 'Connect the repository through GitHub.' using errcode = '42501';
@@ -977,15 +1010,15 @@ language sql stable security definer set search_path = '' as $$
   join public.clients c on c.id = p.client_id
   join public.workspaces w on w.id = p.workspace_id
   left join public.project_rates r on r.project_id = p.id and r.user_id = person
-  where p.id = project and ((select auth.uid()) is null or private.is_member(w.id))
+  where p.id = project and ((select private.uid()) is null or private.is_member(w.id))
 $$;
-grant execute on function private.rate_for(uuid, uuid) to authenticated;
+grant execute on function private.rate_for(uuid, uuid) to trackitari_person;
 create function private.keep_rate() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   if tg_op = 'INSERT' or new.project_id <> old.project_id then
     new.rate_cents := coalesce(private.rate_for(new.user_id, new.project_id), 0);
-  elsif new.rate_cents <> old.rate_cents and (select auth.uid()) is not null
+  elsif new.rate_cents <> old.rate_cents and (select private.uid()) is not null
     and not private.can_manage(new.workspace_id) then
     new.rate_cents := old.rate_cents;
   end if;
@@ -995,16 +1028,16 @@ create trigger keep_rate before insert or update on public.time_entries
   for each row execute function private.keep_rate();
 
 -- What a client's link may read: their sent invoices and estimates, and nothing else.
-grant select on public.invoices, public.invoice_lines, public.payments, public.estimates, public.estimate_lines to anon;
-create policy "their sent invoices" on public.invoices for select to anon
+grant select on public.invoices, public.invoice_lines, public.payments, public.estimates, public.estimate_lines to trackitari_link;
+create policy "their sent invoices" on public.invoices for select to trackitari_link
   using (client_id = private.link_client() and sent_at is not null);
-create policy "lines of their sent invoices" on public.invoice_lines for select to anon
+create policy "lines of their sent invoices" on public.invoice_lines for select to trackitari_link
   using (exists (select 1 from public.invoices i where i.id = invoice_id));
-create policy "payments on their invoices" on public.payments for select to anon
+create policy "payments on their invoices" on public.payments for select to trackitari_link
   using (exists (select 1 from public.invoices i where i.id = invoice_id));
-create policy "their estimates" on public.estimates for select to anon
+create policy "their estimates" on public.estimates for select to trackitari_link
   using (client_id = private.link_client() and sent_at is not null);
-create policy "lines of their estimates" on public.estimate_lines for select to anon
+create policy "lines of their estimates" on public.estimate_lines for select to trackitari_link
   using (exists (select 1 from public.estimates e where e.id = estimate_id));
 
 create function public.client_page() returns table (
@@ -1026,4 +1059,4 @@ begin
   if not found then raise exception 'This estimate can''t be answered any more.' using errcode = 'P0001'; end if;
 end $$;
 revoke execute on function public.client_page(), public.answer_estimate(uuid, boolean) from public;
-grant execute on function public.client_page(), public.answer_estimate(uuid, boolean) to anon, service_role;
+grant execute on function public.client_page(), public.answer_estimate(uuid, boolean) to trackitari_link, service_role;
