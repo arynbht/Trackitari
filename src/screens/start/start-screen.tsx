@@ -55,7 +55,11 @@ export function StartScreen() {
     event.preventDefault();
     run(
       () => startMyDay(typed),
-      () => go("#/today"),
+      () => {
+        // An empty address is already `/today`, so the scroll on a new page doesn't run.
+        window.scrollTo(0, 0);
+        go("#/today");
+      },
     );
   };
 

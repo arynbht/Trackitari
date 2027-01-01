@@ -89,6 +89,14 @@ test("Start my day saves what was typed and opens Today", async () => {
   expect((await store.read((tx) => tx.select().from(projects))).map((row) => row.name)).toEqual(["General"]);
 });
 
+test("Today opens at its top, not as far down as the button was", async () => {
+  const { user } = await open({ empty: true });
+  window.scrollTo(0, 1400);
+  await user.click(start());
+  await vi.waitFor(() => expect(window.location.hash).toBe("#/today"));
+  expect(window.scrollY).toBe(0);
+});
+
 test("everything can be left empty", async () => {
   const { user, store } = await open({ empty: true });
   await user.click(start());
