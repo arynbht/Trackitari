@@ -3,10 +3,11 @@ import base from "../../migrations/0001_base.sql?raw";
 import moneyAndTools from "../../migrations/0002_money_and_tools.sql?raw";
 import expensesAndFiles from "../../migrations/0004_expenses_and_files.sql?raw";
 import creditsAndRepeats from "../../migrations/0005_credits_and_repeats.sql?raw";
+import estimatesAndImports from "../../migrations/0006_estimates_and_imports.sql?raw";
 import { storeOn, type Param, type Run, type Store } from "./db";
 
 /** The same migrations the installed app runs, in the same order. */
-const MIGRATIONS = [base, moneyAndTools, expensesAndFiles, creditsAndRepeats];
+const MIGRATIONS = [base, moneyAndTools, expensesAndFiles, creditsAndRepeats, estimatesAndImports];
 
 /** A real SQLite in memory, with the real rules. The sample and every test run on it. */
 export async function memoryStore(locateFile?: (file: string) => string): Promise<{ store: Store; run: Run }> {

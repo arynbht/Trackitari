@@ -35,6 +35,7 @@ export async function openSample(): Promise<Native> {
     now: () => SAMPLE_NOW,
     backups: async () => COPIES.map(copyOf),
     backupNow: async () => undefined,
+    secondCopyAt: async () => copyOf(COPIES[0]!).at,
     restore: async () => undefined,
     openBackups: async () => undefined,
     tools: async () => ({ git: true, claudeCode: true }),

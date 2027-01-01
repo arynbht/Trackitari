@@ -13,6 +13,7 @@ use serde::Serialize;
 use serde_json::Value;
 use sessions::Mark;
 use std::path::{Path, PathBuf};
+use std::thread::JoinHandle;
 use std::time::{Duration, SystemTime};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
@@ -42,6 +43,20 @@ fn db_start(data: State<'_, Data>) -> Result<(), String> {
 #[tauri::command]
 fn backup_list(data: State<'_, Data>) -> Result<Vec<Backup>, String> {
     backup::list(&data.open()?.1)
+}
+
+/// How long a folder on a network has to answer before the screen stops waiting for it.
+const LONGEST_LOOK: Duration = Duration::from_secs(8);
+
+/// When the newest copy in the second place was made. That may be a drive that never answers.
+#[tauri::command]
+async fn backup_second(data: State<'_, Data>) -> Result<Option<u64>, String> {
+    let file = data.open()?.1.clone();
+    let look = tauri::async_runtime::spawn_blocking(move || backup::newest_in_second_place(&file));
+    match tokio::time::timeout(LONGEST_LOOK, look).await {
+        Ok(looked) => looked.map_err(|e| e.to_string())?,
+        Err(_) => Err("That folder didn't answer.".into()),
+    }
 }
 
 // The rest may take a while, so they run beside the window and not in front of it.
@@ -186,6 +201,46 @@ fn open_data(app: &AppHandle) -> Result<(Db, PathBuf), String> {
     Ok((Db::open(&file)?, file))
 }
 
+/// Work that runs beside the clock, one piece at a time. A piece that hangs holds up nothing but the next.
+#[derive(Default)]
+struct Beside(Option<JoinHandle<()>>);
+
+impl Beside {
+    /// Says whether it started, which it doesn't while the last piece is still at it.
+    fn start(&mut self, work: impl FnOnce() + Send + 'static) -> bool {
+        let free = self.0.as_ref().is_none_or(JoinHandle::is_finished);
+        if free {
+            self.0 = Some(std::thread::spawn(work));
+        }
+        free
+    }
+}
+
+const NO_ANSWER: &str =
+    "Your second place hasn't answered since the last copy, so this one is on this computer only.";
+
+/// Today's copy is made here and now. The second place may be a drive that hangs, so it is beside.
+fn daily_copy(app: &AppHandle, file: &Path, second: &mut Beside) {
+    let failed = |app: &AppHandle, problem: String| {
+        let _ = app.emit("backup-failed", problem);
+    };
+    match backup::daily(file, SystemTime::now()) {
+        Err(problem) => failed(app, problem),
+        Ok(None) => {}
+        Ok(Some(name)) => {
+            let (handle, file) = (app.clone(), file.to_owned());
+            let started = second.start(move || {
+                if let Err(problem) = backup::finish_daily(&file, &name) {
+                    failed(&handle, problem);
+                }
+            });
+            if !started {
+                failed(app, NO_ANSWER.into());
+            }
+        }
+    }
+}
+
 fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     tray(app.handle())?;
     let opened = open_data(app.handle());
@@ -195,11 +250,10 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let Some(file) = file else { return Ok(()) };
     // A sleeping computer catches up at the first tick.
     let handle = app.handle().clone();
+    let mut second = Beside::default();
     tauri::async_runtime::spawn(async move {
         loop {
-            if let Err(problem) = backup::daily(&file, SystemTime::now()) {
-                let _ = handle.emit("backup-failed", problem);
-            }
+            daily_copy(&handle, &file, &mut second);
             let _ = handle.emit("tick", ());
             tokio::time::sleep(Duration::from_secs(300)).await;
         }
@@ -234,6 +288,7 @@ pub fn run() {
             db_run,
             db_start,
             backup_list,
+            backup_second,
             backup_now,
             backup_restore,
             backup_open,
@@ -254,6 +309,7 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::mpsc::channel;
 
     #[test]
     fn a_saved_file_stays_in_its_folder_and_never_takes_the_place_of_another() {
@@ -272,5 +328,19 @@ mod tests {
         assert_eq!(saved("LICENSE"), "LICENSE 2");
         assert_eq!(saved("../../out:side.pdf"), "outside.pdf");
         assert!(free_path(folder.path(), "..").is_err());
+    }
+
+    #[test]
+    fn work_that_hangs_holds_up_nothing_but_the_next_piece() {
+        let mut beside = Beside::default();
+        let (let_go, hanging) = channel::<()>();
+        assert!(beside.start(move || {
+            let _ = hanging.recv();
+        }));
+        assert!(!beside.start(|| {}));
+        let_go.send(()).unwrap();
+        while !beside.start(|| {}) {
+            std::thread::yield_now();
+        }
     }
 }

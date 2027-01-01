@@ -1,23 +1,23 @@
 import { useEffect, useState } from "react";
-import { loadSettings } from "@/data/settings";
+import { sessionsSaid } from "@/domain/today-words";
 import { app, useLoad } from "@/ui/app";
 import { Button } from "@/ui/button";
 import { Problem } from "@/ui/notice";
 import { Part, PartRow, PartRows } from "@/ui/part";
 import { useAction } from "@/ui/use-action";
-import { setClaudeCode } from "./connect-actions";
+import { loadSessions, setClaudeCode } from "./connect-actions";
 import { report } from "@/data/refusal";
 
 export function SessionPart() {
-  const { data: settings, problem } = useLoad(loadSettings);
+  const { data, problem } = useLoad(loadSessions);
   const found = useFound();
   const { run, busy, error } = useAction();
   return (
     <Part title="Claude Code" why="Reads when each session ran and in which folder. Never what was said in it.">
-      {settings && found.here !== undefined ? (
+      {data && found.here !== undefined ? (
         <PartRows>
           {found.here ? (
-            <Row on={settings.claudeCode} busy={busy} onSet={(on) => run(() => setClaudeCode(on))} />
+            <Row {...data} busy={busy} onSet={(on) => run(() => setClaudeCode(on))} />
           ) : (
             <PartRow name="Not on this computer" says="Claude Code wasn't found here." />
           )}
@@ -45,11 +45,14 @@ function useFound() {
   return found;
 }
 
-function Row({ on, busy, onSet }: { on: boolean; busy: boolean; onSet: (on: boolean) => void }) {
+type RowProps = { on: boolean; places: string[]; busy: boolean; onSet: (on: boolean) => void };
+
+function Row({ on, places, busy, onSet }: RowProps) {
   return (
     <PartRow
       name={on ? "On" : "Off"}
-      says={on ? "A session goes to its folder’s client." : "Claude Code was found on this computer."}
+      says={on ? sessionsSaid(places) : "Claude Code was found on this computer."}
+      more={on ? "A session goes to its folder’s client." : undefined}
     >
       <Button disabled={busy} onClick={() => onSet(!on)}>
         {on ? "Turn off" : "Turn on"}

@@ -1,5 +1,7 @@
 /** Turns a day of commits into stretches of time a person can accept. Minutes are after midnight. */
 
+import { inARow } from "./today-words";
+
 /** A commit, or a sign of life from a coding session, which has no title. */
 export type Commit = {
   projectId: string | null;
@@ -26,21 +28,28 @@ const NOTE_LENGTH = 200;
 const PREFIX = /^(feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert)(\([^)]*\))?!?:\s*/i;
 const MERGE = /^Merge (branch(es)?|pull request|remote-tracking branch(es)?|tag|commit) /;
 
+type Rules = {
+  gap: number;
+  lead: number;
+  /** How many minutes the day has. Work that began before it or went on after it is cut to it. */
+  day?: number;
+};
+
 /**
  * Commits on one project at most `gap` minutes apart make a stretch from `lead` minutes before the
  * first to the last. Minutes in `taken` are cut away, and no two stretches share a minute: the one
  * whose commits started first keeps it.
  */
-export function sessionsFrom(events: Commit[], taken: Span[], { gap, lead }: { gap: number; lead: number }): Stretch[] {
+export function sessionsFrom(events: Commit[], taken: Span[], { gap, lead, day = Infinity }: Rules): Stretch[] {
   const claimed = [...taken];
   const stretches: Stretch[] = [];
   for (const session of sessionsOf(events, gap)) {
     const [first] = session;
     const last = session[session.length - 1] ?? first;
-    const whole = { start: Math.max(0, first.minute - lead), end: last.minute };
+    const whole = { start: Math.max(0, first.minute - lead), end: Math.min(day, last.minute) };
     const free = leftOf(whole, claimed).filter((span) => span.end - span.start >= SHORTEST);
     claimed.push(...free);
-    stretches.push(...free.map((span) => ({ ...span, ...about(session) })));
+    stretches.push(...free.map((span) => ({ ...span, ...about(partOn(session, day)) })));
   }
   return stretches.sort((a, b) => a.start - b.start);
 }
@@ -62,6 +71,12 @@ function sessionsOf(commits: Commit[], gap: number): Session[] {
   return sessions;
 }
 
+/** What happened on the day itself says what was done on it, unless only the start or end of the work was. */
+function partOn(session: Session, day: number): Session {
+  const [first, ...rest] = session.filter(({ minute }) => minute >= 0 && minute < day);
+  return first ? [first, ...rest] : session;
+}
+
 function leftOf(whole: Span, claimed: Span[]): Span[] {
   let free = [whole];
   for (const cut of claimed) {
@@ -76,23 +91,26 @@ function leftOf(whole: Span, claimed: Span[]): Span[] {
 }
 
 function about(session: Session) {
-  const [{ projectId, place }] = session;
-  const commits = session.filter((event) => event.source === "commits").length;
-  if (!commits) {
-    return {
-      projectId,
-      source: "claude_code" as const,
-      label: place ? `Claude Code in ${place}` : "Claude Code",
-      note: "",
-    };
+  const [{ projectId }] = session;
+  const commits = session.filter((event) => event.source === "commits");
+  if (!commits.length) {
+    const places = [...new Set(session.flatMap(({ place }) => place || []))];
+    const label = places.length ? `Claude Code in ${inARow(places)}` : "Claude Code";
+    return { projectId, source: "claude_code" as const, label, note: "" };
   }
-  const count = `${commits} ${commits === 1 ? "commit" : "commits"}`;
-  return {
-    projectId,
-    source: "commits" as const,
-    label: place ? `${count} to ${place}` : count,
-    note: noteFrom(session),
-  };
+  return { projectId, source: "commits" as const, label: counted(commits), note: noteFrom(session) };
+}
+
+/** "3 commits to harbor-booking and 1 to harbor-site", so two folders of one project are told apart. */
+function counted(commits: Commit[]): string {
+  const places = new Map<string, number>();
+  for (const { place } of commits) places.set(place, (places.get(place) ?? 0) + 1);
+  return inARow(
+    [...places].map(([place, count], i) => {
+      const many = i ? String(count) : `${count} ${count === 1 ? "commit" : "commits"}`;
+      return place ? `${many} to ${place}` : many;
+    }),
+  );
 }
 
 /** The titles, each once, as many whole ones as fit. */

@@ -119,8 +119,8 @@ export function ChosenBar({ chosen, worth, onChoose, onDone }: Props) {
 }
 
 const lockedWords = (locked: number, all: number) => {
-  if (locked === all) return `${all === 1 ? "It is" : "They are"} on an invoice, so nothing can change.`;
-  return `${locked} of them ${locked === 1 ? "is" : "are"} on an invoice, and can't change.`;
+  if (locked === all) return `${all === 1 ? "It is" : "They are"} billed, so nothing can change.`;
+  return `${locked} of them ${locked === 1 ? "is" : "are"} billed, and can't change.`;
 };
 
 function MoveForm({ busy, onMove }: { busy: boolean; onMove: (projectId: string) => void }) {

@@ -18,7 +18,12 @@ export function invoicePdf(sheet: InvoiceSheet, files: FontFiles): Promise<Uint8
   return paperPdf({ what: "invoice", title: nameOf(sheet), paper, place }, files);
 }
 
-type PaperWork = { what: "invoice" | "report"; title: string; paper: Paper; place: (widthOf: WidthOf) => Page[] };
+type PaperWork = {
+  what: "invoice" | "report" | "estimate";
+  title: string;
+  paper: Paper;
+  place: (widthOf: WidthOf) => Page[];
+};
 
 /** Any paper as a file, from where its words and rules go. */
 export async function paperPdf({ what, title, paper, place }: PaperWork, files: FontFiles): Promise<Uint8Array> {

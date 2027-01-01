@@ -32,6 +32,10 @@ export async function openInstalled(): Promise<Native> {
     now: () => new Date(),
     backups: async () => inMilliseconds(await call<Backup[]>("backup_list")),
     backupNow: () => call("backup_now"),
+    async secondCopyAt() {
+      const at = await call<number | null>("backup_second");
+      return at && at * 1000;
+    },
     restore: (name) => call("backup_restore", { name }),
     openBackups: () => call("backup_open"),
     tools: () => call("tools_found"),

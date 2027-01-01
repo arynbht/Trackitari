@@ -32,7 +32,7 @@ function readOnly({ blocks }: Cell): string | null {
 
 const lockedName = ({ blocks }: Cell) => {
   if (!blocks.length || !blocks.every((block) => whyLocked(block))) return "";
-  return ", on an invoice";
+  return ", billed";
 };
 
 /** One project's hours on one day. Typing replaces them, and clicking opens what they are made of. */

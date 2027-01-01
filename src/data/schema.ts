@@ -1,25 +1,10 @@
-import { sql } from "drizzle-orm";
-import { customType, integer, sqliteTable, sqliteView, text } from "drizzle-orm/sqlite-core";
-import { toHex } from "@/domain/bytes";
-import type { Category } from "@/domain/expense";
-import { PAID_BY } from "@/domain/paid-by";
+import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { REMINDERS } from "@/domain/reminder";
-import { EVERY } from "@/domain/repeat";
-import { newId } from "./id";
+import { createdAt, flag, id, moment } from "./columns";
+
+export * from "./schema-money";
 
 /** The tables in `migrations`, as the queries see them. A test fails when the two differ. */
-
-const moment = customType<{ data: Date; driverData: string }>({
-  dataType: () => "text",
-  toDriver: (at) => at.toISOString(),
-  fromDriver: (kept) => new Date(kept),
-});
-const flag = (name: string) => integer(name, { mode: "boolean" });
-const id = () => text().primaryKey().notNull().$defaultFn(newId);
-const createdAt = () =>
-  moment("created_at")
-    .notNull()
-    .$defaultFn(() => new Date());
 
 const SEEN = ["commits", "claude_code", "calendar"] as const;
 
@@ -51,6 +36,7 @@ export const business = sqliteTable("business", {
   /** The days of the week worked, Monday as 1: "12345". */
   workDays: text("work_days").notNull().default("12345"),
   dayOff: text("day_off"),
+  nextEstimate: integer("next_estimate").notNull().default(101),
 });
 
 /** How a client pays by bank transfer. What the codes are called depends on the country. */
@@ -75,6 +61,7 @@ export const clients = sqliteTable("clients", {
   paymentTermsDays: integer("payment_terms_days"),
   roundMinutes: integer("round_minutes"),
   noteRequired: flag("note_required").notNull().default(false),
+  importId: text("import_id"),
   archivedAt: moment("archived_at"),
   createdAt: createdAt(),
 });
@@ -93,6 +80,7 @@ export const projects = sqliteTable("projects", {
     .notNull()
     .default("once"),
   fixedCents: integer("fixed_cents"),
+  importId: text("import_id"),
   archivedAt: moment("archived_at"),
   createdAt: createdAt(),
 });
@@ -125,6 +113,11 @@ export const timeEntries = sqliteTable("time_entries", {
     .notNull()
     .default("typed"),
   sourceLabel: text("source_label").notNull().default(""),
+  importId: text("import_id"),
+  /** The row of a file it came from, as that was written. */
+  importRow: text("import_row"),
+  /** Billed before it came here, so it is on no invoice. Ask `isBilled`, which counts both. */
+  billedElsewhere: flag("billed_elsewhere").notNull().default(false),
   createdAt: createdAt(),
 });
 
@@ -180,133 +173,6 @@ export const savedViews = sqliteTable("saved_views", {
   createdAt: createdAt(),
 });
 
-/** A draft until `issuedAt`. From then on nothing printed on it changes. */
-export const invoices = sqliteTable("invoices", {
-  id: id(),
-  clientId: text("client_id").notNull(),
-  number: integer(),
-  /** The number as it is on paper. The database writes it when the invoice gets its number. */
-  printedNumber: text("printed_number"),
-  currency: text().notNull(),
-  termsDays: integer("terms_days").notNull(),
-  issueDate: text("issue_date"),
-  dueDate: text("due_date"),
-  discountCents: integer("discount_cents").notNull().default(0),
-  taxBasisPoints: integer("tax_basis_points").notNull().default(0),
-  note: text().notNull().default(""),
-  fromName: text("from_name").notNull().default(""),
-  fromAddress: text("from_address").notNull().default(""),
-  toName: text("to_name").notNull().default(""),
-  toAddress: text("to_address").notNull().default(""),
-  payTo: text("pay_to", { mode: "json" }).$type<[name: string, value: string][]>().notNull().default([]),
-  payNote: text("pay_note").notNull().default(""),
-  issuedAt: moment("issued_at"),
-  emailedAt: moment("emailed_at"),
-  voidedAt: moment("voided_at"),
-  createdAt: createdAt(),
-});
-
-export const invoiceLines = sqliteTable("invoice_lines", {
-  id: id(),
-  invoiceId: text("invoice_id").notNull(),
-  position: integer().notNull(),
-  heading: text().notNull().default(""),
-  workDate: text("work_date"),
-  description: text().notNull().default(""),
-  minutes: integer(),
-  rateCents: integer("rate_cents"),
-  amountCents: integer("amount_cents").notNull(),
-  timeEntryId: text("time_entry_id"),
-  priceOf: text("price_of"),
-  expenseId: text("expense_id"),
-});
-
-export const payments = sqliteTable("payments", {
-  id: id(),
-  invoiceId: text("invoice_id").notNull(),
-  amountCents: integer("amount_cents").notNull(),
-  receivedOn: text("received_on").notNull(),
-  method: text({ enum: PAID_BY }).notNull().default("bank"),
-  note: text().notNull().default(""),
-  createdAt: createdAt(),
-});
-
-/** Takes money off an invoice that was sent. Final at once, with a number of its own. */
-export const credits = sqliteTable("credits", {
-  id: id(),
-  invoiceId: text("invoice_id").notNull(),
-  number: integer().notNull(),
-  /** The database writes it, as it does an invoice's. */
-  printedNumber: text("printed_number"),
-  issueDate: text("issue_date").notNull(),
-  netCents: integer("net_cents").notNull(),
-  taxCents: integer("tax_cents").notNull(),
-  reason: text().notNull(),
-  emailedAt: moment("emailed_at"),
-  voidedAt: moment("voided_at"),
-  createdAt: createdAt(),
-});
-
-/** Money sent back to a client who had paid more than they owe. */
-export const givenBack = sqliteTable("given_back", {
-  id: id(),
-  invoiceId: text("invoice_id").notNull(),
-  amountCents: integer("amount_cents").notNull(),
-  givenOn: text("given_on").notNull(),
-  method: text({ enum: PAID_BY }).notNull().default("bank"),
-  note: text().notNull().default(""),
-  createdAt: createdAt(),
-});
-
-/** What each invoice adds up to. The database works it out. */
-export const invoiceTotals = sqliteView("invoice_totals", {
-  invoiceId: text("invoice_id").notNull(),
-  subtotalCents: integer("subtotal_cents").notNull(),
-  taxCents: integer("tax_cents").notNull(),
-  totalCents: integer("total_cents").notNull(),
-  /** What came in, less what was given back. */
-  paidCents: integer("paid_cents").notNull(),
-  /** Below zero when the client is owed money back. */
-  balanceCents: integer("balance_cents").notNull(),
-  creditedCents: integer("credited_cents").notNull(),
-  givenBackCents: integer("given_back_cents").notNull(),
-}).existing();
-
-/** Every number an invoice or a credit has. They share one run. */
-export const numbersUsed = sqliteView("numbers_used", {
-  id: text().notNull(),
-  number: integer().notNull(),
-  printedNumber: text("printed_number").notNull(),
-}).existing();
-
-export const repeatingBills = sqliteTable("repeating_bills", {
-  id: id(),
-  clientId: text("client_id").notNull(),
-  every: text({ enum: EVERY }).notNull(),
-  nextOn: text("next_on").notNull(),
-  endsOn: text("ends_on"),
-  withHours: flag("with_hours").notNull().default(false),
-  pausedAt: moment("paused_at"),
-  createdAt: createdAt(),
-});
-
-export const repeatingLines = sqliteTable("repeating_lines", {
-  id: id(),
-  billId: text("bill_id").notNull(),
-  position: integer().notNull(),
-  description: text().notNull(),
-  amountCents: integer("amount_cents").notNull(),
-});
-
-/** Every time a repeating bill came due, and the draft it went on. */
-export const repeatingRuns = sqliteTable("repeating_runs", {
-  id: id(),
-  billId: text("bill_id").notNull(),
-  dueOn: text("due_on").notNull(),
-  invoiceId: text("invoice_id"),
-  createdAt: createdAt(),
-});
-
 export const reminders = sqliteTable("reminders", {
   id: id(),
   invoiceId: text("invoice_id").notNull(),
@@ -336,43 +202,12 @@ export const calendars = sqliteTable("calendars", {
   createdAt: createdAt(),
 });
 
-/** What the person spent, or drove. `expense_lines` has what it says and charges on an invoice. */
-export const expenses = sqliteTable("expenses", {
+/** A file of old hours, or of clients, brought in from elsewhere. */
+export const imports = sqliteTable("imports", {
   id: id(),
-  clientId: text("client_id"),
-  projectId: text("project_id"),
-  spentOn: text("spent_on").notNull(),
-  description: text().notNull(),
-  category: text().$type<Category>().notNull(),
-  amountCents: integer("amount_cents").notNull().default(0),
-  distanceTenths: integer("distance_tenths"),
-  /** The database works out these two, and what a drive comes to, so nothing here sets them. */
-  distanceUnit: text("distance_unit", { enum: ["mi", "km"] }),
-  distanceRate: integer("distance_rate"),
-  billable: flag("billable").notNull().default(false),
-  markupBasisPoints: integer("markup_basis_points").notNull().default(0),
+  kind: text({ enum: ["hours", "clients"] }).notNull(),
+  fileName: text("file_name").notNull(),
+  rowCount: integer("row_count").notNull(),
   createdAt: createdAt(),
-});
-
-export const expenseLines = sqliteView("expense_lines", {
-  expenseId: text("expense_id").notNull(),
-  heading: text().notNull(),
-  description: text().notNull(),
-  chargeCents: integer("charge_cents").notNull(),
-}).existing();
-
-/** The bytes go in with `unhex` and come out with `hex`, because only text and numbers pass to the data file. */
-const bytes = customType<{ data: Uint8Array; driverData: string }>({
-  dataType: () => "blob",
-  toDriver: (content) => sql`unhex(${toHex(content)})`,
-});
-
-export const files = sqliteTable("files", {
-  id: id(),
-  clientId: text("client_id"),
-  projectId: text("project_id"),
-  expenseId: text("expense_id"),
-  name: text().notNull(),
-  content: bytes("content").notNull(),
-  createdAt: createdAt(),
+  undoneAt: moment("undone_at"),
 });

@@ -17,6 +17,7 @@ export async function openForTest({ empty = false, ...own }: { empty?: boolean }
     now: () => SAMPLE_NOW,
     backups: vi.fn(async () => []),
     backupNow: vi.fn(async () => undefined),
+    secondCopyAt: vi.fn(async () => null),
     restore: vi.fn(async () => undefined),
     openBackups: vi.fn(async () => undefined),
     tools: vi.fn(async () => ({ git: true, claudeCode: true })),

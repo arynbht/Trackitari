@@ -107,7 +107,7 @@ export function WeekGrid({ week, today, currency, projects }: Props) {
         {rows.length ? (
           <p>
             Type hours into any cell, such as 1:30, 1.5 or 90m. The arrow keys and Tab move between cells.
-            {hasLocked ? " Quieter hours are on an invoice, so they can't change." : ""}
+            {hasLocked ? " Quieter hours are billed, so they can't change." : ""}
           </p>
         ) : null}
       </div>

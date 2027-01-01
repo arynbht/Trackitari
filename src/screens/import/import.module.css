@@ -1,0 +1,191 @@
+.step,
+.past {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: 22px var(--gutter) 32px;
+}
+
+.step {
+  background: var(--paper);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 24px;
+  justify-self: stretch;
+}
+
+.name,
+.who {
+  overflow-wrap: anywhere;
+}
+
+.tap {
+  min-height: 44px;
+}
+
+.note,
+.wrong,
+.done {
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+
+.wrong {
+  color: var(--late);
+  font-weight: 650;
+}
+
+.done {
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.file {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.file input {
+  min-height: 44px;
+  max-width: 100%;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.file input::file-selector-button {
+  min-height: 44px;
+  margin-right: 12px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--solid);
+  color: var(--on-solid);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.names {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px 24px;
+  justify-self: stretch;
+}
+
+.lines {
+  justify-self: stretch;
+}
+
+.lines li {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--band);
+  overflow-wrap: anywhere;
+}
+
+.lines b {
+  font-weight: 650;
+}
+
+.again {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.again input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--solid);
+}
+
+.past ul {
+  justify-self: stretch;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 80px;
+  gap: 12px;
+  align-items: center;
+  min-height: 60px;
+  border-top: 1px solid var(--edge);
+}
+
+.who {
+  display: grid;
+}
+
+.who b {
+  font-weight: 650;
+}
+
+.who small {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.time {
+  text-align: right;
+  font-weight: 650;
+}
+
+.undo {
+  grid-column: 3;
+  justify-self: end;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 650;
+}
+
+.columns {
+  justify-self: stretch;
+}
+
+.columns summary {
+  min-height: 44px;
+  line-height: 44px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.columns p {
+  margin-bottom: 12px;
+}
+
+@media (max-width: 760px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .lines li {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .go {
+    justify-self: stretch;
+  }
+}

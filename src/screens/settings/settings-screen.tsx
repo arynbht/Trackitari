@@ -27,6 +27,9 @@ export function SettingsScreen() {
       <Part title="Tools" why="Commits, Claude Code and your calendar can fill in your day.">
         <Link href="/settings/tools">Connect your tools</Link>
       </Part>
+      <Part title="Old hours and clients" why="From another time tracker or a spreadsheet.">
+        <Link href="/import">Bring in a file</Link>
+      </Part>
       <Part title="Copies of your data" why="One is made every day.">
         <Link href="/settings/backups">See your copies</Link>
       </Part>

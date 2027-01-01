@@ -11,6 +11,9 @@ import { FindBox } from "./screens/find/find-box";
 import { NewMenu } from "./screens/find/new-menu";
 import { ExpensesScreen } from "./screens/money/expenses/expenses-screen";
 import { CreditScreen } from "./screens/money/credit-screen";
+import { ImportScreen } from "./screens/import/import-screen";
+import { EstimateScreen } from "./screens/money/estimates/estimate-screen";
+import { EstimatesScreen } from "./screens/money/estimates/estimates-screen";
 import { InvoiceScreen } from "./screens/money/invoice-screen";
 import { MoneyScreen } from "./screens/money/money-screen";
 import { RepeatingScreen } from "./screens/money/repeating-screen";
@@ -44,10 +47,11 @@ const SCREENS: Record<string, (route: Route) => ReactNode> = {
     return <ProjectScreen key={id} id={id} />;
   },
   money: ({ path, params }) => {
-    const [id, creditId = ""] = path.split("/").slice(2);
+    const [id, which = ""] = path.split("/").slice(2);
     if (id === "expenses") return <ExpensesScreen params={params} />;
-    if (id === "credits") return <CreditScreen key={creditId} id={creditId} />;
+    if (id === "credits") return <CreditScreen key={which} id={which} />;
     if (id === "repeating") return <RepeatingScreen />;
+    if (id === "estimates") return which ? <EstimateScreen id={which} /> : <EstimatesScreen />;
     return id ? <InvoiceScreen key={id} id={id} /> : <MoneyScreen />;
   },
   settings: ({ path }) => {
@@ -56,6 +60,7 @@ const SCREENS: Record<string, (route: Route) => ReactNode> = {
     return part === "backups" ? <BackupsScreen /> : <SettingsScreen />;
   },
   reports: (route) => <ReportsScreen route={route} />,
+  import: () => <ImportScreen />,
   time: (route) => <TimeScreen route={route} />,
 };
 
