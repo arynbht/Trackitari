@@ -1,22 +1,122 @@
-import type { Tx } from "@/data/db";
-import { unbilledByClient } from "@/data/unbilled";
+import type { ReactNode } from "react";
+import { formatMoney } from "@/domain/money";
 import { useLoad } from "@/ui/app";
+import { Button } from "@/ui/button";
+import { Link } from "@/ui/link";
+import { Empty, Problem } from "@/ui/notice";
 import { PageTop } from "@/ui/page-top";
-import { Part } from "@/ui/part";
+import { Part, PartRow, PartRows } from "@/ui/part";
+import { go } from "@/ui/route";
 import { Unread } from "@/ui/unread";
-import { UnbilledList } from "../today/unbilled";
+import { useAction } from "@/ui/use-action";
+import { DuePicture } from "./due-picture";
+import { InvoiceRows } from "./invoice-rows";
+import { draftHours, draftPrice, loadMoney, owedIn } from "./money-actions";
+import { draftLabel, headline, hoursToBill, LOG_TIME, noInvoices, NOTHING_TO_BILL, priceToBill } from "./money-words";
+import s from "./money.module.css";
 
-const load = async (tx: Tx, { currency }: { currency: string }) => ({ currency, rows: await unbilledByClient(tx) });
+type Money = Awaited<ReturnType<typeof loadMoney>>;
 
 export function MoneyScreen() {
-  const { data, problem } = useLoad(load);
+  const { data, problem } = useLoad(loadMoney);
   if (!data) return <Unread here="/money" problem={problem} />;
+  const { title, attention } = headline(owedIn(data.unpaid));
+  const canDraft = data.hours.length + data.prices.length > 0;
   return (
     <main>
-      <PageTop here="/money" title="What you are owed." />
+      <PageTop here="/money" title={title} attention={attention}>
+        {data.unpaid.length ? <DuePicture unpaid={data.unpaid} today={data.today} /> : null}
+      </PageTop>
+      <Problem>{problem}</Problem>
       <Part title="Ready to bill">
-        <UnbilledList rows={data.rows} currency={data.currency} />
+        <ReadyToBill money={data} />
+      </Part>
+      <Part title="Invoices">
+        {data.invoices.length ? (
+          <InvoiceRows invoices={data.invoices} today={data.today} />
+        ) : (
+          <Empty
+            action={
+              canDraft ? null : (
+                <Link href="/today" className={s.next}>
+                  {LOG_TIME}
+                </Link>
+              )
+            }
+          >
+            {noInvoices(canDraft)}
+          </Empty>
+        )}
       </Part>
     </main>
+  );
+}
+
+type ToBill = {
+  key: string;
+  clientId: string;
+  clientName: string;
+  cents: number;
+  says: string;
+  draft: () => ReturnType<typeof draftHours>;
+};
+
+/** Hours by client, then fixed prices: each is something that can go on an invoice today. */
+function toBill({ hours, prices }: Money): ToBill[] {
+  return [
+    ...hours.map((row) => ({
+      ...row,
+      key: row.clientId,
+      says: hoursToBill(row.minutes),
+      draft: () => draftHours(row.clientId),
+    })),
+    ...prices.map((row) => ({
+      ...row,
+      key: row.projectId,
+      says: priceToBill(row.projectName),
+      draft: () => draftPrice(row.projectId),
+    })),
+  ];
+}
+
+function ReadyToBill({ money }: { money: Money }) {
+  const { run, busy, error } = useAction();
+  const rows = toBill(money);
+  if (!rows.length) return <Empty>{NOTHING_TO_BILL}</Empty>;
+  const most = Math.max(1, ...rows.map((row) => row.cents));
+  const drafted = new Set(
+    money.invoices.filter((invoice) => invoice.state === "draft").map((invoice) => invoice.client.id),
+  );
+  return (
+    <>
+      <Problem>{error}</Problem>
+      <PartRows>
+        {rows.map((row) => (
+          <PartRow
+            key={row.key}
+            name={row.clientName}
+            says={
+              <ClientBar color={money.colors.get(row.clientId)} share={row.cents / most}>
+                {row.says}
+                <b>{formatMoney(row.cents, money.currency)}</b>
+              </ClientBar>
+            }
+          >
+            <Button disabled={busy} onClick={() => run(row.draft, (id) => go(`/money/${id}`))}>
+              {draftLabel(drafted.has(row.clientId))}
+            </Button>
+          </PartRow>
+        ))}
+      </PartRows>
+    </>
+  );
+}
+
+function ClientBar({ color, share, children }: { color: string | undefined; share: number; children: ReactNode }) {
+  return (
+    <>
+      <i className={s.bar} style={{ width: `${share * 100}%`, background: `var(--${color})` }} />
+      <span className={s.figure}>{children}</span>
+    </>
   );
 }
