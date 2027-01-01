@@ -17,12 +17,14 @@ import { SettingsScreen } from "./screens/settings/settings-screen";
 import { StartScreen } from "./screens/start/start-screen";
 import { TodayScreen } from "./screens/today/today-screen";
 import { ToolsScreen } from "./screens/tools/tools-screen";
-import { app, useLoad } from "./ui/app";
+import { app, changed, useLoad } from "./ui/app";
 import { BarToolsProvider } from "./ui/bar-tools";
 import footer from "./ui/footer.module.css";
 import { Link } from "./ui/link";
 import { Problem } from "./ui/notice";
 import { useRoute, type Route } from "./ui/route";
+import { fillDay } from "./work/fill-day";
+import { readMeetings } from "./work/read-calendar";
 
 /** The first part of an address says which page it is. */
 const SCREENS: Record<string, (route: Route) => ReactNode> = {
@@ -64,6 +66,7 @@ export function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [route.path]);
+  useToolReading();
   if (data && !data.started) return <StartScreen />;
   const screen = SCREENS[route.path.split("/")[1] ?? ""] ?? SCREENS.today;
   const tools = data ? (
@@ -83,6 +86,18 @@ export function App() {
       </footer>
     </BarToolsProvider>
   );
+}
+
+/** The tools are read as the app starts and every few minutes after. The sample's are made up. */
+function useToolReading() {
+  useEffect(() => {
+    const native = app();
+    if (native.sample) return;
+    const read = () => void fillDay(native, readMeetings).then((kept) => kept && changed(), console.error);
+    // The installed app may send its first tick before anything listens.
+    read();
+    return native.onTick(read);
+  }, []);
 }
 
 /** A backup that fails says so on every page, because nobody looks for one until it is needed. */
