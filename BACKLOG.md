@@ -85,3 +85,4 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2027-01-01 `src-tauri/src/lib.rs` makes the daily copy before it sends `tick`, so a second place on a network drive that hangs would also hold up the tick. · seen on T-0113
 - 2027-01-01 Nothing says how old the newest copy in the second place is; after one failed notice it can stay stale unseen. · seen on T-0113
 - 2027-01-01 There is no `docs/restore.md` telling someone how to get a copy back when the app can't open or the computer is gone. · seen on T-0113
+- 2027-01-01 [tool] `pnpm test:rust` in this worktree builds into `/home/user/sensi/src-tauri/target`, another project's folder. · seen on T-0110
