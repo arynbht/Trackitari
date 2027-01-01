@@ -36,8 +36,9 @@ function resolveBranch(cwd, name, remote) {
 }
 
 function configuredIntegration(cwd) {
-  const file = join(cwd, "operatari.json");
-  if (!existsSync(file)) return undefined;
+  // The second is the name before the system was renamed.
+  const file = ["operatari.json", "rachetari.json"].map((name) => join(cwd, name)).find((f) => existsSync(f));
+  if (!file) return undefined;
   try {
     const value = JSON.parse(readFileSync(file, "utf8"))?.integration;
     return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Checks a plan, or cards already written, against the repo before anything is built:
 // files that don't exist, protected files inside a folder a card names, code and tests
-// that use what a card changes, and cards that can only go one after another. Each of
+// that use what a card changes, screens that don't say where their data comes from, and cards that can only go one after another. Each of
 // these stopped or slowed cards in the first full run (DECISIONS.md D-29). Plain JS with
 // no dependencies, so it installs with the skill.
 //
@@ -14,7 +14,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join, posix, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { globToRegExp, riskTier } from "./plan.mjs";
+import { dataOf, globToRegExp, riskTier } from "./plan.mjs";
 
 /** Cards that follow one another; past this many, the run's three lanes stand idle. */
 const LONG_CHAIN = 5;
@@ -23,6 +23,7 @@ const SHARED_BY = 3;
 /** Names listed before "and n more", and the most shared files told. */
 const SHOWN = 6;
 
+const count = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
 const norm = (p) => p.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/$/, "");
 const isGlob = (p) => /[*?{[]/.test(p);
 const isTest = (p) =>
@@ -80,6 +81,31 @@ function missingFiles(cards, files, byId) {
   });
 }
 
+/**
+ * A screen needs a file that gives it its data, and plans left that file out three times. A
+ * new look alone needs none.
+ */
+function screensWithoutData(cards, files, byId) {
+  const known = new Set(files);
+  return cards.flatMap((c) => {
+    if (!c.ui || c.redesign) return [];
+    if (c.data === undefined || [c.data].flat().length === 0)
+      return [`${c.id} changes a screen and doesn't say what gives it its data: name that file in "data", or write "none: <why>"`];
+    const made = [c.id, ...waitsFor(c.id, byId)].flatMap((id) => byId.get(id)?.creates ?? []).map(norm);
+    const gone = dataOf(c).map(norm).filter((f) => !known.has(f) && !made.includes(f));
+    return gone.length ? [`${c.id} gets its data from ${some(gone)}, which doesn't exist and no card before it makes`] : [];
+  });
+}
+
+/** A file a screen reads that only I may change, and that the card doesn't name: the run stops there. */
+function protectedData(cards, riskPaths) {
+  return cards.flatMap((c) => {
+    const mine = new Set((c.files ?? []).map(norm));
+    const { hits } = riskTier(dataOf(c).map(norm).filter((f) => !mine.has(f)), riskPaths);
+    return hits.length ? [`${c.id} reads ${some(hits.map((h) => `${h.file} (${h.group})`))}. If it has to change that, name it in the card's files`] : [];
+  });
+}
+
 /** A folder hides a protected file: the run stops the card, after it was built. */
 function protectedInside(cards, files, riskPaths) {
   return cards.flatMap((c) => {
@@ -94,19 +120,22 @@ function protectedInside(cards, files, riskPaths) {
   });
 }
 
-const IMPORT = /(?:\bfrom|\bimport|\brequire\()\s*\(?\s*["'](\.[^"']+)["']/g;
+/** Imports of the repo's own files: relative, or from its root as `@/` and `~/`, which tools set up. */
+const IMPORT = /(?:\bfrom|\bimport|\brequire\()\s*\(?\s*["']((?:\.|[@~]\/)[^"']+)["']/g;
+const ROOTS = ["src", "app", "."];
+const ENDINGS = [".ts", ".tsx", ".js", ".jsx", ".mjs", "/index.ts", "/index.tsx", "/index.js"];
 const CODE = /\.[cm]?[jt]sx?$/;
 
-/** For each file, the files that import it, from the relative imports in the repo's code. */
+/** For each file, the files that import it, from the imports in the repo's code. */
 function importers(files, read) {
   const known = new Set(files);
   const users = new Map();
   for (const file of files.filter((f) => CODE.test(f)))
     for (const [, spec] of read(file).matchAll(IMPORT)) {
-      const to = posix.join(posix.dirname(file), spec);
-      const bare = to.replace(/\.[cm]?jsx?$/, "");
-      const hit = [to, ...[".ts", ".tsx", ".js", ".jsx", ".mjs", "/index.ts", "/index.tsx", "/index.js"].map((e) => bare + e)]
-        .find((p) => known.has(p));
+      // A workspace package keeps its own `src` above the file that says `@/`.
+      const above = (root) => file.split("/").slice(0, -1).map((_, i, all) => posix.join(...all.slice(0, all.length - i), root, spec.slice(2)));
+      const tos = spec.startsWith(".") ? [posix.join(posix.dirname(file), spec)] : ROOTS.flatMap((root) => [...above(root), posix.join(root, spec.slice(2))]);
+      const hit = tos.flatMap((to) => [to, ...ENDINGS.map((e) => to.replace(/\.[cm]?jsx?$/, "") + e)]).find((p) => known.has(p));
       if (hit) users.set(hit, [...(users.get(hit) ?? []), file]);
     }
   return users;
@@ -185,8 +214,8 @@ function slowSpots(cards) {
 export function findFaults({ cards, riskPaths = {} }, { files, read }) {
   const byId = new Map(cards.map((c) => [c.id, c]));
   return {
-    fix: [...missingFiles(cards, files, byId), ...protectedInside(cards, files, riskPaths)],
-    look: [...slowSpots(cards), ...affected(cards, files, read)],
+    fix: [...missingFiles(cards, files, byId), ...screensWithoutData(cards, files, byId), ...protectedInside(cards, files, riskPaths)],
+    look: [...slowSpots(cards), ...protectedData(cards, riskPaths), ...affected(cards, files, read)],
   };
 }
 
@@ -206,10 +235,11 @@ export function readCard(text) {
 
 function load(paths, repo) {
   if (paths.length === 1 && paths[0].endsWith(".json")) return JSON.parse(readFileSync(resolve(paths[0]), "utf8"));
-  const config = join(repo, "operatari.json");
+  // The second is the name before the system was renamed.
+  const config = ["operatari.json", "rachetari.json"].map((name) => join(repo, name)).find((f) => existsSync(f));
   return {
     cards: paths.map((p) => readCard(readFileSync(resolve(p), "utf8"))),
-    riskPaths: existsSync(config) ? JSON.parse(readFileSync(config, "utf8")).riskPaths : {},
+    riskPaths: config ? JSON.parse(readFileSync(config, "utf8")).riskPaths : {},
   };
 }
 
@@ -222,13 +252,18 @@ function main(paths) {
   const repo = git("rev-parse", "--show-toplevel").trim();
   const files = git("-C", repo, "ls-files", "-z").split("\0").filter(Boolean);
   const read = (f) => (existsSync(join(repo, f)) ? readFileSync(join(repo, f), "utf8") : "");
-  const { fix, look } = findFaults(load(paths, repo), { files, read });
+  const plan = load(paths, repo);
+  const { fix, look } = findFaults(plan, { files, read });
   const say = (title, lines) => {
     if (lines.length > 0) console.log([title, ...lines.map((l) => `- ${l}.`), ""].join("\n"));
   };
   say("Fix before the cards run:", fix);
   say("Look at:", look);
   if (fix.length + look.length === 0) console.log("Nothing found.");
+  const long = longestChain(plan.cards);
+  const total = plan.cards.reduce((n, c) => n + (c.lines ?? 1), 0);
+  if (plan.cards.length > 1)
+    console.log(`Longest chain: ${count(long.ids.length, "card")}, ${Math.round((100 * long.lines) / (total || 1))}% of the lines (${long.ids.join(" > ")}).`);
   return fix.length > 0 ? 1 : 0;
 }
 

@@ -36,6 +36,7 @@ What must stay true for this repo. `[x]` passed when it was last run, `[ ]` is s
 ## hygiene
 
 - [x] dependencies are locked, and none is unused · stage: foundation · check: `pnpm deadcode`, `src-tauri/Cargo.lock`
+- [ ] merge CLAUDE.kit.md into CLAUDE.md (hygiene) · stage: building · check: no `*.kit.*` file is left outside .git
 
 ## legal
 
