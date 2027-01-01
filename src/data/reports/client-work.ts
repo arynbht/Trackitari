@@ -7,7 +7,7 @@ import { formatMinutes } from "@/domain/time";
 import type { Tx } from "../db";
 import type { Me } from "../me";
 import { clients, expenses, invoiceLines, projects, tasks, timeEntries } from "../schema";
-import { entryCents, isBilled } from "../unbilled";
+import { entryCents } from "../unbilled";
 import { openExpenses } from "./expenses-in";
 import { numberedLines, type NumberedLine } from "./numbered-lines";
 
@@ -61,7 +61,7 @@ type Entry = {
 
 /** The hours are the ones charged for, so they match what the client's invoices say. */
 async function hoursFor(tx: Tx, clientId: string, { from, to }: Span): Promise<Entry[]> {
-  const inPrice = sql`(${projects.fixedCents} is not null and not ${isBilled})`;
+  const inPrice = sql`(${projects.fixedCents} is not null and ${timeEntries.id} not in (select time_entry_id from billed_time))`;
   const rows = await tx
     .select({
       id: timeEntries.id,

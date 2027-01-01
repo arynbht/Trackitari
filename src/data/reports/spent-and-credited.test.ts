@@ -1,15 +1,17 @@
 import { ME } from "@test/at-work";
 import { atSpending } from "@test/spending";
+import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { parseCsv } from "@/domain/csv";
 import type { Sheet } from "@/domain/sheet";
 import { spanFrom } from "@/domain/span";
 import { fillSample, SAMPLE_NOW, SAMPLE_TODAY } from "@/sample/fill";
+import { projectsWork } from "../budgets";
 import { cancelCredit, creditInvoice } from "../credits";
 import { listInvoices } from "../invoices";
 import { memoryStore } from "../memory";
-import { business } from "../schema";
-import { unbilledByClient } from "../unbilled";
+import { business, projects, timeEntries } from "../schema";
+import { entryCents, unbilledByClient } from "../unbilled";
 import { accountsCsv, accountsRows } from "./accounts";
 import { clientAsked, clientReport, clientsToReport } from "./client-work";
 import { earnedReport } from "./earned";
@@ -215,4 +217,31 @@ test("the accountant's file has a row for a credit, money given back, an expense
     "2026-04-05,Money given back,,INV-1001,Harbor,,,Check,,,,-11.00,USD,".split(","),
     ["2026-05-01", "Drive", "", "", "", "To the bank, 10 miles", "Driving", "", "", "", "", "7.00", "USD", ""],
   ]);
+});
+
+test("hours billed before they were brought in are billed once, and are never to bill or owed", async () => {
+  const { log, invoice, projectId, run, sumsOf } = await begin();
+  await log(1, { workDate: "2026-12-02" });
+  await run((tx) => tx.update(timeEntries).set({ billedElsewhere: true }));
+  await run((tx) => tx.update(projects).set({ budgetCents: 100_000 }).where(eq(projects.id, projectId)));
+  const asked = earnedAsked({ from: DECEMBER.from, to: DECEMBER.to }, "2026-12-31");
+  const before = await run((tx) => tx.select({ cents: entryCents }).from(timeEntries));
+  const worth = before[0]!.cents;
+  expect(worth).toBeGreaterThan(0);
+
+  expect(await sumsOf(DECEMBER)).toEqual([worth, 0, worth, 0, 0]);
+  const report = await run((tx) => earnedReport(tx, ME, asked));
+  expect(report.sheet.about.join(" ")).toContain("billed before you brought them in");
+  expect((await run((tx) => openWorkReport(tx, ME, "2026-12-31"))).open).toEqual([]);
+  const [client] = await run(clientsToReport);
+  const work = await run((tx) => clientReport(tx, ME, { client: client!, money: true, span: asked }));
+  expect(cells(work.sheet).map((row) => row.slice(2))).toEqual([[60, worth]]);
+  const budget = await run((tx) => projectsWork(tx, ME, new Date("2026-12-31T12:00:00Z"), { projectId }));
+  expect(budget.get(projectId)).toMatchObject({ minutes: 60, cents: worth });
+
+  await invoice("2026-12-31", { own: [["Advice", 5_000]] });
+  expect(await sumsOf(DECEMBER)).toEqual([worth + 5_000, 0, worth + 5_000, 0, 0]);
+  expect(cells((await run((tx) => owedReport(tx, ME, "2026-12-31"))).owed)[0]?.at(-1)).toBe(5_000);
+  const file = await run((tx) => accountsRows(tx, ME, DECEMBER, "2026-12-31"));
+  expect(file).toHaveLength(1);
 });

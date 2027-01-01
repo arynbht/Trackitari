@@ -9,7 +9,7 @@ import { usualRate } from "../budgets";
 import type { Tx } from "../db";
 import type { Me } from "../me";
 import { clients, projects, timeEntries } from "../schema";
-import { earnings, type Earning } from "./earnings";
+import { earnings, hasBilledBefore, type Earning } from "./earnings";
 import { NAMED, type EarnedAsked, type EarnedRow, type Grouping } from "./grouping";
 import { hasOtherCurrency, leftOut } from "./invoices-around";
 import { leftAfterExpenses, type Left } from "./left";
@@ -68,6 +68,9 @@ export const hourOf = ({ earnedCents, backCents, minutes }: Pick<EarnedRow, "ear
 const HOW_EARNED =
   "Hours are earned the day you worked them. A fixed price, or a line you wrote on an invoice yourself, is earned the day its invoice is dated. What a client pays back is earned the day you spent it, and isn't part of what an hour came to. A credit comes off on its own day. Everything is before tax and after discounts.";
 
+const BILLED_BEFORE =
+  "Hours you had billed before you brought them in count as billed on the day you worked them. What was paid for them isn't counted.";
+
 export type EarnedReport = {
   asked: EarnedAsked;
   title: string;
@@ -83,7 +86,11 @@ export async function earnedReport(tx: Tx, me: Me, asked: EarnedAsked): Promise<
   const pieces = await earnings(tx, me, asked);
   const all = earnedRows(pieces, asked.by);
   const rows = all.filter((row) => row.minutes || row.earnedCents || row.billedCents || row.paidCents);
-  const about = [HOW_EARNED, ...((await hasOtherCurrency(tx, me, asked)) ? [leftOut(me.currency)] : [])];
+  const about = [
+    HOW_EARNED,
+    ...((await hasBilledBefore(tx, asked)) ? [BILLED_BEFORE] : []),
+    ...((await hasOtherCurrency(tx, me, asked)) ? [leftOut(me.currency)] : []),
+  ];
   return {
     asked,
     title: headline(rows, asked, me.currency),

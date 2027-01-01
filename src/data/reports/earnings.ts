@@ -165,7 +165,10 @@ const moneySpent = async (tx: Tx, { from, to }: Period): Promise<Earning[]> =>
 
 // Hours in the log -----------------------------------------------------------------------
 
-/** Hours are worth their rate. Once they are on an invoice they are worth what it kept of them. */
+/**
+ * Hours are worth their rate. Once they are on an invoice they are worth what it kept of them. Hours billed
+ * before they were brought in are on no invoice here, so they count as billed the day they were worked.
+ */
 async function hoursLogged(tx: Tx, { from, to }: Period, kept: Kept[]): Promise<Earning[]> {
   const onInvoice = new Map(kept.flatMap(({ lines }) => lines.map((line) => [line.timeEntryId, line.keptCents])));
   const rows = await tx
@@ -176,6 +179,7 @@ async function hoursLogged(tx: Tx, { from, to }: Period, kept: Kept[]): Promise<
       billable: timeEntries.billable,
       fixed: sql<boolean>`${projects.fixedCents} is not null`.mapWith(Boolean),
       billed: isBilled,
+      billedBefore: timeEntries.billedElsewhere,
       cents: entryCents,
       clientId: clients.id,
       clientName: clients.name,
@@ -187,7 +191,8 @@ async function hoursLogged(tx: Tx, { from, to }: Period, kept: Kept[]): Promise<
     .innerJoin(projects, eq(projects.id, timeEntries.projectId))
     .innerJoin(clients, eq(clients.id, projects.clientId))
     .where(and(isNotNull(timeEntries.minutes), between(timeEntries.workDate, from, to)));
-  return rows.map(({ id, date, minutes, billable, fixed, billed, cents, ...work }) => {
+  return rows.map(({ id, date, minutes, billable, fixed, billed, billedBefore, cents, ...work }) => {
+    const before = billedBefore && !fixed ? cents : 0;
     const open = billable && !fixed && !billed ? cents : 0;
     return {
       ...NOTHING,
@@ -195,7 +200,18 @@ async function hoursLogged(tx: Tx, { from, to }: Period, kept: Kept[]): Promise<
       date,
       minutes,
       billableMinutes: billable || fixed ? minutes : 0,
-      earnedCents: onInvoice.get(id) ?? open,
+      earnedCents: onInvoice.get(id) ?? open + before,
+      billedCents: before,
     };
   });
+}
+
+/** Whether hours billed before they were brought in are among these days, so a report can say how they count. */
+export async function hasBilledBefore(tx: Tx, { from, to }: Period): Promise<boolean> {
+  const [one] = await tx
+    .select({ id: timeEntries.id })
+    .from(timeEntries)
+    .where(and(eq(timeEntries.billedElsewhere, true), between(timeEntries.workDate, from, to)))
+    .limit(1);
+  return one !== undefined;
 }
