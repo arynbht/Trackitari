@@ -19,6 +19,30 @@
   color: var(--ink);
 }
 
+.picker {
+  position: relative;
+  display: block;
+}
+
+.field select {
+  padding-right: 34px;
+  appearance: none;
+  text-overflow: ellipsis;
+}
+
+.picker svg {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  pointer-events: none;
+}
+
 .field input[aria-invalid],
 .field select[aria-invalid] {
   border-color: var(--late);

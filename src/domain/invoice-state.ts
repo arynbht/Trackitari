@@ -1,6 +1,9 @@
 /** `credited` is when credits took all of it off, so nobody owes it, whether or not it was paid. */
 export type InvoiceState = "draft" | "due" | "late" | "paid" | "credited" | "canceled";
 
+/** Whether a paper in this state still asks for money, so it says how to pay. */
+export const asksForMoney = (state: InvoiceState): boolean => ["draft", "due", "late"].includes(state);
+
 type Standing = {
   issuedAt: Date | null;
   voidedAt: Date | null;

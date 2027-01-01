@@ -163,7 +163,7 @@ test("a copy can be made now, and the folder opened", async () => {
 test("a list that can't be read again says so", async () => {
   const backups = vi.fn(async () => ELEVEN);
   const { user } = await show({ backups });
-  backups.mockRejectedValue("The folder is gone.");
+  backups.mockRejectedValue(new Error("The folder is gone."));
   await press(user, "Make a copy now");
   expect((await screen.findByRole("alert")).textContent).toBe("Your copies couldn't be read. The folder is gone.");
 });
@@ -242,6 +242,14 @@ test("the second place says how old its newest copy is, and how many days when t
   cleanup();
   await showSecond(async () => copy(5, 520).at);
   expect(await screen.findByText("The newest copy there is from Friday, 8:40 am, 5 days ago.")).toBeTruthy();
+});
+
+test("before a place is chosen, and after, it says that anyone who can open it can read the copies", async () => {
+  await show();
+  expect(screen.getByText(/The copies aren’t locked/).textContent).toContain("bank details");
+  cleanup();
+  await showSecond(async () => null);
+  expect(await screen.findByText(/The copies aren’t locked/)).toBeTruthy();
 });
 
 test("a second place with no copy from this computer, or that doesn't answer, says so", async () => {

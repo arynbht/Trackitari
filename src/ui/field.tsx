@@ -30,6 +30,13 @@ export function TextField({
   );
 }
 
+/** Each system draws its own arrow and box round a list to pick from. This one is the same on all of them. */
+const Chevron = () => (
+  <svg viewBox="0 0 12 12" aria-hidden="true">
+    <path d="m2.5 4.5 3.5 3.5 3.5-3.5" />
+  </svg>
+);
+
 /** A labelled list to pick one from. */
 export function SelectField({
   label,
@@ -43,14 +50,17 @@ export function SelectField({
   return (
     <div className={`${styles.field} ${className}`}>
       <label htmlFor={id}>{label}</label>
-      <select
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={hint || error ? `${id}-more` : undefined}
-        {...select}
-      >
-        {children}
-      </select>
+      <span className={styles.picker}>
+        <select
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={hint || error ? `${id}-more` : undefined}
+          {...select}
+        >
+          {children}
+        </select>
+        <Chevron />
+      </span>
       {hint || error ? (
         <small id={`${id}-more`} className={error ? styles.error : undefined}>
           {error ?? hint}

@@ -1,6 +1,6 @@
 .row {
   display: grid;
-  grid-template-columns: 48px 100px minmax(0, 1fr) 126px 92px 42px 66px;
+  grid-template-columns: 48px 136px minmax(0, 1fr) 122px 46px 80px;
   gap: 0 14px;
   align-items: center;
   min-height: 44px;
@@ -9,11 +9,7 @@
 }
 
 .client {
-  grid-template-columns: 48px minmax(0, 1.6fr) minmax(0, 0.8fr) 92px 42px 66px 92px;
-}
-
-.own {
-  grid-template-columns: 52px minmax(0, 1.6fr) minmax(0, 1fr) 104px 46px;
+  grid-template-columns: 48px minmax(0, 1.6fr) minmax(0, 0.8fr) 122px 46px 80px 92px;
 }
 
 .row small {
@@ -62,8 +58,7 @@
 
 @media (max-width: 760px) {
   .row,
-  .client,
-  .own {
+  .client {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 

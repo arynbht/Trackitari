@@ -80,6 +80,21 @@ describe("bringing in hours", () => {
     expect(second).toMatchObject({ startedAt: null, minutes: 90 });
   });
 
+  it("gives each new client the colour fewest others have", async () => {
+    const { run, bringIn } = await importing();
+    await run((tx) => tx.update(clients).set({ color: "coral" }));
+    await bringIn(rowsOf(...["Oak", "Ivy", "Elm"].map((name) => `2026-10-01,${name},Website,Plans,2,,Yes,No`)));
+    await run((tx) =>
+      importClients(
+        tx,
+        { fileName: "more.csv", rows: [{ name: "Ash", email: "", address: "", rateCents: null }] },
+        NOW,
+      ),
+    );
+    const colors = (await run((tx) => tx.select().from(clients))).map(({ name, color }) => [name, color]);
+    expect(Object.fromEntries(colors)).toEqual({ Harbor: "coral", Oak: "sun", Ivy: "sky", Elm: "mint", Ash: "lilac" });
+  });
+
   it("lists each file with the time still logged from it", async () => {
     const { run, bringIn, undoLast } = await importing();
     await bringIn(rowsOf(...LINES));

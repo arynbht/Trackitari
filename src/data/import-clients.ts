@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Tx } from "./db";
-import { colorAfter, existingNames, sameName } from "./import-names";
+import { freeColor, existingNames, sameName } from "./import-names";
 import { addImport, MOST_ROWS } from "./imports";
 import { Refusal } from "./refusal";
 import { clients, projects } from "./schema";
@@ -27,10 +27,13 @@ export async function importClients(
   const fresh = rows.filter((row) => !found.has(sameName(row.name)));
   if (!fresh.length) throw new Refusal("You have every client in this file already.");
   const importId = await addImport(tx, "clients", fileName, fresh.length, now);
-  for (const [index, row] of fresh.entries()) {
+  const taken = [...found.values()].map(({ color }) => color);
+  for (const row of fresh) {
+    const color = freeColor(taken);
+    taken.push(color);
     const [client] = await tx
       .insert(clients)
-      .values({ ...row, color: colorAfter(found.size + index), importId, createdAt: now })
+      .values({ ...row, color, importId, createdAt: now })
       .returning({ id: clients.id });
     if (!client) throw new Error("The client was not saved");
     await tx.insert(projects).values({ clientId: client.id, name: "General", importId, createdAt: now });

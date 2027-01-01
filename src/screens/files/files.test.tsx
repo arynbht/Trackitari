@@ -31,7 +31,7 @@ test.each(["client", "project"] as const)("a file is kept on a %s, opened again 
   expect(files().getByText(/^Up to 10 MB each\./)).toBeTruthy();
   await add(new File(["%PDF-1.7"], "Agreement.pdf"));
   await user.click(await files().findByRole("button", { name: "Open Agreement.pdf" }));
-  expect(await files().findByText("Saved to /Downloads/Agreement.pdf")).toBeTruthy();
+  expect(await files().findByText("Saved in Downloads as Agreement.pdf")).toBeTruthy();
   expect(native.saveFile).toHaveBeenCalledWith("Agreement.pdf", new TextEncoder().encode("%PDF-1.7"));
   await user.click(files().getByRole("button", { name: /^Delete/ }));
   await user.click(screen.getAllByRole("button", { name: /^Delete/ }).at(-1)!);
@@ -52,6 +52,6 @@ test("a page that says it is a picture is saved as a copy, and never opened in t
   const { user } = await show("client");
   await add(new File(["<!doctype html><script>1</script>"], "Photo.png", { type: "image/png" }));
   await user.click(await files().findByRole("button", { name: "Open Photo.png" }));
-  expect(await files().findByText("Saved to /Downloads/Photo.png")).toBeTruthy();
+  expect(await files().findByText("Saved in Downloads as Photo.png")).toBeTruthy();
   expect(screen.queryByRole("img", { name: "Photo.png" })).toBeNull();
 });

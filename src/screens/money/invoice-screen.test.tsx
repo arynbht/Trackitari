@@ -130,7 +130,17 @@ test("a canceled invoice's headline says so", async () => {
     return id;
   });
   expect(headline()).toBe("$1,567.50 to Northline Freight,canceled.");
+  expect(payHeading()).toBeNull();
   noButton("Change the lines");
+});
+
+test("a paid invoice no longer says how to pay, and one that is still due does", async () => {
+  await show((native) => numbered(native, 1039));
+  expect(headline()).toContain("paid");
+  expect(payHeading()).toBeNull();
+  cleanup();
+  await show((native) => numbered(native, 1041));
+  expect(payHeading()).toBeTruthy();
 });
 
 test("a draft with no bank details says so and links to Settings", async () => {

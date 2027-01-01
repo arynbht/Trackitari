@@ -9,11 +9,19 @@ import styles from "./files.module.css";
 
 type Props = { id: string; name: string; /** What the button says, when that isn't the file's name. */ says?: string };
 
+/** The whole path is too long for a row. Its folder and name are enough to find it. */
+function whereSaved(path: string): string {
+  const [name, folder] = path.split(/[\\/]/).reverse();
+  return folder ? `Saved in ${folder} as ${name}` : `Saved as ${name}`;
+}
+
 /** Opens a kept file: a picture in the window, and anything else as a copy in Downloads. */
 export function OpenFile({ id, name, says = name }: Props) {
   const [opened, setOpened] = useState<Opened | null>(null);
   const { run, busy, error } = useAction();
   const picture = opened && "picture" in opened ? opened : null;
+  // The window also closes when a copy was saved, and where it went has to stay.
+  const closePicture = () => setOpened((now) => (now && "picture" in now ? null : now));
   return (
     <>
       <Button
@@ -27,11 +35,11 @@ export function OpenFile({ id, name, says = name }: Props) {
       </Button>
       {opened && "savedTo" in opened ? (
         <small role="status" className={styles.saved}>
-          Saved to {opened.savedTo}
+          <span title={opened.savedTo}>{whereSaved(opened.savedTo)}</span>
         </small>
       ) : null}
       <Problem>{error}</Problem>
-      <Dialog open={picture !== null} onClose={() => setOpened(null)} title={name}>
+      <Dialog open={picture !== null} onClose={closePicture} title={name}>
         {picture ? (
           <>
             <img src={picture.picture} alt={name} className={styles.picture} />

@@ -107,7 +107,7 @@ test("an expense a client pays back says what they are charged, and is saved wit
     spentOn: "2026-12-09",
   });
   await user.click(rowOf("Train to the office").getByRole("button", { name: "Open Receipt.pdf" }));
-  expect((await screen.findByText("Saved to /Downloads/Receipt.pdf")).textContent).toBeTruthy();
+  expect((await screen.findByText("Saved in Downloads as Receipt.pdf")).textContent).toBeTruthy();
   expect(vi.mocked(native.saveFile).mock.calls[0]![1]).toEqual(new TextEncoder().encode("%PDF-1.7"));
 });
 
@@ -179,11 +179,18 @@ test("an expense is changed from its row, and deleted after asking once more", a
 
 test("a receipt that is a picture opens in the window", async () => {
   const { user } = await show("when=2026-12");
+  // A real window says that it closed, also when the page closes it.
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
   await user.click(button("Open Receipt for paper.png"));
   const picture = await screen.findByRole("img", { name: "Receipt for paper.png" });
   expect(picture.getAttribute("src")).toMatch(/^data:image\/png;base64,/);
   await user.click(button("Save a copy"));
-  expect(await screen.findByText("Saved to /Downloads/Receipt for paper.png")).toBeTruthy();
+  const saved = await screen.findByText("Saved in Downloads as Receipt for paper.png");
+  expect(saved.title).toBe("/Downloads/Receipt for paper.png");
+  expect(screen.queryByRole("img", { name: "Receipt for paper.png" })).toBeNull();
 });
 
 test("what is shown is saved as a file a spreadsheet opens", async () => {

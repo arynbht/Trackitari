@@ -195,12 +195,12 @@ describe("an invoice on paper", () => {
   it("says that a canceled invoice is canceled, and does not ask for money", () => {
     const said = read(lay({ state: "canceled" })[0]!);
     expect(said[0]).toBe("Canceled");
-    expect(said.join(" ")).not.toContain("Please put the reference");
+    expect(said).not.toContain("How to pay");
   });
 
   it("does not ask for money that has arrived", () => {
-    const said = read(lay({ state: "paid", balanceCents: 0 })[0]!).join(" ");
-    expect(said).not.toContain("Please put the reference");
+    const said = read(lay({ state: "paid", balanceCents: 0 })[0]!);
+    expect(said).not.toContain("How to pay");
   });
 
   it("has no How to pay when there is nothing to say about paying", () => {

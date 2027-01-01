@@ -1,5 +1,6 @@
 import { Fragment, useState, type ReactNode } from "react";
 import type { InvoiceSheet as Sheet, SheetGroup, SheetLine } from "@/data/invoice-sheet";
+import { asksForMoney } from "@/domain/invoice-state";
 import { formatMoney } from "@/domain/money";
 import { formatDate, formatMinutes } from "@/domain/time";
 import { Button } from "@/ui/button";
@@ -270,7 +271,7 @@ function Totals({ sheet }: { sheet: Sheet }) {
 
 function HowToPay({ sheet: { state, payTo, payNote, dueDate, printedNumber } }: { sheet: Sheet }) {
   const known = payTo.length > 0 || payNote !== "";
-  if (!known && state !== "draft") return null;
+  if (!asksForMoney(state) || (!known && state !== "draft")) return null;
   const details = [...payTo];
   details.splice(2, 0, ["Reference", `Invoice ${printedNumber}`]);
   return (

@@ -1,5 +1,6 @@
 /** Where everything on an invoice goes on paper. Other papers are laid out with the same parts. Points, with y measured down from the top of the page. */
 import type { InvoiceSheet, SheetGroup, SheetLine } from "@/data/invoice-sheet";
+import { asksForMoney } from "@/domain/invoice-state";
 import { formatMoney } from "@/domain/money";
 import { howItCame } from "@/domain/paid-by";
 import { formatDate, formatMinutes } from "@/domain/time";
@@ -269,9 +270,9 @@ export const note = (pen: Pen, text: string): Block => {
 
 function howToPay(pen: Pen, sheet: InvoiceSheet): Block {
   const { payTo, payNote, printedNumber } = sheet;
-  if (!payTo.length && !payNote.trim()) return [];
+  if (!asksForMoney(sheet.state) || (!payTo.length && !payNote.trim())) return [];
   const full = (text: string, style: Style) => across(pen, [column(pen, MARGIN, pen.width, text, style)]);
-  const owed = sheet.state !== "canceled" && sheet.balanceCents > 0;
+  const owed = sheet.balanceCents > 0;
   const by = formatDate(sheet.dueDate, "long").replace(/^\w+, /, "");
   const ask = `By bank transfer, by ${by}. Please put the reference on it.`;
   const reference: [string, string] = ["Reference", `Invoice ${printedNumber}`];

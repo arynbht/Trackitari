@@ -33,13 +33,16 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  height: 62px;
+  height: 56px;
+  /* Room for the ring round what is first under it, which the head would cover. */
+  margin-bottom: 6px;
   background: var(--paper);
 }
 
 .close {
   height: 44px;
   border: 0;
+  border-radius: 6px;
   background: none;
   font-weight: 650;
   text-decoration: underline;

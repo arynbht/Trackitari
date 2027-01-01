@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { report, type Result } from "@/data/refusal";
+import { messageFrom, report, type Result } from "@/data/refusal";
 import { copyDay, dayBars, daysSince } from "@/domain/copies";
 import { formatClock, formatDate, minuteOfDay } from "@/domain/time";
 import type { Backup } from "@/native/native";
@@ -56,7 +56,7 @@ function useBackups() {
             setCopies(found);
             setProblem(null);
           },
-          (error: unknown) => setProblem(`Your copies couldn't be read. ${String(error)}`),
+          (error: unknown) => setProblem(`Your copies couldn't be read. ${messageFrom(error) ?? "Try again."}`),
         ),
     [],
   );
@@ -131,7 +131,7 @@ function NewestThere({ facts, copies }: { facts: Facts; copies: Backup[] }) {
       .secondCopyAt()
       .then(
         (at) => (at === null ? "No copy from this computer is there yet." : newestThere(at, facts)),
-        (error: unknown) => `It couldn’t be looked at. ${error instanceof Error ? error.message : String(error)}`,
+        (error: unknown) => `It couldn’t be looked at. ${messageFrom(error) ?? ""}`,
       )
       .then((words) => current && setSaid(words), report);
     return () => {
@@ -146,6 +146,10 @@ function newestThere(at: number, facts: Facts): string {
   return `The newest copy there is from ${whenOf(at, facts)}${days >= LATE_AFTER_DAYS ? `, ${days} days ago` : ""}.`;
 }
 
+/** Said before a place is chosen, because it may be one other people can open. */
+const NOT_LOCKED =
+  "The copies aren’t locked: whoever can open that folder can read all of it, your bank details and calendar addresses too.";
+
 type SecondProps = { facts: Facts; copies: Backup[]; reread: () => Promise<void> };
 
 function SecondPlace({ facts, copies, reread }: SecondProps) {
@@ -159,13 +163,13 @@ function SecondPlace({ facts, copies, reread }: SecondProps) {
           <PartRow
             name={<span className={s.path}>{folder}</span>}
             says={<NewestThere facts={facts} copies={copies} />}
-            more="Each day’s copy is saved there too, in the folder Trackitari. Each computer has its own folder in it."
+            more={`Each day’s copy is saved there too, in the folder Trackitari. Each computer has its own folder in it. ${NOT_LOCKED}`}
           />
         ) : (
           <PartRow
             name="Not chosen yet"
             says="Pick a folder that is somewhere else: a USB drive, or one that OneDrive or Dropbox keeps."
-            more="Each day’s copy is saved there as well."
+            more={`Each day’s copy is saved there as well. ${NOT_LOCKED}`}
           >
             <Button look="main" disabled={busy} onClick={choose}>
               Choose a folder

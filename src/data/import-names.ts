@@ -8,7 +8,10 @@ type Names = { client: string; project: string };
 type FoundProject = { id: string; clientId: string; name: string; billable: boolean };
 
 /** Every client and project, found by name whatever its case. */
-export type Existing = { clients: Map<string, { id: string; name: string }>; projects: Map<string, FoundProject> };
+export type Existing = {
+  clients: Map<string, { id: string; name: string; color: string }>;
+  projects: Map<string, FoundProject>;
+};
 
 export const sameName = (text: string) => text.toLowerCase();
 
@@ -17,7 +20,10 @@ const projectKey = (clientId: string, project: string) => `${clientId}/${sameNam
 const PROJECT = { id: projects.id, clientId: projects.clientId, name: projects.name, billable: projects.billable };
 
 export async function existingNames(tx: Tx): Promise<Existing> {
-  const clientRows = await tx.select({ id: clients.id, name: clients.name }).from(clients).orderBy(asc(clients.name));
+  const clientRows = await tx
+    .select({ id: clients.id, name: clients.name, color: clients.color })
+    .from(clients)
+    .orderBy(asc(clients.name));
   const projectRows = await tx.select(PROJECT).from(projects).orderBy(asc(projects.name));
   return {
     clients: new Map(clientRows.map((client) => [sameName(client.name), client])),
@@ -42,8 +48,11 @@ export async function clientNames(tx: Tx): Promise<ClientNames[]> {
   }));
 }
 
-/** Each new client gets the next colour, so clients that come in together can be told apart. */
-export const colorAfter = (count: number) => COLORS[count % COLORS.length]!;
+/** The colour fewest clients have, so a new one can be told apart from those there already. */
+export function freeColor(taken: string[]) {
+  const count = (color: string) => taken.filter((one) => one === color).length;
+  return COLORS.reduce((best, color) => (count(color) < count(best) ? color : best));
+}
 
 /** Adds the clients and projects the rows name and nobody has yet. Returns how to find a row's project. */
 export async function addMissingNames(tx: Tx, rows: Names[], importId: string, now: Date) {
@@ -53,8 +62,8 @@ export async function addMissingNames(tx: Tx, rows: Names[], importId: string, n
     if (!found.clients.has(sameName(row.client))) {
       const [client] = await tx
         .insert(clients)
-        .values({ name: row.client, color: colorAfter(found.clients.size), ...added })
-        .returning({ id: clients.id, name: clients.name });
+        .values({ name: row.client, color: freeColor([...found.clients.values()].map(({ color }) => color)), ...added })
+        .returning({ id: clients.id, name: clients.name, color: clients.color });
       found.clients.set(sameName(row.client), client!);
     }
     if (!findProject(found, row)) {
