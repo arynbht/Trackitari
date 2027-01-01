@@ -10,6 +10,7 @@ import { parseMoney } from "@/domain/money";
 import { localDate } from "@/domain/time";
 import { action, app } from "@/ui/app";
 import { loadInvoice } from "./draft-actions";
+import { report } from "@/data/refusal";
 
 /** The invoice page: the sheet, where its email goes, and the day that was last written. */
 export const loadInvoicePage = (id: string) => async (tx: Tx, me: Me, now: Date) => {
@@ -56,7 +57,7 @@ export async function savePdf(id: string): Promise<Result<string>> {
   try {
     return { ok: true, data: await app().saveFile(fileName(number, clientName), bytes) };
   } catch (error) {
-    console.error(error);
+    report(error);
     return {
       ok: false,
       error: `Invoice ${number} has its number, but the PDF didn't save. Press Save the PDF to try again.`,
@@ -71,7 +72,7 @@ export async function writeEmail({ sheet, email }: { sheet: InvoiceSheet; email:
   try {
     await app().openLink(invoiceEmail(sheet, email));
   } catch (error) {
-    console.error(error);
+    report(error);
     const to = email || sheet.to.name;
     return { ok: false, error: `Your email didn't open. Write to ${to} yourself and add the PDF.` };
   }

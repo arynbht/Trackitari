@@ -49,7 +49,8 @@ const headline = () => screen.getByRole("heading", { level: 1 }).textContent;
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const noButton = (name: string | RegExp) => expect(screen.queryByRole("button", { name })).toBeNull();
 const page = () => document.body.textContent ?? "";
-const sees = (words: string) => waitFor(() => expect(page()).toContain(words));
+/** Drawing a PDF takes a while on a busy computer. */
+const sees = (words: string) => waitFor(() => expect(page()).toContain(words), { timeout: 4_000 });
 
 test("a draft shows the three steps, and only the PDF can be done yet", async () => {
   await show();

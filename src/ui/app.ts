@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import type { z } from "zod";
 import type { Tx } from "@/data/db";
 import { meOf, type Me } from "@/data/me";
-import { messageFrom, type Result } from "@/data/refusal";
+import { messageFrom, report, type Result } from "@/data/refusal";
 import type { Native } from "@/native/native";
 
 let opened: Native | null = null;
@@ -55,7 +55,7 @@ export function action<S extends z.ZodType, T>(
       return { ok: true, data };
     } catch (error) {
       const message = messageFrom(error);
-      if (!message) console.error(error);
+      if (!message) report(error);
       return { ok: false, error: message ?? "That didn't save. Nothing was changed. Try again." };
     }
   };
@@ -76,7 +76,7 @@ export function useLoad<T>(load: Work<T>): Loaded<T> {
       (data) => current && setState({ data, problem: null }),
       (error: unknown) => {
         const problem = messageFrom(error);
-        if (!problem) console.error(error);
+        if (!problem) report(error);
         if (current) setState((old) => ({ ...old, problem: problem ?? "This page couldn't be read. Try again." }));
       },
     );

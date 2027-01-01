@@ -79,12 +79,19 @@ const clockTimes = (me: Me, { date, start, minutes }: EntryInput) => {
   return { startedAt, endedAt: new Date(startedAt.getTime() + minutes * 60_000) };
 };
 
+type Origin = {
+  source: (typeof timeEntries.$inferInsert)["source"];
+  label: string;
+  /** When it really was. A clock time alone could be either of two when the clocks go back. */
+  times?: { startedAt: Date; endedAt: Date };
+};
+
 export async function addEntry(
   tx: Tx,
   me: Me,
   input: EntryInput,
   now: Date,
-  from: { source: (typeof timeEntries.$inferInsert)["source"]; label: string } = {
+  from: Origin = {
     source: "typed",
     label: "Typed by you",
   },
@@ -101,7 +108,7 @@ export async function addEntry(
     source: from.source,
     sourceLabel: from.label,
     billable: billableByDefault(input.projectId),
-    ...clockTimes(me, input),
+    ...(from.times ?? clockTimes(me, input)),
   });
   return id;
 }
@@ -206,7 +213,9 @@ export async function acceptSuggestion(tx: Tx, me: Me, id: string, now: Date, pr
     minutes: Math.round((draft.endedAt.getTime() - draft.startedAt.getTime()) / 60_000),
     note: draft.note,
   };
-  const entryId = await addEntry(tx, me, input, now, { source: draft.source, label: `From ${draft.sourceLabel}` });
+  const { source, sourceLabel, startedAt, endedAt } = draft;
+  const label = sourceLabel.startsWith("From ") ? sourceLabel : `From ${sourceLabel}`;
+  const entryId = await addEntry(tx, me, input, now, { source, label, times: { startedAt, endedAt } });
   await tx.update(suggestions).set({ decision: "accepted", decidedAt: now, entryId }).where(eq(suggestions.id, id));
 }
 

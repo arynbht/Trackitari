@@ -264,6 +264,13 @@ describe("changing a draft", () => {
     expect(await invoiceOf(id)).toMatchObject({ discountCents: 0, note: "" });
   });
 
+  it("can be changed while its lines add up to less than nothing", async () => {
+    await work.run((tx) => saveLine(tx, id, { description: "Paid twice last time", amountCents: -50_000 }));
+    await update({ discountCents: 0 });
+    expect(await invoiceOf(id)).toMatchObject({ termsDays: 7, note: "Thank you" });
+    expect(await toldWhy(update({ discountCents: 1 }))).toBe("The discount is more than the lines add up to.");
+  });
+
   it("deletes it and leaves its hours to be billed", async () => {
     await work.run((tx) => deleteDraft(tx, id));
     expect(await work.run((tx) => tx.select().from(invoices))).toEqual([]);

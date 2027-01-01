@@ -25,6 +25,7 @@ import { Problem } from "./ui/notice";
 import { useRoute, type Route } from "./ui/route";
 import { fillDay } from "./work/fill-day";
 import { readMeetings } from "./work/read-calendar";
+import { report } from "@/data/refusal";
 
 /** The first part of an address says which page it is. */
 const SCREENS: Record<string, (route: Route) => ReactNode> = {
@@ -93,7 +94,7 @@ function useToolReading() {
   useEffect(() => {
     const native = app();
     if (native.sample) return;
-    const read = () => void fillDay(native, readMeetings).then((kept) => kept && changed(), console.error);
+    const read = () => void fillDay(native, readMeetings).then((kept) => kept && changed(), report);
     // The installed app may send its first tick before anything listens.
     read();
     return native.onTick(read);
