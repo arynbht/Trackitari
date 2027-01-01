@@ -1,16 +1,23 @@
 //! The part of Trackitari that isn't a screen: the data file, its backups, the tray and the clock.
 
 mod backup;
+mod calendar;
 mod db;
+mod folders;
+mod sessions;
 
 use backup::Backup;
 use db::{Db, Statement};
+use folders::{Commit, Folder};
+use serde::Serialize;
 use serde_json::Value;
+use sessions::Mark;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri_plugin_opener::OpenerExt;
 
 /// The person's data and where it is, or why it can't be opened. Every screen that asks gets to say so.
 struct Data(Result<(Db, PathBuf), String>);
@@ -35,6 +42,67 @@ fn db_start(data: State<'_, Data>) -> Result<(), String> {
 #[tauri::command]
 fn backup_list(data: State<'_, Data>) -> Result<Vec<Backup>, String> {
     backup::list(&data.open()?.1)
+}
+
+// The rest may take a while, so they run beside the window and not in front of it.
+
+#[tauri::command(async)]
+fn backup_now(data: State<'_, Data>) -> Result<(), String> {
+    backup::now(&data.open()?.1)
+}
+
+/// Puts the data back as it was in one of the copies, after copying what is there now.
+#[tauri::command(async)]
+fn backup_restore(data: State<'_, Data>, name: String) -> Result<(), String> {
+    let (db, file) = data.open()?;
+    backup::restore(db, file, &name)
+}
+
+#[tauri::command(async)]
+fn backup_open(app: AppHandle, data: State<'_, Data>) -> Result<(), String> {
+    let folder = backup::folder(&data.open()?.1)?;
+    app.opener()
+        .open_path(folder.display().to_string(), None::<&str>)
+        .map_err(|e| format!("The folder didn't open: {e}"))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Tools {
+    git: bool,
+    claude_code: bool,
+}
+
+#[tauri::command(async)]
+fn tools_found(app: AppHandle) -> Tools {
+    Tools {
+        git: folders::git_is_here(),
+        claude_code: app
+            .path()
+            .home_dir()
+            .is_ok_and(|home| sessions::folder(&home).is_dir()),
+    }
+}
+
+#[tauri::command(async)]
+fn folder_look(path: PathBuf) -> Result<Folder, String> {
+    folders::look(&path)
+}
+
+#[tauri::command(async)]
+fn folder_commits(path: PathBuf, since: u64) -> Result<Vec<Commit>, String> {
+    folders::commits(&path, since)
+}
+
+#[tauri::command(async)]
+fn sessions_read(app: AppHandle, since: u64) -> Result<Vec<Mark>, String> {
+    let home = app.path().home_dir().map_err(|e| e.to_string())?;
+    sessions::read(&sessions::folder(&home), since)
+}
+
+#[tauri::command]
+async fn calendar_read(address: String) -> Result<String, String> {
+    calendar::read(&address).await
 }
 
 /// One of the person's own folders. Not every Linux says where they are, so then it's the usual name.
@@ -134,6 +202,7 @@ pub fn run() {
         // Two copies of the app never write to the data at once: opening it again shows the first.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(start)
         // Closing the window keeps the timer and the backups going. Quit is in the tray. Without the
         // data there is nothing to keep going, and opening the app again tries once more.
@@ -154,6 +223,14 @@ pub fn run() {
             db_run,
             db_start,
             backup_list,
+            backup_now,
+            backup_restore,
+            backup_open,
+            tools_found,
+            folder_look,
+            folder_commits,
+            sessions_read,
+            calendar_read,
             file_save
         ])
         .run(tauri::generate_context!());

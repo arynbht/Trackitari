@@ -1,10 +1,10 @@
-import { and, asc, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, ne, not, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Tx } from "./db";
 import { clients, projects, timeEntries } from "./schema";
 import { parseMoney } from "@/domain/money";
 import { typedRate } from "./typed";
-import { canBill, entryCents } from "./unbilled";
+import { canBill, entryCents, isBilled } from "./unbilled";
 import { Refusal } from "./refusal";
 
 export type ClientDetails = {
@@ -165,7 +165,7 @@ export type ProjectInput = Pick<Typed, Always> & Partial<Omit<Typed, Always>>;
 const settled = <T extends Partial<ProjectInput>>(details: T): T =>
   details.fixedCents ? { ...details, billable: false, budgetMinutes: null, budgetCents: null } : details;
 
-/** Hours follow the price: covered by it once there is one, and billed by the hour again if it goes. */
+/** Hours follow the price: covered by it once there is one, and billed by the hour again if it goes. Billed hours stay. */
 async function followPrice(tx: Tx, projectId: string, before: number | null, now: Partial<ProjectInput>) {
   const set = (covered: boolean) =>
     tx
@@ -174,6 +174,7 @@ async function followPrice(tx: Tx, projectId: string, before: number | null, now
       .where(
         and(
           eq(timeEntries.projectId, projectId),
+          not(isBilled),
           covered ? eq(timeEntries.billable, true) : eq(timeEntries.covered, true),
         ),
       );

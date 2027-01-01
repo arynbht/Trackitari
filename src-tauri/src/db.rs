@@ -9,7 +9,10 @@ use std::path::Path;
 use std::sync::Mutex;
 
 /// Each file runs once, in order. Add new ones at the end and never change an old one.
-const MIGRATIONS: &[&str] = &[include_str!("../../migrations/0001_base.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../../migrations/0001_base.sql"),
+    include_str!("../../migrations/0002_money_and_tools.sql"),
+];
 
 const NEWER: &str =
     "Your data was saved by a newer Trackitari. Install the newest version to open it.";
@@ -172,6 +175,38 @@ mod tests {
         assert_eq!(
             run(&db, "pragma synchronous", json!([])).unwrap(),
             vec![vec![json!(2)]]
+        );
+    }
+
+    #[test]
+    fn data_from_the_first_version_is_kept_and_copied_before_the_update() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("trackitari.db");
+        let old = Connection::open(&path).unwrap();
+        old.execute_batch(MIGRATIONS[0]).unwrap();
+        old.execute_batch(
+            "insert into clients (id, name, created_at) values ('c', 'Harbor', 'now');
+             insert into projects (id, client_id, name, created_at) values ('p', 'c', 'Site', 'now');
+             insert into time_entries (id, project_id, work_date, minutes, created_at) values ('t', 'p', '2026-12-09', 50, 'now');
+             pragma user_version = 1;",
+        )
+        .unwrap();
+        drop(old);
+        let db = Db::open(&path).unwrap();
+        assert_eq!(
+            run(
+                &db,
+                "select started, next_invoice, (select minutes from time_entries) from business",
+                json!([])
+            )
+            .unwrap(),
+            vec![vec![json!(1), json!(1001), json!(50)]]
+        );
+        let copies = backup::list(&path).unwrap();
+        assert_eq!(copies.len(), 1);
+        assert_eq!(
+            (copies[0].why.as_str(), copies[0].entries),
+            ("update", Some(1))
         );
     }
 

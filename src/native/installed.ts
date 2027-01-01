@@ -1,8 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { storeOn } from "@/data/db";
-import type { Native } from "./native";
+import type { Backup, FoundFolder, Native } from "./native";
 
 /** Rust sends its errors as sentences. Make them errors, so every caller handles one kind. */
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
@@ -13,6 +14,15 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
   }
 }
 
+// Rust counts in seconds, the screens in milliseconds.
+const inSeconds = (moment: Date) => Math.floor(moment.getTime() / 1000);
+const inMilliseconds = <T extends { at: number }>(rows: T[]): T[] => rows.map((row) => ({ ...row, at: row.at * 1000 }));
+
+const on = <T>(event: string, work: (said: T) => void) => {
+  const stop = listen<T>(event, ({ payload }) => work(payload));
+  return () => void stop.then((off) => off());
+};
+
 /** The installed app, once it has let go of anything the last window left half done. */
 export async function openInstalled(): Promise<Native> {
   await call("db_start");
@@ -20,17 +30,25 @@ export async function openInstalled(): Promise<Native> {
     sample: false,
     store: storeOn((sql, params) => call("db_run", { statement: { sql, params } })),
     now: () => new Date(),
-    // Rust counts in seconds, the screens in milliseconds.
-    backups: async () =>
-      (await call<{ name: string; bytes: number; made_at: number }[]>("backup_list")).map(({ made_at, ...backup }) => ({
-        ...backup,
-        at: made_at * 1000,
-      })),
+    backups: async () => inMilliseconds(await call<Backup[]>("backup_list")),
+    backupNow: () => call("backup_now"),
+    restore: (name) => call("backup_restore", { name }),
+    openBackups: () => call("backup_open"),
+    tools: () => call("tools_found"),
+    async chooseFolders(title, many) {
+      const chosen = await open({ title, directory: true, multiple: many });
+      return chosen === null ? [] : [chosen].flat();
+    },
+    async lookAtFolder(path) {
+      const { lastCommitAt, ...folder } = await call<FoundFolder>("folder_look", { path });
+      return { ...folder, lastCommitAt: lastCommitAt && lastCommitAt * 1000 };
+    },
+    commits: async (path, since) => inMilliseconds(await call("folder_commits", { path, since: inSeconds(since) })),
+    sessions: async (since) => inMilliseconds(await call("sessions_read", { since: inSeconds(since) })),
+    calendar: (address) => call("calendar_read", { address }),
     saveFile: (name, bytes) => call("file_save", { name, bytes: [...bytes] }),
     openLink: (address) => openUrl(address),
-    onBackupFailed: (work) => {
-      const stop = listen<string>("backup-failed", (event) => work(event.payload));
-      return () => void stop.then((off) => off());
-    },
+    onBackupFailed: (work) => on<string>("backup-failed", work),
+    onTick: (work) => on("tick", work),
   };
 }

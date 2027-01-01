@@ -1,5 +1,6 @@
 //! Copies of the data file, made while the app runs. Each is a whole database that opens by itself.
 
+use crate::db::Db;
 use rusqlite::{Connection, OpenFlags};
 use serde::Serialize;
 use std::fs;
@@ -18,7 +19,12 @@ pub struct Backup {
     pub name: String,
     pub bytes: u64,
     /// Seconds since 1970.
-    pub made_at: u64,
+    pub at: u64,
+    /// What is in it. Nothing when it couldn't be opened to count.
+    pub entries: Option<u64>,
+    pub clients: Option<u64>,
+    /// The first word of its name: `day`, `update`, `restore` or `asked`.
+    pub why: String,
 }
 
 fn folder_for(data: &Path) -> PathBuf {
@@ -60,6 +66,12 @@ fn copy(data: &Path, name: &str) -> Answer<()> {
         .map_err(failed("The backup didn't save"))
 }
 
+fn count(copy: &Path, table: &str) -> Option<u64> {
+    let db = Connection::open_with_flags(copy, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+    db.query_row(&format!("select count(*) from {table}"), [], |r| r.get(0))
+        .ok()
+}
+
 /// Every copy, the newest first.
 pub fn list(data: &Path) -> Answer<Vec<Backup>> {
     let folder = folder_for(data);
@@ -76,18 +88,22 @@ pub fn list(data: &Path) -> Answer<Vec<Backup>> {
         let about = file
             .metadata()
             .map_err(failed("Your backups couldn't be read"))?;
-        let made_at = about
+        let at = about
             .modified()
             .ok()
             .and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
             .map_or(0, |d| d.as_secs());
+        let count = |table| count(&file.path(), table);
         found.push(Backup {
-            name,
+            why: name.split('-').next().unwrap_or_default().to_owned(),
             bytes: about.len(),
-            made_at,
+            at,
+            entries: count("time_entries"),
+            clients: count("clients"),
+            name,
         });
     }
-    found.sort_by(|a, b| (b.made_at, &b.name).cmp(&(a.made_at, &a.name)));
+    found.sort_by(|a, b| (b.at, &b.name).cmp(&(a.at, &a.name)));
     Ok(found)
 }
 
@@ -111,7 +127,7 @@ pub fn daily(data: &Path, now: SystemTime) -> Answer<bool> {
         .as_secs();
     let newest = list(data)?.into_iter().find(|b| b.name.starts_with("day-"));
     // A clock that was set back must not stop the copies, so only a recent past counts.
-    if newest.is_some_and(|b| b.made_at <= seconds && seconds - b.made_at < A_DAY.as_secs()) {
+    if newest.is_some_and(|b| b.at <= seconds && seconds - b.at < A_DAY.as_secs()) {
         return Ok(false);
     }
     copy(data, &format!("day-{seconds}.db"))?;
@@ -127,6 +143,26 @@ pub fn before_update(data: &Path, version: usize) -> Answer<()> {
         .as_secs();
     copy(data, &format!("update-{version}-{seconds}.db"))?;
     keep_newest(data, "update-", BEFORE_UPDATE)
+}
+
+/// The folder the copies are in, made if it isn't there yet.
+pub fn folder(data: &Path) -> Answer<PathBuf> {
+    let folder = folder_for(data);
+    fs::create_dir_all(&folder).map_err(failed("The backup folder couldn't be made"))?;
+    Ok(folder)
+}
+
+/// A copy the person asked for.
+pub fn now(data: &Path) -> Answer<()> {
+    let seconds = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_secs();
+    copy(data, &format!("asked-{seconds}.db"))
+}
+
+pub fn restore(_db: &Db, _data: &Path, name: &str) -> Answer<()> {
+    Err(format!("{name} can't be put back yet."))
 }
 
 #[cfg(test)]

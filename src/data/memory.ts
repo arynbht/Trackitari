@@ -1,9 +1,10 @@
 import initSqlJs from "sql.js";
 import base from "../../migrations/0001_base.sql?raw";
+import moneyAndTools from "../../migrations/0002_money_and_tools.sql?raw";
 import { storeOn, type Param, type Run, type Store } from "./db";
 
 /** The same migrations the installed app runs, in the same order. */
-const MIGRATIONS = [base];
+const MIGRATIONS = [base, moneyAndTools];
 
 /** A real SQLite in memory, with the real rules. The sample and every test run on it. */
 export async function memoryStore(locateFile?: (file: string) => string): Promise<{ store: Store; run: Run }> {

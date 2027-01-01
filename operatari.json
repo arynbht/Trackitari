@@ -120,7 +120,7 @@
   "branches": {
     "staging": true
   },
-  "integration": "develop",
+  "integration": "installed-app",
   "agentPermissions": {
     "mode": "acceptEdits"
   },

@@ -2,10 +2,14 @@ import { and, eq, like } from "drizzle-orm";
 import type { Tx } from "@/data/db";
 import * as t from "@/data/schema";
 import { instantAt } from "@/domain/time";
+import { fillMoney } from "./money";
+import { fillTools } from "./tools";
 
 /** The sample: made-up people, clients and amounts, frozen on one Wednesday afternoon. */
-const TODAY = "2026-12-09";
-const TZ = "America/New_York";
+export const SAMPLE_TODAY = "2026-12-09";
+export const SAMPLE_ZONE = "America/New_York";
+const TODAY = SAMPLE_TODAY;
+const TZ = SAMPLE_ZONE;
 export const SAMPLE_NOW = instantAt(TODAY, 13 * 60 + 47, TZ);
 
 type Source = (typeof t.timeEntries.source.enumValues)[number];
@@ -105,6 +109,9 @@ export async function fillSample(tx: Tx): Promise<void> {
     address: "118 Wharf Street\nPortland, ME 04101",
     timezone: TZ,
     rateCents: 10000,
+    nextInvoice: 1042,
+    started: true,
+    claudeCode: true,
   });
   const clientIds = new Map<string, string>();
   for (const [key, client] of Object.entries(CLIENTS)) {
@@ -122,6 +129,8 @@ export async function fillSample(tx: Tx): Promise<void> {
   await fillTime(tx, project);
   await fillTasks(tx, project);
   await fillPeople(tx, client, project);
+  await fillMoney(tx, client);
+  await fillTools(tx, project);
 }
 
 async function fillTime(tx: Tx, project: Keys<keyof typeof PROJECTS>) {
