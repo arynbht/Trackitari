@@ -73,3 +73,6 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2027-01-01 Reads go one at a time and `fillDay` has no time limit on `native.commits`, `sessions` or `calendar`, so one that never answers stops all later reads until the app restarts; the Rust commands need their own limits. · seen on T-0116
 - 2027-01-01 A Claude Code read that fails is shown nowhere but the console. · seen on T-0116
 - 2027-01-01 T-0106 should make the PDF before it gives the invoice its number: a letter the font can't draw is refused by `invoicePdf`, and an invoice numbered first would be locked with no file. · seen on T-0107
+- 2027-01-01 [tool] `pnpm deadcode`, and so `pnpm check`, fails: knip reports `pdf-lib` and `@pdf-lib/fontkit` as unused dependencies. · seen on T-0104
+- 2027-01-01 The sample's harbor-booking and northline-app commits aren't tied to their folders (`src/sample/fill.ts`), so `pnpm dev` shows "No commits of yours seen yet" where `design/next/tools.png` shows a last commit. · seen on T-0117
+- 2027-01-01 [tool] `pnpm deadcode` fails because nothing imports `pdf-lib` or `@pdf-lib/fontkit` yet, so `pnpm check` can't pass. This card doesn't touch either. · seen on T-0117
