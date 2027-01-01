@@ -7,8 +7,11 @@ export type Unbilled = { clientId: string; clientName: string; color: string; mi
 /** What one entry comes to. `hourlyAmount` does the same sum. */
 export const entryCents = sql<number>`cast(round(${timeEntries.chargeMinutes} * ${timeEntries.rateCents} / 60.0) as integer)`;
 
-/** On an invoice that has its number and wasn't canceled. Such time can't change. */
-export const isBilled = sql<boolean>`(${timeEntries.id} in (select time_entry_id from billed_time))`.mapWith(Boolean);
+/** On an invoice that has its number and wasn't canceled, or billed before it was imported. Such time can't change. */
+export const isBilled =
+  sql<boolean>`(${timeEntries.billedElsewhere} or ${timeEntries.id} in (select time_entry_id from billed_time))`.mapWith(
+    Boolean,
+  );
 
 /** Finished hours a client still has to be billed for. Hours behind a fixed price never are. */
 export const canBill = sql`(${timeEntries.billable} and ${projects.fixedCents} is null and ${timeEntries.minutes} is not null and not ${isBilled})`;

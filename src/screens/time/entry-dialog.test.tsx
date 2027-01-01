@@ -102,6 +102,6 @@ test("billed time says why it can't change, and offers nothing to press", () => 
       onClose={vi.fn()}
     />,
   );
-  expect(screen.getByRole("dialog").textContent).toContain("on an invoice");
+  expect(screen.getByRole("dialog").textContent).toContain("is billed");
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 });

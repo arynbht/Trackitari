@@ -33,6 +33,7 @@ export const business = sqliteTable("business", {
   started: flag("started").notNull().default(false),
   claudeCode: flag("claude_code").notNull().default(false),
   secondFolder: text("second_folder").notNull().default(""),
+  nextEstimate: integer("next_estimate").notNull().default(101),
 });
 
 /** How a client pays by bank transfer. What the codes are called depends on the country. */
@@ -57,6 +58,7 @@ export const clients = sqliteTable("clients", {
   paymentTermsDays: integer("payment_terms_days"),
   roundMinutes: integer("round_minutes"),
   noteRequired: flag("note_required").notNull().default(false),
+  importId: text("import_id"),
   archivedAt: moment("archived_at"),
   createdAt: createdAt(),
 });
@@ -75,6 +77,7 @@ export const projects = sqliteTable("projects", {
     .notNull()
     .default("once"),
   fixedCents: integer("fixed_cents"),
+  importId: text("import_id"),
   archivedAt: moment("archived_at"),
   createdAt: createdAt(),
 });
@@ -107,6 +110,11 @@ export const timeEntries = sqliteTable("time_entries", {
     .notNull()
     .default("typed"),
   sourceLabel: text("source_label").notNull().default(""),
+  importId: text("import_id"),
+  /** The row of a file it came from, as that was written. */
+  importRow: text("import_row"),
+  /** Billed before it came here, so it is on no invoice. Ask `isBilled`, which counts both. */
+  billedElsewhere: flag("billed_elsewhere").notNull().default(false),
   createdAt: createdAt(),
 });
 
@@ -239,4 +247,49 @@ export const calendars = sqliteTable("calendars", {
   readAt: moment("read_at"),
   problem: text().notNull().default(""),
   createdAt: createdAt(),
+});
+
+/** A draft until `issuedAt`. From then on only what became of it changes. */
+export const estimates = sqliteTable("estimates", {
+  id: id(),
+  clientId: text("client_id").notNull(),
+  number: integer(),
+  title: text().notNull(),
+  currency: text().notNull(),
+  validUntil: text("valid_until"),
+  note: text().notNull().default(""),
+  issueDate: text("issue_date"),
+  fromName: text("from_name").notNull().default(""),
+  fromAddress: text("from_address").notNull().default(""),
+  toName: text("to_name").notNull().default(""),
+  toAddress: text("to_address").notNull().default(""),
+  issuedAt: moment("issued_at"),
+  emailedAt: moment("emailed_at"),
+  answer: text({ enum: ["accepted", "declined"] }),
+  answeredAt: moment("answered_at"),
+  projectId: text("project_id"),
+  depositLineId: text("deposit_line_id"),
+  depositOffLineId: text("deposit_off_line_id"),
+  versionOf: text("version_of"),
+  createdAt: createdAt(),
+});
+
+export const estimateLines = sqliteTable("estimate_lines", {
+  id: id(),
+  estimateId: text("estimate_id").notNull(),
+  position: integer().notNull(),
+  description: text().notNull(),
+  minutes: integer(),
+  rateCents: integer("rate_cents"),
+  amountCents: integer("amount_cents").notNull(),
+});
+
+/** A file of old hours, or of clients, brought in from elsewhere. */
+export const imports = sqliteTable("imports", {
+  id: id(),
+  kind: text({ enum: ["hours", "clients"] }).notNull(),
+  fileName: text("file_name").notNull(),
+  rowCount: integer("row_count").notNull(),
+  createdAt: createdAt(),
+  undoneAt: moment("undone_at"),
 });
