@@ -91,13 +91,14 @@ const hoursOf = ({ minutes, rateCents }: SheetLine, currency: string) =>
   minutes === null || rateCents === null ? "" : `${formatMinutes(minutes)} at ${formatMoney(rateCents, currency)}`;
 
 function Lines({ sheet: { groups, currency } }: { sheet: Sheet }) {
+  const dated = groups.some((group) => group.lines.some((line) => line.workDate));
   return groups.map((group) => (
     <Group
       key={group.heading}
       group={group}
       currency={currency}
       line={(line) => (
-        <li className={s.line}>
+        <li className={s.line} data-undated={!dated || undefined}>
           <span>{dayOf(line)}</span>
           <span>{line.description}</span>
           <span>{hoursOf(line, currency)}</span>

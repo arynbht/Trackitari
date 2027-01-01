@@ -26,7 +26,7 @@
 
 .invoice {
   display: grid;
-  grid-template-columns: max(52px, var(--number)) minmax(0, 1fr) 104px 104px;
+  grid-template-columns: max(52px, var(--number)) minmax(0, 1fr) 128px 104px;
   gap: 2px 16px;
   align-items: baseline;
   min-height: 48px;

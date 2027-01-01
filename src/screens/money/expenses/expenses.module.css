@@ -242,6 +242,7 @@
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+    margin: -11px 0;
   }
 
   .receipt {

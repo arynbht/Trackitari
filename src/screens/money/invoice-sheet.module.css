@@ -95,6 +95,17 @@
   padding: 6px 0;
 }
 
+/* No line has a day, as on a credit: the words start at the edge. */
+@media (min-width: 761px) {
+  .line[data-undated] {
+    grid-template-columns: minmax(0, 1fr) 128px 100px;
+  }
+
+  .line[data-undated] span:first-child {
+    display: none;
+  }
+}
+
 .line span:nth-child(1),
 .line span:nth-child(3) {
   color: var(--sub);

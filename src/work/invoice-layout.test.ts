@@ -160,6 +160,12 @@ describe("an invoice on paper", () => {
     expect(said).not.toContain("How to pay");
   });
 
+  it("starts the words of a credit at the edge, as it has no days", () => {
+    const words = { ...line(1, "2026-12-08", "The tablet went back", 1), workDate: null };
+    const pages = lay({ groups: [{ heading: "", amountCents: 100, lines: [words] }] });
+    expect(find(pages, "The tablet went back").x).toBe(MARGIN);
+  });
+
   it("uses the printed number everywhere", () => {
     const pages = lay({ printedNumber: "INV-0042", groups: [{ heading: "", amountCents: 1, lines: many }] });
     expect(read(pages[0]!)).toContain("INV-0042");

@@ -23,14 +23,14 @@ export type ExpenseRow = {
   /** What the client pays back, with the percentage on top. */
   chargeCents: number;
   /** The draft or the numbered invoice it is on. */
-  invoice: { id: string; number: number | null } | null;
+  invoice: { id: string; printedNumber: string | null } | null;
   receipt: { id: string; name: string } | null;
 };
 
 /** What was spent from one day to another, the newest first. */
 export async function listExpenses(tx: Tx, { from, to }: { from: string; to: string }): Promise<ExpenseRow[]> {
   const onInvoice = tx
-    .select({ expenseId: invoiceLines.expenseId, id: invoices.id, number: invoices.number })
+    .select({ expenseId: invoiceLines.expenseId, id: invoices.id, printedNumber: invoices.printedNumber })
     .from(invoiceLines)
     .innerJoin(invoices, and(eq(invoices.id, invoiceLines.invoiceId), isNull(invoices.voidedAt)))
     .as("on_invoice");
@@ -41,7 +41,7 @@ export async function listExpenses(tx: Tx, { from, to }: { from: string; to: str
       client: { id: clients.id, name: clients.name, color: clients.color },
       project: { id: projects.id, name: projects.name },
       invoiceId: onInvoice.id,
-      invoiceNumber: onInvoice.number,
+      printedNumber: onInvoice.printedNumber,
       receiptId: files.id,
       receiptName: files.name,
     })
@@ -53,7 +53,7 @@ export async function listExpenses(tx: Tx, { from, to }: { from: string; to: str
     .leftJoin(files, eq(files.expenseId, expenses.id))
     .where(between(expenses.spentOn, from, to))
     .orderBy(desc(expenses.spentOn), desc(expenses.createdAt), desc(expenses.id));
-  return rows.map(({ expense, invoiceId, invoiceNumber, receiptId, receiptName, ...row }) => ({
+  return rows.map(({ expense, invoiceId, printedNumber, receiptId, receiptName, ...row }) => ({
     id: expense.id,
     day: expense.spentOn,
     description: expense.description,
@@ -62,7 +62,7 @@ export async function listExpenses(tx: Tx, { from, to }: { from: string; to: str
     drive: driveOf(expense),
     billable: expense.billable,
     markupBasisPoints: expense.markupBasisPoints,
-    invoice: invoiceId === null ? null : { id: invoiceId, number: invoiceNumber },
+    invoice: invoiceId === null ? null : { id: invoiceId, printedNumber },
     receipt: receiptId === null ? null : { id: receiptId, name: receiptName ?? "" },
     ...row,
   }));

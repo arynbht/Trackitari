@@ -110,7 +110,11 @@ describe("billing expenses", () => {
       ["Expenses", [["Drive to the front desk, 24 miles", 1_680]]],
     ]);
     expect(subtotalCents).toBe(16_630);
-    expect((await list()).map((row) => row.invoice)).toEqual([null, { id, number: null }, { id, number: null }]);
+    expect((await list()).map((row) => row.invoice)).toEqual([
+      null,
+      { id, printedNumber: null },
+      { id, printedNumber: null },
+    ]);
   });
 
   it("drafts an invoice for a client with expenses and no hours", async () => {

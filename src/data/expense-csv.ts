@@ -18,7 +18,7 @@ export function expenseCsv(rows: ExpenseRow[], currency: string): string {
     [`Rate (${currency})`, ({ drive }) => typedDistanceRate(drive?.rate ?? null)],
     [`Amount (${currency})`, ({ amountCents }) => plainAmount(amountCents)],
     [`Client pays (${currency})`, ({ billable, chargeCents }) => (billable ? plainAmount(chargeCents) : "")],
-    ["Invoice", ({ invoice }) => (invoice ? String(invoice.number ?? "Draft") : "")],
+    ["Invoice", ({ invoice }) => (invoice ? (invoice.printedNumber ?? "Draft") : "")],
     ["Receipt", ({ receipt }) => receipt?.name ?? ""],
   ];
   return writeCsv([columns.map(([title]) => title), ...rows.map((row) => columns.map(([, value]) => value(row)))]);

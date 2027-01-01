@@ -35,7 +35,7 @@ function Row({ expense, choices }: { expense: ExpenseRow; choices: Choices }) {
       <i style={{ background: client ? `var(--${client.color})` : "var(--edge)" }} />
       <span className={styles.day}>{formatDate(expense.day)}</span>
       <div className={styles.words}>
-        {invoice?.number ? <b>{expense.description}</b> : <ChangeExpense expense={expense} choices={choices} />}
+        {invoice?.printedNumber ? <b>{expense.description}</b> : <ChangeExpense expense={expense} choices={choices} />}
         <small>{[kind, client?.name, project?.name].filter(Boolean).join(", ")}</small>
       </div>
       <span className={styles.standing}>
@@ -68,7 +68,9 @@ function Standing({ expense, currency }: { expense: ExpenseRow; currency: string
   return (
     <>
       {invoice ? (
-        <Link href={`/money/${invoice.id}`}>{invoice.number ? `On ${invoice.number}` : "On a draft"}</Link>
+        <Link href={`/money/${invoice.id}`}>
+          {invoice.printedNumber ? `On ${invoice.printedNumber}` : "On a draft"}
+        </Link>
       ) : (
         "Not billed"
       )}

@@ -84,7 +84,7 @@ function headline(shown: ExpenseRow[], span: Span, currency: string, never: bool
   if (!shown.length) return { title: `Nothing spent in ${when}.` };
   const spent = shown.reduce((sum, { amountCents }) => sum + amountCents, 0);
   const waiting = shown
-    .filter(({ billable, invoice }) => billable && !invoice?.number)
+    .filter(({ billable, invoice }) => billable && !invoice?.printedNumber)
     .reduce((sum, { chargeCents }) => sum + chargeCents, 0);
   return {
     title: `${formatMoney(spent, currency)} spent in ${when}.`,

@@ -184,7 +184,7 @@ function work(pen: Pen, groups: SheetGroup[]): Block[] {
   });
 }
 
-type LineColumns = { date: number; words: number; detail: number; amount: number };
+type LineColumns = { date: number; wordsX: number; words: number; detail: number; amount: number };
 
 const detailOf = (pen: Pen, { minutes, rateCents }: SheetLine) =>
   minutes === null || rateCents === null ? "" : `${formatMinutes(minutes)} at ${pen.money(rateCents)}`;
@@ -211,7 +211,8 @@ function lineColumns(pen: Pen, groups: SheetGroup[]): LineColumns {
       STRONG,
     ),
   );
-  return { date, detail, amount, words: pen.width - date - detail - amount - GAP * 3 };
+  const wordsX = MARGIN + (date && date + GAP);
+  return { date, wordsX, detail, amount, words: pen.right - wordsX - detail - amount - GAP * 2 };
 }
 
 function headingRows(pen: Pen, { amount }: LineColumns, { heading, amountCents }: SheetGroup): Row[] {
@@ -223,8 +224,7 @@ function headingRows(pen: Pen, { amount }: LineColumns, { heading, amountCents }
   return [...rows, space(4)];
 }
 
-function lineRows(pen: Pen, { date, words, detail, amount }: LineColumns, line: SheetLine): Row[] {
-  const wordsX = MARGIN + date + GAP;
+function lineRows(pen: Pen, { date, wordsX, words, detail, amount }: LineColumns, line: SheetLine): Row[] {
   const rows = across(pen, [
     column(pen, MARGIN, date, dateOf(line), QUIET),
     column(pen, wordsX, words, line.description, BODY),
