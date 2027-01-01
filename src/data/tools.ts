@@ -73,9 +73,9 @@ export async function removeFolder(tx: Tx, me: Me, id: string, now: Date): Promi
 
 const NOT_AN_ADDRESS = "Paste the whole address, starting with https:// or webcal://.";
 
-/** The address as it is kept. What is wrong with one is said without repeating it. */
-function calendarAddress(typed: string): string {
-  const address = typed.trim().replace(/^webcal:/i, "https:");
+/** The address as it is kept, and read: calendar programs hand out `webcal:` for `https:`. What is wrong with one is said without repeating it. */
+export function calendarAddress(typed: string): string {
+  const address = typed.trim().replace(/^webcals?:/i, "https:");
   if (!/^https:\/\/[^/\s]\S*$/i.test(address) || !URL.canParse(address)) throw new Refusal(NOT_AN_ADDRESS);
   const { href } = new URL(address);
   if (href.length > 2000) throw new Refusal("That address is too long to keep.");

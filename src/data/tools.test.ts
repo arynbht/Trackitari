@@ -114,9 +114,9 @@ describe("calendars", () => {
   const add = (run: Awaited<ReturnType<typeof atWork>>["run"], address: string, name = "Work") =>
     run((tx) => addCalendar(tx, { name, address }));
 
-  test("a webcal address is kept as https", async () => {
+  test.each(["webcal", "WebCal", "webcals"])("a %s address is kept as https", async (scheme) => {
     const { run } = await atWork();
-    await add(run, "  webcal://calendar.example/private-key/basic.ics ");
+    await add(run, `  ${scheme}://calendar.example/private-key/basic.ics `);
     expect(only(await run((tx) => tx.select().from(calendars))).address).toBe(ADDRESS);
   });
 
