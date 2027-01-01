@@ -52,6 +52,14 @@ async function seen() {
   return { ...work, folder, commit, session, meeting, suggest, rows, times };
 }
 
+test("two folders of one project are told apart, even when they have the same name", async () => {
+  const { folder, commit, suggest, rows } = await seen();
+  await commit(moment(at(10)), "One", await folder("web", { path: "C:\\work\\harbor\\web" }));
+  await commit(moment(at(10, 20)), "Two", await folder("web", { path: "C:\\work\\kiosk\\web" }));
+  await suggest();
+  expect((await rows()).map((row) => row.sourceLabel)).toEqual(["1 commit to harbor/web and 1 to kiosk/web"]);
+});
+
 describe("when a suggestion is", () => {
   test("commits and sessions at most 90 minutes apart are one, from half an hour before the first", async () => {
     const { commit, session, suggest, times } = await seen();
@@ -258,8 +266,37 @@ describe("days", () => {
     for (const happened of moments) await business.commit(happened);
     await business.run((tx) => suggestDays(tx, ME, moments, NOW));
     expect(await days(business)).toEqual([
-      ["2026-12-07", "2026-12-07T23:20:00.000Z", "2026-12-07T23:50:00.000Z"],
-      ["2026-12-08", "2026-12-08T00:10:00.000Z", "2026-12-08T00:40:00.000Z"],
+      ["2026-12-07", "2026-12-07T23:20:00.000Z", "2026-12-08T00:00:00.000Z"],
+      ["2026-12-08", "2026-12-08T00:00:00.000Z", "2026-12-08T00:40:00.000Z"],
+    ]);
+  });
+
+  test("what was committed after midnight is told on the day it was, and work before it on the day before", async () => {
+    const business = await seen();
+    const moments = [moment(at(23, 50), "2026-12-07"), moment(at(0, 40), "2026-12-08")];
+    await business.commit(moments[0]!, "Before midnight");
+    await business.commit(moments[1]!, "After midnight");
+    await business.run((tx) => suggestDays(tx, ME, [moments[1]!], NOW));
+    const notes = await business.run((tx) =>
+      tx
+        .select({ date: suggestions.workDate, note: suggestions.note })
+        .from(suggestions)
+        .orderBy(suggestions.startedAt),
+    );
+    expect(notes).toEqual([
+      { date: "2026-12-07", note: "Before midnight" },
+      { date: "2026-12-08", note: "After midnight" },
+    ]);
+  });
+
+  test("the half hour before a commit just after midnight is the day before's", async () => {
+    const business = await seen();
+    const early = moment(at(0, 12), "2026-12-08");
+    await business.commit(early);
+    await business.run((tx) => suggestDays(tx, ME, [early], NOW));
+    expect(await days(business)).toEqual([
+      ["2026-12-07", "2026-12-07T23:42:00.000Z", "2026-12-08T00:00:00.000Z"],
+      ["2026-12-08", "2026-12-08T00:00:00.000Z", "2026-12-08T00:12:00.000Z"],
     ]);
   });
 

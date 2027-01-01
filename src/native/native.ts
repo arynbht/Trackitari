@@ -31,6 +31,8 @@ export interface Native {
   backups: () => Promise<Backup[]>;
   /** Makes a copy now, and in the second place too when there is one. */
   backupNow: () => Promise<void>;
+  /** When this computer's newest copy in the second place was made. Null when there is none. */
+  secondCopyAt: () => Promise<number | null>;
   /** Copies what is here now, then puts the data back as it was in this copy. */
   restore: (name: string) => Promise<void>;
   openBackups: () => Promise<void>;

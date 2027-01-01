@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Result } from "@/data/refusal";
+import { report, type Result } from "@/data/refusal";
 import { copyDay, dayBars, daysSince } from "@/domain/copies";
 import { formatClock, formatDate, minuteOfDay } from "@/domain/time";
 import type { Backup } from "@/native/native";
@@ -37,7 +37,7 @@ export function BackupsScreen() {
         <DaysPicture copies={copies} facts={facts.data} />
       </PageTop>
       <Problem>{problem}</Problem>
-      <SecondPlace folder={facts.data.secondFolder} reread={reread} />
+      <SecondPlace facts={facts.data} copies={copies} reread={reread} />
       <Copies copies={copies} facts={facts.data} reread={reread} />
     </main>
   );
@@ -122,7 +122,34 @@ function DaysPicture({ copies, facts }: { copies: Backup[]; facts: Facts }) {
   );
 }
 
-function SecondPlace({ folder, reread }: { folder: string; reread: () => Promise<void> }) {
+/** How old the newest copy in the second place is. Asked again when the copies here change. */
+function NewestThere({ facts, copies }: { facts: Facts; copies: Backup[] }) {
+  const [said, setSaid] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    app()
+      .secondCopyAt()
+      .then(
+        (at) => (at === null ? "No copy from this computer is there yet." : newestThere(at, facts)),
+        (error: unknown) => `It couldn’t be looked at. ${error instanceof Error ? error.message : String(error)}`,
+      )
+      .then((words) => current && setSaid(words), report);
+    return () => {
+      current = false;
+    };
+  }, [facts, copies]);
+  return said;
+}
+
+function newestThere(at: number, facts: Facts): string {
+  const days = daysSince(at, facts.today, facts.timezone);
+  return `The newest copy there is from ${whenOf(at, facts)}${days >= LATE_AFTER_DAYS ? `, ${days} days ago` : ""}.`;
+}
+
+type SecondProps = { facts: Facts; copies: Backup[]; reread: () => Promise<void> };
+
+function SecondPlace({ facts, copies, reread }: SecondProps) {
+  const folder = facts.secondFolder;
   const { start, busy, error, said } = useCopyWork(reread);
   const choose = () => start(chooseSecondFolder);
   return (
@@ -131,7 +158,8 @@ function SecondPlace({ folder, reread }: { folder: string; reread: () => Promise
         {folder ? (
           <PartRow
             name={<span className={s.path}>{folder}</span>}
-            says="Each day’s copy is saved there too, in a folder called Trackitari."
+            says={<NewestThere facts={facts} copies={copies} />}
+            more="Each day’s copy is saved there too, in the folder Trackitari. Each computer has its own folder in it."
           />
         ) : (
           <PartRow

@@ -138,3 +138,22 @@ test("the three tools work before anything else is saved, and typed text stays",
   expect(await store.read(loadSettings)).toMatchObject({ claudeCode: true, started: false, name: "" });
   expect(you().getByLabelText<HTMLInputElement>("Your name or business").value).toBe("Pike Software");
 });
+
+test("a folder added here can be for the first client, whose name is still being typed", async () => {
+  const { user, store } = await open({ empty: true, chooseFolders: async () => ["/work/orders-form", "/work/notes"] });
+  await screen.findByText("No project folders yet");
+  await user.click(screen.getByRole("button", { name: "Add folders" }));
+  const pick = await screen.findByLabelText<HTMLSelectElement>("Client for /work/orders-form");
+  await user.selectOptions(pick, "Your first client");
+  await user.click(start());
+  expect((await screen.findByRole("alert")).textContent).toMatch(/^Give your first client a name, or choose/);
+  await user.type(first().getByLabelText("Name"), "Marsh Bakery");
+  expect(pick.selectedOptions[0]?.textContent).toBe("Marsh Bakery");
+  await user.click(start());
+  await vi.waitFor(() => expect(window.location.hash).toBe("#/today"));
+  const [project] = await store.read((tx) => tx.select().from(projects));
+  expect((await store.read((tx) => tx.select().from(folders))).map((row) => [row.path, row.projectId])).toEqual([
+    ["/work/orders-form", project!.id],
+    ["/work/notes", null],
+  ]);
+});

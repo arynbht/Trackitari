@@ -108,12 +108,37 @@ fn second_place(data: &Path) -> Answer<Option<PathBuf>> {
     Ok((!chosen.is_empty()).then(|| PathBuf::from(chosen)))
 }
 
+/// This computer's name, to keep its copies apart from another's in the same second place.
+fn computer() -> String {
+    let named = ["COMPUTERNAME", "HOSTNAME"]
+        .iter()
+        .find_map(|name| std::env::var(name).ok())
+        .or_else(|| fs::read_to_string("/etc/hostname").ok())
+        .unwrap_or_default();
+    let clean: String = named
+        .trim()
+        .chars()
+        .filter(|c| c.is_alphanumeric() || "-_".contains(*c))
+        .collect();
+    if clean.is_empty() {
+        "This computer".into()
+    } else {
+        clean
+    }
+}
+
+/// Where this computer's copies go in the folder that was chosen. Copies from before each computer
+/// had a folder of its own are beside it, and are left alone.
+fn folder_in(chosen: &Path) -> PathBuf {
+    chosen.join("Trackitari").join(computer())
+}
+
 /// The chosen folder is never made here: with its drive away, that would make it on this computer.
 fn save_in(chosen: &Path, copy: &Path, name: &str, kind: &str, most: usize) -> Answer<()> {
     if !chosen.is_dir() {
         return Err("That folder isn't there.".into());
     }
-    let folder = chosen.join("Trackitari");
+    let folder = folder_in(chosen);
     fs::create_dir_all(&folder).map_err(failed("The folder Trackitari couldn't be made"))?;
     save_whole(&folder, name, |half| {
         fs::copy(copy, half)
@@ -127,6 +152,12 @@ fn save_in(chosen: &Path, copy: &Path, name: &str, kind: &str, most: usize) -> A
 /// second fails.
 fn copy_to_both(data: &Path, name: &str, kind: &str, most: usize) -> Answer<()> {
     copy(data, name)?;
+    after_copy(data, name, kind, most)
+}
+
+/// What follows a copy on this computer: clearing old ones, and the second place. A network drive that
+/// doesn't answer can hold this up for as long as it likes.
+fn after_copy(data: &Path, name: &str, kind: &str, most: usize) -> Answer<()> {
     // Old copies that won't go mustn't keep the new one from the second place.
     let cleared = keep_newest(&folder_for(data), kind, most);
     if let Some(chosen) = second_place(data)? {
@@ -231,18 +262,36 @@ fn keep_newest(folder: &Path, kind: &str, most: usize) -> Answer<()> {
     Ok(())
 }
 
-/// Makes today's copy, unless one was made in the last day. Old ones go only after a new one is safe.
-pub fn daily(data: &Path, now: SystemTime) -> Answer<bool> {
+/// Makes today's copy on this computer, unless one was made in the last day, and says its name. Then
+/// `finish_daily` has the rest to do.
+pub fn daily(data: &Path, now: SystemTime) -> Answer<Option<String>> {
     let seconds = seconds_of(now)?;
     let newest = files_in(&folder_for(data))?
         .into_iter()
         .find(|file| file.name.starts_with("day-"));
     // A clock that was set back must not stop the copies, so only a recent past counts.
     if newest.is_some_and(|file| file.at <= seconds && seconds - file.at < A_DAY.as_secs()) {
-        return Ok(false);
+        return Ok(None);
     }
-    copy_to_both(data, &format!("day-{seconds}.db"), "day-", DAILY)?;
-    Ok(true)
+    let name = format!("day-{seconds}.db");
+    copy(data, &name)?;
+    Ok(Some(name))
+}
+
+/// Clears old copies, now that a new one is safe, and saves that one in the second place.
+pub fn finish_daily(data: &Path, name: &str) -> Answer<()> {
+    after_copy(data, name, "day-", DAILY)
+}
+
+/// When this computer's newest copy in the second place was made, in seconds since 1970.
+pub fn newest_in_second_place(data: &Path) -> Answer<Option<u64>> {
+    let Some(chosen) = second_place(data)? else {
+        return Ok(None);
+    };
+    if !chosen.is_dir() {
+        return Err("That folder isn't there.".into());
+    }
+    Ok(files_in(&folder_in(&chosen))?.first().map(|file| file.at))
 }
 
 /// A copy of the data as the older version left it, before an update changes how it is kept.
@@ -301,19 +350,20 @@ fn pour(from: &Connection, into: &mut Connection) -> Answer<()> {
     }
 }
 
-/// Invoice numbers may be printed already, and the second place is about this computer now.
+/// Invoice and estimate numbers may be printed already, and the second place is about this computer now.
 fn keep_what_must_not_go_back(here: &Connection, earlier: &Connection) -> Answer<()> {
-    let (next_invoice, second_folder): (i64, String) = here
+    let (next_invoice, next_estimate, second_folder): (i64, i64, String) = here
         .query_row(
-            "select next_invoice, second_folder from business",
+            "select next_invoice, next_estimate, second_folder from business",
             [],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .map_err(unchanged)?;
     earlier
         .execute(
-            "update business set next_invoice = max(next_invoice, ?1), second_folder = ?2",
-            (next_invoice, second_folder),
+            "update business set next_invoice = max(next_invoice, ?1),
+             next_estimate = max(next_estimate, ?2), second_folder = ?3",
+            (next_invoice, next_estimate, second_folder),
         )
         .map_err(unchanged)?;
     Ok(())
@@ -351,6 +401,15 @@ pub fn restore(db: &Db, data: &Path, name: &str) -> Answer<()> {
 mod tests {
     use super::*;
     use serde_json::{Value, json};
+
+    /// The whole daily copy, one part after the other. Says whether one was made.
+    fn daily(data: &Path, now: SystemTime) -> Answer<bool> {
+        let Some(name) = super::daily(data, now)? else {
+            return Ok(false);
+        };
+        finish_daily(data, &name)?;
+        Ok(true)
+    }
 
     fn data_with(folder: &Path, word: &str) -> PathBuf {
         let path = folder.join("trackitari.db");
@@ -437,7 +496,7 @@ mod tests {
         }
         let said = daily(&data, SystemTime::now() + A_DAY + A_DAY).unwrap_err();
         assert!(said.contains("old backup"), "{said}");
-        assert_eq!(names_in(&second.path().join("Trackitari"), "day-").len(), 1);
+        assert_eq!(names_in(&folder_in(second.path()), "day-").len(), 1);
     }
 
     #[test]
@@ -510,7 +569,7 @@ mod tests {
         choose_second(&db, second.path());
         assert!(daily(&data, SystemTime::now()).unwrap());
         now(&data).unwrap();
-        let there = second.path().join("Trackitari");
+        let there = folder_in(second.path());
         for kind in ["day-", "asked-"] {
             let name = only(&data, kind);
             assert_eq!(names_in(&there, kind), vec![name.clone()]);
@@ -526,7 +585,7 @@ mod tests {
         let second = tempfile::tempdir().unwrap();
         let (data, db) = business(folder.path());
         choose_second(&db, second.path());
-        let there = second.path().join("Trackitari");
+        let there = folder_in(second.path());
         fs::create_dir_all(&there).unwrap();
         for n in 0..DAILY {
             fs::write(there.join(format!("day-{n:04}.db")), b"").unwrap();
@@ -538,6 +597,53 @@ mod tests {
         now(&data).unwrap();
         assert_eq!(names_in(&there, "day-").len(), DAILY);
         assert_eq!(names_in(&there, "asked-").len(), ASKED);
+    }
+
+    #[test]
+    fn two_computers_with_one_second_place_leave_each_other_and_older_copies_alone() {
+        let folder = tempfile::tempdir().unwrap();
+        let second = tempfile::tempdir().unwrap();
+        let (data, db) = business(folder.path());
+        choose_second(&db, second.path());
+        let shared = second.path().join("Trackitari");
+        let other = shared.join("another-computer");
+        fs::create_dir_all(&other).unwrap();
+        for n in 0..DAILY + 2 {
+            fs::write(shared.join(format!("day-{n:04}.db")), b"").unwrap();
+            fs::write(other.join(format!("day-{n:04}.db")), b"").unwrap();
+        }
+        assert!(daily(&data, SystemTime::now()).unwrap());
+        assert_eq!(names_in(&shared, "day-").len(), DAILY + 2);
+        assert_eq!(names_in(&other, "day-").len(), DAILY + 2);
+        assert_eq!(names_in(&folder_in(second.path()), "day-").len(), 1);
+    }
+
+    #[test]
+    fn the_newest_copy_in_the_second_place_is_this_computers_own() {
+        let folder = tempfile::tempdir().unwrap();
+        let second = tempfile::tempdir().unwrap();
+        let (data, db) = business(folder.path());
+        assert_eq!(newest_in_second_place(&data), Ok(None));
+        choose_second(&db, second.path());
+        let shared = second.path().join("Trackitari");
+        fs::create_dir_all(&shared).unwrap();
+        fs::write(shared.join("day-1.db"), b"").unwrap();
+        assert_eq!(newest_in_second_place(&data), Ok(None));
+        let before = seconds_of(SystemTime::now()).unwrap();
+        now(&data).unwrap();
+        assert!(newest_in_second_place(&data).unwrap().unwrap() + 1 >= before);
+        choose_second(&db, &folder.path().join("unplugged drive"));
+        assert!(newest_in_second_place(&data).is_err());
+    }
+
+    #[test]
+    fn todays_copy_is_on_this_computer_before_the_second_place_is_asked() {
+        let folder = tempfile::tempdir().unwrap();
+        let (data, db) = business(folder.path());
+        choose_second(&db, &folder.path().join("unplugged drive"));
+        let name = super::daily(&data, SystemTime::now()).unwrap().unwrap();
+        check(&folder_for(&data).join(&name)).unwrap();
+        assert!(finish_daily(&data, &name).is_err());
     }
 
     #[test]
@@ -615,18 +721,21 @@ mod tests {
     }
 
     #[test]
-    fn going_back_never_lowers_the_invoice_number_or_moves_the_second_place() {
+    fn going_back_never_lowers_a_number_or_moves_the_second_place() {
         let folder = tempfile::tempdir().unwrap();
         let (data, db) = business(folder.path());
-        let kept = "select next_invoice, second_folder from business";
+        let kept = "select next_invoice, next_estimate, second_folder from business";
         run(&db, "update business set second_folder = '/then'");
         copy(&data, "asked-1.db").unwrap();
         run(
             &db,
-            "update business set next_invoice = 1007, second_folder = '/now'",
+            "update business set next_invoice = 1007, next_estimate = 107, second_folder = '/now'",
         );
         restore(&db, &data, "asked-1.db").unwrap();
-        assert_eq!(run(&db, kept), vec![vec![json!(1007), json!("/now")]]);
+        assert_eq!(
+            run(&db, kept),
+            vec![vec![json!(1007), json!(107), json!("/now")]]
+        );
 
         // A copy with the higher number keeps its own.
         run(&db, "update business set next_invoice = 2000");
@@ -636,7 +745,10 @@ mod tests {
             "update business set next_invoice = 1500, second_folder = ''",
         );
         restore(&db, &data, "asked-2.db").unwrap();
-        assert_eq!(run(&db, kept), vec![vec![json!(2000), json!("")]]);
+        assert_eq!(
+            run(&db, kept),
+            vec![vec![json!(2000), json!(107), json!("")]]
+        );
     }
 
     #[test]

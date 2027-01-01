@@ -3,18 +3,26 @@ import { copyDay } from "@/domain/copies";
 import { formatClock, instantAt } from "@/domain/time";
 import { SelectField } from "@/ui/field";
 import { PartRow, PartRows } from "@/ui/part";
-import { choiceOf, NOT_FOR_A_CLIENT, STOP_READING, type Choice, type loadTools } from "./folder-actions";
+import {
+  choiceOf,
+  COMING,
+  NOT_FOR_A_CLIENT,
+  STOP_READING,
+  type Choice,
+  type ComingClient,
+  type loadTools,
+} from "./folder-actions";
 import s from "./tools.module.css";
 
 type Facts = Awaited<ReturnType<typeof loadTools>>;
 
-type Props = { facts: Facts; busy: boolean; onChoose: (id: string, choice: string) => void };
+type Props = { facts: Facts; busy: boolean; coming?: ComingClient; onChoose: (id: string, choice: string) => void };
 
-export function FolderRows({ facts, busy, onChoose }: Props) {
+export function FolderRows({ facts, busy, coming, onChoose }: Props) {
   return (
     <PartRows>
       {facts.folders.map((folder) => {
-        const chosen = choiceOf(folder);
+        const chosen = coming?.folderIds.includes(folder.id) ? COMING : choiceOf(folder);
         return (
           <PartRow
             key={folder.id}
@@ -34,6 +42,7 @@ export function FolderRows({ facts, busy, onChoose }: Props) {
                   Choose a client
                 </option>
               )}
+              {coming ? <option value={COMING}>{coming.name}</option> : null}
               {choicesFor(folder, facts).map(({ value, label }) => (
                 <option key={value} value={value}>
                   {label}

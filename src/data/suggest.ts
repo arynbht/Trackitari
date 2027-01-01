@@ -5,7 +5,8 @@ import type { Tx } from "./db";
 import type { Me } from "./me";
 import { activity, folders, suggestions, timeEntries } from "./schema";
 
-const RULES = { gap: 90, lead: 30 };
+/** Work at most `gap` minutes apart is one session, which began `lead` minutes before its first sign. */
+export const RULES = { gap: 90, lead: 30 };
 const SHORTEST = 10;
 const DAY_MS = 86_400_000;
 /** No time entry is longer, so nothing longer can be accepted. */
@@ -38,9 +39,14 @@ export async function suggestDay(tx: Tx, me: Me, date: string, now: Date): Promi
   await replaceUndecided(tx, date, day, [...meetings.stretches, ...work]);
 }
 
-/** Does `suggestDay` once for each day something happened on. */
+/** Does `suggestDay` once for each day something happened on, and for a day whose work it may have carried on. */
 export async function suggestDays(tx: Tx, me: Me, moments: Date[], now: Date): Promise<void> {
-  const dates = new Set(moments.map((moment) => localDate(moment, me.timezone)));
+  const around = [-RULES.gap, 0, RULES.gap];
+  const dates = new Set(
+    moments.flatMap((moment) =>
+      around.map((minutes) => localDate(new Date(moment.getTime() + minutes * 60_000), me.timezone)),
+    ),
+  );
   for (const date of dates) await suggestDay(tx, me, date, now);
 }
 
@@ -119,33 +125,48 @@ function freeOf(whole: Span, claimed: Span[]): Span[] {
   return free.filter((part) => length(part) >= Math.min(SHORTEST, length(whole)));
 }
 
-/** The day's commits and sessions as stretches, without the folders that aren't for a client. */
+/**
+ * The day's commits and sessions as stretches, without the folders that aren't for a client. The days
+ * beside it are read too, so that work over midnight is one piece of work cut in two.
+ */
 async function workOn(tx: Tx, day: Day, taken: Span[]): Promise<Stretch[]> {
   const rows = await tx
-    .select({ event: activity, place: folders.name })
+    .select({ event: activity, name: folders.name, path: folders.path })
     .from(activity)
     .leftJoin(folders, eq(folders.id, activity.folderId))
     .where(
       and(
         ne(activity.source, "calendar"),
-        gte(activity.happenedAt, day.start),
-        lt(activity.happenedAt, day.end),
+        gte(activity.happenedAt, new Date(day.start.getTime() - DAY_MS)),
+        lt(activity.happenedAt, new Date(day.end.getTime() + DAY_MS)),
         or(isNull(folders.id), eq(folders.notForAClient, false)),
       ),
     );
   // A folder with no project is grouped by itself: two of them may be for different people.
   const noProject = new Set(rows.filter(({ event }) => !event.projectId).map(({ event }) => event.folderId));
-  const events = rows.map(({ event, place }) => ({
+  const placeOf = placesIn(rows);
+  const events = rows.map(({ event, name, path }) => ({
     projectId: event.projectId ?? event.folderId,
     minute: Math.floor(minutesInto(day, event.happenedAt)),
     title: event.title,
-    place: place ?? "",
+    place: placeOf(name, path),
     source: event.source === "commits" ? ("commits" as const) : ("claude_code" as const),
   }));
-  return sessionsFrom(events, taken, RULES).map((stretch) => ({
+  return sessionsFrom(events, taken, { ...RULES, day: minutesInto(day, day.end) }).map((stretch) => ({
     ...stretch,
     projectId: noProject.has(stretch.projectId) ? null : stretch.projectId,
   }));
+}
+
+/** What to call each folder. Two with the same name get the folder they are in as well, such as "marsh/web". */
+function placesIn(rows: { name: string | null; path: string | null }[]) {
+  const paths = new Map<string, Set<string>>();
+  for (const { name, path } of rows) if (name && path) paths.set(name, (paths.get(name) ?? new Set()).add(path));
+  return (name: string | null, path: string | null): string => {
+    if (!name || !path || paths.get(name)?.size === 1) return name ?? "";
+    const parent = path.split(/[\\/]/).filter(Boolean).at(-2);
+    return parent ? `${parent}/${name}` : name;
+  };
 }
 
 /** One with the same start and end as before keeps its id, so an open page can still accept it. */

@@ -5,13 +5,18 @@ import { Problem } from "@/ui/notice";
 import { Outside } from "@/ui/outside";
 import { Part, PartActs, PartRow, PartRows } from "@/ui/part";
 import { useAction } from "@/ui/use-action";
-import { addFolders, chooseFor, loadTools } from "./folder-actions";
+import { addFolders, chooseFor, COMING, loadTools, type ComingClient } from "./folder-actions";
 import { FolderRows } from "./folder-rows";
 import s from "./tools.module.css";
 
-export function FolderPart() {
+export function FolderPart({ coming }: { coming?: ComingClient }) {
   const { data, problem } = useLoad(loadTools);
   const { run, busy, error } = useAction();
+  const choose = (id: string, choice: string) => {
+    const others = coming?.folderIds.filter((other) => other !== id) ?? [];
+    coming?.onChange(choice === COMING ? [...others, id] : others);
+    if (choice !== COMING) run(() => chooseFor({ id, choice }));
+  };
   const add = (
     <Button disabled={busy} onClick={() => run(addFolders)}>
       Add folders
@@ -29,9 +34,7 @@ export function FolderPart() {
         </PartRows>
       ) : (
         <>
-          {data ? (
-            <FolderRows facts={data} busy={busy} onChoose={(id, choice) => run(() => chooseFor({ id, choice }))} />
-          ) : null}
+          {data ? <FolderRows facts={data} busy={busy} coming={coming} onChoose={choose} /> : null}
           <PartActs>{add}</PartActs>
         </>
       )}

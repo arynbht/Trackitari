@@ -13,19 +13,25 @@ const typedStart = z
     currency: z.string(),
     clientName: z.string().trim().max(160, "That client’s name is too long."),
     clientRate: typedRate,
+    folderIds: z.array(z.string()),
     color: z.enum(["sun", "coral", "sky", "mint", "lilac", "sand"], "Choose a colour."),
   })
   .refine(
     ({ clientName, clientRate }) => clientName || clientRate === null,
     "Give the client a name, or leave their rate empty.",
+  )
+  .refine(
+    ({ clientName, folderIds }) => clientName || !folderIds.length,
+    "Give your first client a name, or choose something else for the folders that are theirs.",
   );
 
 export type TypedStart = z.input<typeof typedStart>;
 
-export const startMyDay = action(typedStart, (tx, _me, typed) => {
-  const { name, rate, currency, clientName, clientRate, color } = typed;
+export const startMyDay = action(typedStart, (tx, _me, typed, now) => {
+  const { name, rate, currency, clientName, clientRate, color, folderIds } = typed;
   const client = clientName ? { name: clientName, color, rateCents: clientRate } : null;
-  return startDay(tx, { name, rateCents: rate, currency, timezone: computer().timeZone, client });
+  const timezone = computer().timeZone;
+  return startDay(tx, { name, rateCents: rate, currency, timezone, client, folderIds }, now);
 });
 
 /** A tool connected before `Start my day` reads its times on this clock. */

@@ -2,8 +2,9 @@ import { z } from "zod";
 import type { Tx } from "@/data/db";
 import type { Me } from "@/data/me";
 import { messageFrom, report, type Result } from "@/data/refusal";
-import { saveSettings } from "@/data/settings";
+import { loadSettings, saveSettings } from "@/data/settings";
 import { addCalendar, removeCalendar, toolsList } from "@/data/tools";
+import { meetingsLeft, sessionsToday } from "@/data/tools-today";
 import { action, app, changed, read } from "@/ui/app";
 import { fillDayAnew } from "@/work/fill-day";
 import { readMeetings } from "@/work/read-calendar";
@@ -14,8 +15,14 @@ const CANT_ADD = "That didn't save. Nothing was changed. Try again.";
 
 export async function loadCalendars(tx: Tx, me: Me, now: Date) {
   const { calendars } = await toolsList(tx, me, now);
-  return { calendars, timezone: me.timezone };
+  const left = await meetingsLeft(tx, me, now);
+  return { calendars: calendars.map((row) => ({ ...row, left: left.get(row.id) ?? 0 })), timezone: me.timezone };
 }
+
+export const loadSessions = async (tx: Tx, me: Me, now: Date) => ({
+  on: (await loadSettings(tx)).claudeCode,
+  places: await sessionsToday(tx, me, now),
+});
 
 async function fillNow(): Promise<void> {
   await fillDayAnew(app(), readMeetings);
