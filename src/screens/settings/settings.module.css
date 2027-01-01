@@ -1,9 +1,9 @@
 .part {
   display: grid;
-  grid-template-columns: 220px minmax(0, 520px);
-  gap: 16px 40px;
+  grid-template-columns: 260px minmax(0, 620px);
+  gap: 16px 48px;
   align-items: start;
-  padding: 28px var(--gutter) 32px;
+  padding: 30px var(--gutter) 34px;
   background: var(--paper);
 }
 

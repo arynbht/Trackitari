@@ -1,7 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import type { Tx } from "@/data/db";
 import { meOf, type Me } from "@/data/me";
-import { messageFrom } from "@/data/refusal";
+import { messageFrom, report } from "@/data/refusal";
 import { business, calendars, folders } from "@/data/schema";
 import { keepCommits, keepMeetings, keepSessions } from "@/data/seen";
 import type { Meeting } from "@/domain/calendar";
@@ -70,7 +70,7 @@ async function readFolder(native: Native, { id, path }: Folder, since: Date): Pr
     });
   } catch (error) {
     const said = messageFrom(error);
-    if (!said) console.error(error);
+    if (!said) report(error);
     await save(native, async (tx) => {
       await mark(tx, { problem: said ?? "This folder couldn't be read." });
     });
@@ -84,7 +84,7 @@ async function readSessions(native: Native, since: Date): Promise<number> {
     const marks = await native.sessions(since);
     return await save(native, (tx, me, now) => keepSessions(tx, me, marks, now));
   } catch (error) {
-    console.error(error);
+    report(error);
     return 0;
   }
 }

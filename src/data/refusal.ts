@@ -16,3 +16,8 @@ export function messageFrom(error: unknown): string | null {
   if (/disk is full/.test(said)) return "Your disk is full, so nothing was saved. Make some room and try again.";
   return said.endsWith(".") ? said : null;
 }
+
+/** Notes what went wrong for whoever looks into it. A failed query is left out: it quotes what was being saved. */
+export function report(error: unknown): void {
+  console.error(error instanceof Error && error.cause !== undefined ? error.cause : error);
+}

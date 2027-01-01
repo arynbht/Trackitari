@@ -9,6 +9,7 @@ import { addFolder, assignFolder, removeFolder, toolsList, type FolderFor, type 
 import { action, app, changed, read } from "@/ui/app";
 import { fillDay } from "@/work/fill-day";
 import { readMeetings } from "@/work/read-calendar";
+import { report } from "@/data/refusal";
 
 export const NOT_FOR_A_CLIENT = "none";
 export const STOP_READING = "stop";
@@ -78,7 +79,7 @@ export async function addFolders(): Promise<Result<null>> {
   const saved = await saveFolders(found);
   if (!saved.ok) return saved;
   // Not waited for: the folders are on the page already, and reading them can take a while.
-  void readNow(saved.data).catch(console.error);
+  void readNow(saved.data).catch(report);
   return { ok: true, data: null };
 }
 

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Tx } from "@/data/db";
 import type { Me } from "@/data/me";
-import { messageFrom, type Result } from "@/data/refusal";
+import { messageFrom, report, type Result } from "@/data/refusal";
 import { saveSettings } from "@/data/settings";
 import { addCalendar, removeCalendar, toolsList } from "@/data/tools";
 import { action, app, changed, read } from "@/ui/app";
@@ -26,7 +26,7 @@ async function fillNow(): Promise<void> {
   changed();
 }
 
-const fillInBackground = () => void fillNow().catch(console.error);
+const fillInBackground = () => void fillNow().catch(report);
 
 const saveClaudeCode = action(z.boolean(), (tx, _me, claudeCode) => saveSettings(tx, { claudeCode }));
 
@@ -59,7 +59,7 @@ function whyItCantBeKept(typed: TypedCalendar): Promise<string | null> {
     .catch((error: unknown) => {
       if (error instanceof OnlyTrying) return null;
       const said = messageFrom(error);
-      if (!said) console.error(error);
+      if (!said) report(error);
       return said ?? CANT_ADD;
     });
 }

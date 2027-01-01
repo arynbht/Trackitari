@@ -221,7 +221,8 @@ async function refuseTooLargeDiscount(tx: Tx, invoiceId: string, discountCents: 
     .select({ subtotalCents: invoiceTotals.subtotalCents })
     .from(invoiceTotals)
     .where(eq(invoiceTotals.invoiceId, invoiceId));
-  if (totals && discountCents > totals.subtotalCents) {
+  // Lines of less than nothing leave no room for a discount, and none is fine.
+  if (totals && discountCents > Math.max(0, totals.subtotalCents)) {
     throw new Refusal("The discount is more than the lines add up to.");
   }
 }

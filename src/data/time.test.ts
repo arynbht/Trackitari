@@ -3,7 +3,7 @@ import { atWork, only, toldWhy } from "@test/at-work";
 import { dayTotals } from "@/domain/day";
 import { instantAt } from "@/domain/time";
 import { daysOf } from "./days";
-import { projects, suggestions, tasks } from "./schema";
+import { projects, suggestions, tasks, timeEntries } from "./schema";
 import * as time from "./time";
 
 const DAY = "2026-12-09";
@@ -71,7 +71,7 @@ describe("the timer", () => {
 });
 
 describe("a draft from the app", () => {
-  async function drafted() {
+  async function drafted(more: Partial<typeof suggestions.$inferInsert> = {}) {
     const s = await setUp();
     const { id } = await s.run(async (tx) =>
       only(
@@ -85,6 +85,7 @@ describe("a draft from the app", () => {
             note: "Fixed it",
             source: "commits",
             sourceLabel: "3 commits to site",
+            ...more,
           })
           .returning(),
       ),
@@ -97,7 +98,24 @@ describe("a draft from the app", () => {
     expect(dayTotals(await blocks())).toMatchObject({ minutes: 0, missingMinutes: 41, missingCents: 6833 });
     await accept();
     await accept();
-    expect(await blocks()).toMatchObject([{ kind: "done", minutes: 41, note: "Fixed it" }]);
+    expect(await blocks()).toMatchObject([
+      { kind: "done", minutes: 41, note: "Fixed it", source: "From 3 commits to site" },
+    ]);
+  });
+
+  test("a meeting isn't said to be from from the calendar", async () => {
+    const { accept, blocks } = await drafted({ source: "calendar", sourceLabel: "From your calendar" });
+    await accept();
+    expect(await blocks()).toMatchObject([{ source: "From your calendar" }]);
+  });
+
+  test("in the hour that comes twice is logged when it was", async () => {
+    // 1:10 in the morning for the second time, after the clocks went back.
+    const startedAt = new Date("2026-11-01T06:10:00Z");
+    const endedAt = new Date("2026-11-01T06:40:00Z");
+    const { run, accept } = await drafted({ workDate: "2026-11-01", startedAt, endedAt });
+    await accept();
+    expect(await run((tx) => tx.select().from(timeEntries))).toMatchObject([{ startedAt, endedAt, minutes: 30 }]);
   });
 
   test("a break is gone for good", async () => {

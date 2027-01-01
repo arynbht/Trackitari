@@ -6,6 +6,7 @@ import { Problem } from "@/ui/notice";
 import { Part, PartRow, PartRows } from "@/ui/part";
 import { useAction } from "@/ui/use-action";
 import { setClaudeCode } from "./connect-actions";
+import { report } from "@/data/refusal";
 
 export function SessionPart() {
   const { data: settings, problem } = useLoad(loadSettings);
@@ -36,7 +37,7 @@ function useFound() {
       .then(
         ({ claudeCode }) => setFound({ here: claudeCode }),
         (error: unknown) => {
-          console.error(error);
+          report(error);
           setFound({ problem: "Claude Code couldn't be looked for. Try again." });
         },
       );
