@@ -1,6 +1,6 @@
-import { and, asc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
-import type { Budget, ProjectWork } from "@/domain/budget";
-import { localDate } from "@/domain/time";
+import { and, asc, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { budgetUse, type Budget, type ProjectWork } from "@/domain/budget";
+import { addDays, localDate } from "@/domain/time";
 import type { Tx } from "./db";
 import type { Me } from "./me";
 import { projects, tasks, timeEntries } from "./schema";
@@ -20,14 +20,20 @@ export const monthStart = (me: Me, now: Date): string => `${localDate(now, me.ti
 /** What an hour on a project is billed at. */
 export const usualRate = sql<number>`(select rate_cents from project_terms where project_id = ${projects.id})`;
 
-/** Every project of a client, or one project, against its budget. */
-export async function projectsWork(
-  tx: Tx,
-  me: Me,
-  now: Date,
-  which: { clientId: string } | { projectId: string },
-): Promise<Map<string, ProjectWork>> {
-  const chosen = "clientId" in which ? eq(projects.clientId, which.clientId) : eq(projects.id, which.projectId);
+type Which = { clientId: string } | { projectId: string } | { workedSince: string };
+
+function chosenBy(which: Which): SQL | undefined {
+  if ("clientId" in which) return eq(projects.clientId, which.clientId);
+  if ("projectId" in which) return eq(projects.id, which.projectId);
+  return and(
+    isNull(projects.archivedAt),
+    sql`${projects.id} in (select project_id from time_entries where work_date >= ${which.workedSince})`,
+  );
+}
+
+/** Every project of a client, one project, or those in hand that were worked on lately, against their budgets. */
+export async function projectsWork(tx: Tx, me: Me, now: Date, which: Which): Promise<Map<string, ProjectWork>> {
+  const chosen = chosenBy(which);
   const rows = await tx.select({ project: projects, rateCents: usualRate }).from(projects).where(chosen);
   const time = await timeOf(tx, monthStart(me, now), chosen);
   const planned = await tasksByProject(tx, chosen);
@@ -53,13 +59,29 @@ export async function projectsWork(
   );
 }
 
+/** How long a project can rest before its budget is no news. */
+const LATELY = 14;
+
+export type BudgetAlert = { projectId: string; name: string; used: number; says: string };
+
+/** The projects in hand that have used 80% of their budget or more, the fullest first. */
+export async function budgetAlerts(tx: Tx, me: Me, now: Date): Promise<BudgetAlert[]> {
+  const work = await projectsWork(tx, me, now, { workedSince: addDays(localDate(now, me.timezone), -LATELY) });
+  return [...work]
+    .flatMap(([projectId, project]) => {
+      const use = budgetUse(project, me.currency);
+      return use ? [{ projectId, name: project.name, ...use }] : [];
+    })
+    .sort((a, b) => b.used - a.used || a.name.localeCompare(b.name));
+}
+
 type Counted = { minutes: number; cents: number; monthMinutes: number; monthCents: number };
 const NOTHING: Counted = { minutes: 0, cents: 0, monthMinutes: 0, monthCents: 0 };
 
 const total = (value: SQL | typeof timeEntries.minutes, when: SQL) =>
   sql<number>`coalesce(sum(${value}) filter (where ${when}), 0)`;
 
-async function timeOf(tx: Tx, monthFrom: string, chosen: SQL): Promise<Map<string, Counted>> {
+async function timeOf(tx: Tx, monthFrom: string, chosen: SQL | undefined): Promise<Map<string, Counted>> {
   const inMonth = sql`${timeEntries.workDate} >= ${monthFrom}`;
   const billable = sql`${timeEntries.billable}`;
   const rows = await tx
@@ -77,7 +99,7 @@ async function timeOf(tx: Tx, monthFrom: string, chosen: SQL): Promise<Map<strin
   return new Map(rows.map(({ id, ...row }) => [id, row]));
 }
 
-async function tasksByProject(tx: Tx, chosen: SQL) {
+async function tasksByProject(tx: Tx, chosen: SQL | undefined) {
   const rows = await tx
     .select({
       projectId: tasks.projectId,

@@ -2,13 +2,19 @@ import { formatMoney } from "@/domain/money";
 import { formatMinutes } from "@/domain/time";
 import type { Usual, YearFacts } from "@/data/client-year";
 import type { ClientDetails } from "@/data/projects";
+import { Link } from "@/ui/link";
 import { Facts, Section } from "./section";
 import { ChangeClient } from "./client-buttons";
 
-export function ThisYear({ year, currency }: { year: YearFacts; currency: string }) {
+type YearProps = { year: YearFacts; clientId: string; currency: string };
+
+export function ThisYear({ year, clientId, currency }: YearProps) {
   const say = (cents: number) => formatMoney(cents, currency);
   return (
-    <Section title="This year">
+    <Section
+      title="This year"
+      action={<Link href={`/reports/client?client=${clientId}&period=this-year`}>Report to send</Link>}
+    >
       <Facts
         facts={[
           ["Worked", formatMinutes(year.minutes)],

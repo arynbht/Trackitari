@@ -1,0 +1,71 @@
+.report {
+  padding: 16px var(--gutter) 32px;
+  background: var(--paper);
+}
+
+.report > h2 {
+  margin-top: 40px;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px 40px;
+  margin-top: 18px;
+}
+
+.about {
+  max-width: 78ch;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  align-items: center;
+}
+
+.said {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
+.said:empty {
+  display: none;
+}
+
+.next {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 650;
+}
+
+.years {
+  display: flex;
+  gap: 22px;
+}
+
+.years a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 650;
+}
+
+.notes {
+  display: grid;
+  gap: 6px;
+  max-width: 62ch;
+  margin-top: 8px;
+}
+
+.accounts {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}

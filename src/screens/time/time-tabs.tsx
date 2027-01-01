@@ -6,9 +6,10 @@ const TABS = [
   { href: "/time", label: "Week" },
   { href: "/time/month", label: "Month" },
   { href: "/time/log", label: "Log" },
+  { href: "/reports", label: "Reports" },
 ] as const;
 
-/** The four ways to look at time, from one day to all of it. */
+/** The ways to look at time, from one day to all of it, and what it came to. */
 export function TimeTabs({ here }: { here: "Week" | "Month" | "Log" }) {
   return (
     <nav className={styles.tabs} aria-label="Ways to see time">

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { budgetWarning, projectHeadline, stillToDo, type ProjectWork, type TaskWork } from "./budget";
+import { budgetUse, budgetWarning, projectHeadline, stillToDo, type ProjectWork, type TaskWork } from "./budget";
 
 const task = (hours: number | null, spent: number, over: Partial<TaskWork> = {}): TaskWork => ({
   estimateMinutes: hours === null ? null : hours * 60,
@@ -158,4 +158,17 @@ test("a client's page hears only about projects that need looking at", () => {
 
 test("time past an estimate doesn't pay for another task", () => {
   expect(stillToDo([task(3, 5), task(2, 0.5)])).toEqual({ minutes: 90, cents: 18000, unguessed: 0, past: 1 });
+});
+
+test("a budget is spoken of from 80% on, and differently once it is gone", () => {
+  const use = (over: Partial<ProjectWork>) => budgetUse({ ...booking, ...over }, "USD")?.says ?? null;
+  expect(use({ minutes: 1919 })).toBeNull();
+  expect(use({ minutes: 1920 })).toBe("has used 32:00 of its 40:00.");
+  expect(use({ minutes: 2400 })).toBe("has used all of its 40:00.");
+  expect(use({ minutes: 2580 })).toBe("is 3:00 over its 40:00.");
+  expect(use({ budget: { kind: "money", cents: 500_000, every: "month" } })).toBe(
+    "has used $4,400 of its $5,000 this month.",
+  );
+  expect(use({ finished: true })).toBeNull();
+  expect(use({ budget: { kind: "price", cents: 1 } })).toBeNull();
 });

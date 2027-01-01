@@ -13,6 +13,7 @@ import { InvoiceScreen } from "./screens/money/invoice-screen";
 import { MoneyScreen } from "./screens/money/money-screen";
 import { TimeScreen } from "./screens/time/time-screen";
 import { ProjectScreen } from "./screens/projects/project-screen";
+import { ReportsScreen } from "./screens/reports/reports-screen";
 import { SettingsScreen } from "./screens/settings/settings-screen";
 import { StartScreen } from "./screens/start/start-screen";
 import { TodayScreen } from "./screens/today/today-screen";
@@ -47,6 +48,7 @@ const SCREENS: Record<string, (route: Route) => ReactNode> = {
     if (part === "tools") return <ToolsScreen />;
     return part === "backups" ? <BackupsScreen /> : <SettingsScreen />;
   },
+  reports: (route) => <ReportsScreen route={route} />,
   time: (route) => <TimeScreen route={route} />,
 };
 

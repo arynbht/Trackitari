@@ -1,0 +1,87 @@
+.figure figcaption {
+  max-width: 62ch;
+  color: var(--pale);
+  font-size: 13px;
+}
+
+.picture {
+  display: grid;
+  grid-template-columns: repeat(var(--weeks), minmax(0, 1fr));
+  gap: 3px;
+  padding: 30px 0 14px;
+}
+
+.picture li {
+  position: relative;
+  display: grid;
+  grid-template-rows: 110px repeat(7, 13px) 22px;
+  gap: 3px;
+}
+
+.room {
+  display: flex;
+  align-items: flex-end;
+  margin-bottom: 3px;
+  border-bottom: 1.5px solid var(--grid);
+}
+
+.bar {
+  position: relative;
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  background: var(--pale);
+}
+
+.bar b {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  padding-bottom: 3px;
+  white-space: nowrap;
+}
+
+/* Past the middle of the year the hours end at their week, so they never run off the page. */
+.bar b[data-late] {
+  right: 0;
+  left: auto;
+}
+
+.picture li > i {
+  border-radius: 2px;
+  background: var(--deep-2);
+}
+
+.picture li > i[data-worked] {
+  background: color-mix(in srgb, var(--pale) var(--much), var(--deep-2));
+}
+
+.picture li > i[hidden] {
+  display: block;
+  visibility: hidden;
+}
+
+.month {
+  color: var(--pale);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .picture,
+  .picture li {
+    gap: 1px;
+  }
+
+  .picture li {
+    grid-template-rows: 90px repeat(7, 10px) 22px;
+  }
+
+  .picture li > i {
+    border-radius: 1px;
+  }
+
+  /* Twelve names don't fit, so every other month is named. */
+  .month {
+    font-size: 13px;
+  }
+}

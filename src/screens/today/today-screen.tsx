@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { z } from "zod";
+import { budgetAlerts } from "@/data/budgets";
 import { daysOf } from "@/data/days";
 import type { Tx } from "@/data/db";
 import type { Me } from "@/data/me";
@@ -12,6 +13,7 @@ import { addDays, formatDate, formatMinutes, localDate, minuteOfDay, weekStart }
 import { app, useLoad } from "@/ui/app";
 import { PageTop } from "@/ui/page-top";
 import { Unread } from "@/ui/unread";
+import { BudgetAlerts } from "./budget-alerts";
 import { DayView } from "./day-view";
 import { headline } from "./headline";
 import { OvernightTimer } from "./overnight-timer";
@@ -37,6 +39,7 @@ async function load(tx: Tx, me: Me, now: Date, asked: string | null) {
     unbilled: await unbilledByClient(tx),
     overnight: await timerFromAnotherDay(tx, today),
     guide: await setupGuide(tx),
+    budgets: await budgetAlerts(tx, me, now),
   };
 }
 
@@ -75,6 +78,7 @@ export function TodayScreen({ params }: { params: URLSearchParams }) {
         nowMinute={nowMinute}
         ticking={!app().sample}
       />
+      <BudgetAlerts alerts={data.budgets} />
       <div className={styles.low}>
         <section>
           <h2 className={styles.heading}>

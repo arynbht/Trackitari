@@ -24,7 +24,7 @@ export function MoneyScreen() {
   const canDraft = data.hours.length + data.prices.length > 0;
   return (
     <main>
-      <PageTop here="/money" title={title} attention={attention}>
+      <PageTop here="/money" title={title} attention={attention} action={<MoneyLinks />}>
         {data.unpaid.length ? <DuePicture unpaid={data.unpaid} today={data.today} /> : null}
       </PageTop>
       <Problem>{problem}</Problem>
@@ -51,6 +51,14 @@ export function MoneyScreen() {
     </main>
   );
 }
+
+/** Reports have no place in the bar, so they open from here and from Time. */
+const MoneyLinks = () => (
+  <nav className={s.links} aria-label="More about money">
+    <Link href="/reports">Reports</Link>
+    <Link href="/reports/accounts">For your accountant</Link>
+  </nav>
+);
 
 type ToBill = {
   key: string;

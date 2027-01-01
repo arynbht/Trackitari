@@ -187,3 +187,17 @@ export function budgetWarning(work: ProjectWork, currency: string): string | nul
   if (heading > Math.max(0, -left)) return `${work.name} is heading ${say(heading)} over${when}.`;
   return left < 0 ? `${work.name} is ${say(-left)} over its ${say(limit)}${when}.` : null;
 }
+
+/** How much of a budget can go before the person is told. */
+const MOSTLY_USED = 0.8;
+
+/** What a project in hand has used of its budget, once that is 80% or more. Null before that. */
+export function budgetUse(work: ProjectWork, currency: string): { used: number; says: string } | null {
+  const standing = work.finished ? null : standingOf(work, currency);
+  if (!standing) return null;
+  const { limit, left, say, when } = standing;
+  const used = (limit - left) / limit;
+  if (used < MOSTLY_USED) return null;
+  const of = left === 0 ? `all of its ${say(limit)}` : `${say(limit - left)} of its ${say(limit)}`;
+  return { used, says: left < 0 ? `is ${say(-left)} over its ${say(limit)}${when}.` : `has used ${of}${when}.` };
+}

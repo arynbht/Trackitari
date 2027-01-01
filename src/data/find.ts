@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, isNotNull, or, sql, type AnyColumn } from "drizzle-orm";
 import type { Tx } from "./db";
 import { clients, contacts, projects, tasks, timeEntries } from "./schema";
+import { REPORT_PAGES } from "@/domain/report-pages";
 import { formatDate } from "@/domain/time";
 
 export type Found = { key: string; title: string; detail: string; href: string };
@@ -15,7 +16,18 @@ export async function find(tx: Tx, text: string): Promise<Found[]> {
   const kinds = [findClients, findProjects, findContacts, findTasks, findTime];
   const found: Found[] = [];
   for (const kind of kinds) found.push(...(await kind(tx, says)));
-  return found;
+  return [...found, ...findReports(words)];
+}
+
+/** Reports have no place in the bar, so they are found by how any word about them starts. */
+function findReports(typed: string): Found[] {
+  const wanted = typed.toLowerCase().split(/\s+/);
+  return REPORT_PAGES.filter(({ label, about }) => {
+    const said = `reports ${label} ${about}`.toLowerCase().split(/[\s,]+/);
+    return wanted.every((word) => said.some((one) => one.startsWith(word)));
+  })
+    .slice(0, MOST)
+    .map(({ href, label, about }) => ({ key: href, title: label, detail: `Report: ${about}`, href }));
 }
 
 /** Whether a column has these words in it, whatever capitals either was typed with. */

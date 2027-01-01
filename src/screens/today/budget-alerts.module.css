@@ -1,0 +1,43 @@
+.part {
+  padding: 18px var(--gutter) 4px;
+}
+
+.part li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 4px 24px;
+  align-items: center;
+  min-height: 44px;
+}
+
+.part a {
+  font-weight: 650;
+}
+
+.track {
+  height: 10px;
+  border-radius: 3px;
+  background: var(--edge);
+}
+
+.track i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--rule);
+}
+
+.gone p {
+  color: var(--late);
+}
+
+.gone i {
+  background: var(--late);
+}
+
+@media (max-width: 760px) {
+  .part li {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px 0;
+  }
+}

@@ -7,7 +7,7 @@ import type { Me } from "@/data/me";
 import { notesOf } from "@/data/notes";
 import { moneyOf, projectOf, termsOf, workByWeek } from "@/data/project-page";
 import { tasksOf } from "@/data/tasks";
-import { projectHeadline, stillToDo, type ProjectWork } from "@/domain/budget";
+import { budgetUse, projectHeadline, stillToDo, type ProjectWork } from "@/domain/budget";
 import { formatMoney, hourlyAmount } from "@/domain/money";
 import { projectSky, type WeekWork } from "@/domain/project-sky";
 import { formatMinutes, localDate } from "@/domain/time";
@@ -56,13 +56,14 @@ export function ProjectScreen({ id }: { id: string }) {
   const { project, client, work, currency, today } = data;
   const log = `/time/log?client=${client.id}&project=${id}`;
   const headline = projectHeadline(work, currency);
+  const use = budgetUse(work, currency);
 
   return (
     <main style={{ "--colour": `var(--${client.color})` } as CSSProperties}>
       <PageTop
         here="/clients"
         title={headline.title}
-        attention={headline.attention}
+        attention={headline.attention ?? (use && use.used < 1 ? `It ${use.says}` : null)}
         action={
           <ProjectButtons
             project={project}

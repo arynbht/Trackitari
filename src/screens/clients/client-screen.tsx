@@ -82,7 +82,7 @@ export function ClientScreen({ id }: { id: string }) {
           <Latest time={time} log={`/time/log?client=${client.id}`} today={today} currency={currency} of="client" />
         </div>
         <aside className={parts.side}>
-          <ThisYear year={data.year} currency={currency} />
+          <ThisYear year={data.year} clientId={client.id} currency={currency} />
           <People clientId={client.id} people={data.people} />
           <WhatYouAgreed client={client} usual={data.usual} currency={currency} />
           <Notes owner={{ clientId: client.id }} notes={data.notes} />
