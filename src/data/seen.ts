@@ -3,7 +3,7 @@ import { projectNamed, type Meeting } from "@/domain/calendar";
 import type { SeenCommit, SeenSession } from "@/native/native";
 import type { Tx } from "./db";
 import type { Me } from "./me";
-import { activity, calendars, folders } from "./schema";
+import { activity, calendars, folders, suggestions } from "./schema";
 import { suggestDays } from "./suggest";
 import { openProjects } from "./time";
 
@@ -90,7 +90,10 @@ async function forgetFromAbove(tx: Tx, placed: { above: Folder[]; seconds: numbe
   await tx.delete(activity).where(and(eq(activity.source, "claude_code"), inArray(activity.externalId, outer)));
 }
 
-/** Only meetings that name a client. One of this calendar's in the window that isn't among them goes. */
+/**
+ * Only meetings that name a client. One of this calendar's in the window that isn't among them goes.
+ * One first read before it ended is suggested by a later read, and that suggestion counts as new.
+ */
 export async function keepMeetings(
   tx: Tx,
   me: Me,
@@ -112,7 +115,10 @@ export async function keepMeetings(
   };
   for (const meeting of named.values()) {
     const old = before.find((row) => row.externalId === meeting.externalId);
-    if (old && sameMeeting(old, meeting)) continue;
+    if (old && sameMeeting(old, meeting)) {
+      if (meeting.endedAt <= now) days.push(meeting.happenedAt, meeting.endedAt);
+      continue;
+    }
     await tx
       .insert(activity)
       .values(meeting)
@@ -123,8 +129,16 @@ export async function keepMeetings(
     await tx.delete(activity).where(eq(activity.id, gone.id));
     changed(gone);
   }
-  await suggestDays(tx, me, days, now);
-  return changes;
+  const appeared = await suggestAndCount(tx, me, days, now);
+  return Math.max(changes, appeared);
+}
+
+/** Does `suggestDays` and returns how many suggestions weren't there before. */
+async function suggestAndCount(tx: Tx, me: Me, moments: Date[], now: Date): Promise<number> {
+  const ids = async () => (await tx.select({ id: suggestions.id }).from(suggestions)).map((row) => row.id);
+  const before = new Set(await ids());
+  await suggestDays(tx, me, moments, now);
+  return (await ids()).filter((id) => !before.has(id)).length;
 }
 
 /** The meetings that name a client, as rows of `activity`, by their `externalId`. */

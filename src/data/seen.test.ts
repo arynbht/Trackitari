@@ -158,6 +158,17 @@ describe("meetings", () => {
     expect(await times()).toEqual([["12-09T10:00", "12-09T10:30"]]);
   });
 
+  test("one read before it happens is suggested at the first read after it is over", async () => {
+    const { run, calendarId, times } = await watching();
+    const seen = [meeting("one", at("10:00"), at("10:30"))];
+    const readAt = (now: Date) => run((tx) => keepMeetings(tx, ME, calendarId, seen, WINDOW, now));
+    await readAt(at("08:00"));
+    expect(await times()).toEqual([]);
+    expect(await readAt(at("20:00"))).toBe(1);
+    expect(await times()).toEqual([["12-09T10:00", "12-09T10:30"]]);
+    expect(await readAt(at("20:05"))).toBe(0);
+  });
+
   test("one that moved is updated, on both days", async () => {
     const { meetings, kept, times } = await watching();
     await meetings([meeting("one", at("10:00", "2026-12-08"), at("10:30", "2026-12-08"))]);
