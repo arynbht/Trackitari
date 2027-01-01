@@ -9,7 +9,7 @@ import { Problem } from "@/ui/notice";
 import { PageTop } from "@/ui/page-top";
 import { Unread } from "@/ui/unread";
 import { DeleteDraftDialog, TermsDialog } from "./draft-dialogs";
-import { loadInvoicePage, type DepositOnPage } from "./invoice-actions";
+import { loadInvoicePage, type Beside } from "./invoice-actions";
 import { InvoiceSheet, longDay } from "./invoice-sheet";
 import { InvoiceSteps } from "./invoice-steps";
 import s from "./invoice-sheet.module.css";
@@ -29,7 +29,7 @@ type InvoiceProps = {
   email: string;
   writtenOn: string | null;
   remind: ToRemind | null;
-  deposit: DepositOnPage;
+  beside: Beside;
   today: string;
   problem: string | null;
 };

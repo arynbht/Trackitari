@@ -1,7 +1,7 @@
 /** What a client's yes starts: a project, a deposit, and taking the deposit off the last bill. */
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Tx } from "./db";
-import { lineTakingOff, refuseOtherMoney } from "./deposits";
+import { billedLine, lineTakingOff, refuseOtherMoney } from "./deposits";
 import { billWords, onInvoices } from "./drafts";
 import { estimateSheetOf, type EstimateSheet } from "./estimate-sheet";
 import type { Me } from "./me";
@@ -22,6 +22,7 @@ export async function startProject(
 ): Promise<string> {
   const sheet = await accepted(tx, me, id, now);
   if (sheet.project) return sheet.project.id;
+  await refuseOtherVersion(tx, id);
   refuseOtherMoney(me, sheet);
   const agreed = { id: null, clientId: sheet.clientId, name };
   const made = await saveProject(
@@ -45,6 +46,7 @@ function oneRate({ lines, agreed }: Accepted): number | null {
 export async function billDeposit(tx: Tx, me: Me, id: string, cents: number, now: Date): Promise<string> {
   const sheet = await accepted(tx, me, id, now);
   if (sheet.deposit) throw new Refusal("Its deposit is on an invoice already.");
+  await refuseOtherVersion(tx, id);
   if (sheet.project && (await isPriceBilled(tx, sheet.project.id))) {
     throw new Refusal("The whole price is on an invoice already, so there is no deposit to ask for.");
   }
@@ -71,6 +73,25 @@ export async function takeDepositOff(tx: Tx, me: Me, id: string, now: Date): Pro
 }
 
 type Accepted = EstimateSheet & { agreed: NonNullable<EstimateSheet["agreed"]> };
+
+/** Versions of one estimate are for the same work, so only one of them starts it. */
+async function refuseOtherVersion(tx: Tx, id: string): Promise<void> {
+  const versions = sql`with recursive version(id) as (
+    select ${id} union select e.id from version v join estimates o on o.id = v.id
+    join estimates e on e.version_of = o.id or e.id = o.version_of
+  ) select id from version where id <> ${id}`;
+  const others = await tx
+    .select()
+    .from(estimates)
+    .where(sql`${estimates.id} in (${versions})`);
+  for (const { number, projectId, depositLineId } of others) {
+    const other = `Estimate ${number} is another version of this one and has`;
+    if (projectId) {
+      throw new Refusal(`${other} its project already. Change the price or the budget of that project instead.`);
+    }
+    if (await billedLine(tx, depositLineId)) throw new Refusal(`${other} a deposit already. Go on from that one.`);
+  }
+}
 
 async function isPriceBilled(tx: Tx, projectId: string): Promise<boolean> {
   const billed = onInvoices(tx, invoiceLines.priceOf);

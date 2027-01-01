@@ -1,7 +1,8 @@
 /** What an estimate billed ahead, and the line that takes it off again, so nobody pays it twice. */
-import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { Tx } from "./db";
+import { estimatesOn } from "./draft-tax";
 import type { Me } from "./me";
 import { Refusal } from "./refusal";
 import { estimates, invoiceLines, invoices, invoiceTotals } from "./schema";
@@ -77,16 +78,14 @@ export async function depositsTakenOff(tx: Tx, invoiceId: string): Promise<{ cen
     .where(eq(invoiceLines.invoiceId, invoiceId));
 }
 
-/** The number of a deposit's invoice that was credited in part, so a person has to take the rest off this draft. */
-export async function depositLeftOn(tx: Tx, draftId: string): Promise<string | null> {
-  const prices = tx
-    .select({ projectId: invoiceLines.priceOf })
-    .from(invoiceLines)
-    .where(and(eq(invoiceLines.invoiceId, draftId), isNotNull(invoiceLines.priceOf)));
-  const found = await tx.select().from(estimates).where(inArray(estimates.projectId, prices));
-  for (const { depositLineId, depositOffLineId } of found) {
+/** A billed deposit that this draft could take off and doesn't, and no other invoice does. */
+export type DepositLeft = { printedNumber: string; credited: "none" | "part"; estimate: number | null };
+
+export async function depositLeftOn(tx: Tx, draftId: string): Promise<DepositLeft | null> {
+  for (const { number, depositLineId, depositOffLineId } of await estimatesOn(tx, draftId)) {
     const deposit = await billedLine(tx, depositLineId);
-    if (deposit?.credited === "part" && !(await billedLine(tx, depositOffLineId))) return deposit.printedNumber;
+    if (!deposit?.printedNumber || deposit.credited === "all" || (await billedLine(tx, depositOffLineId))) continue;
+    return { printedNumber: deposit.printedNumber, credited: deposit.credited, estimate: number };
   }
   return null;
 }

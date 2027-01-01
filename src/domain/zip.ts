@@ -77,11 +77,32 @@ export function zip(files: ZipFile[], date: string): Uint8Array {
   return joined([...parts, listed, end]);
 }
 
+const ENDING = /\.[^. ]{1,12}$/;
+/** Windows keeps these for itself, whatever ending they have. */
+const KEPT_BY_WINDOWS = /^(con|prn|aux|nul|com[\d¹²³]|lpt[\d¹²³])(?= *(\.|$))/i;
+/** A name holds 255 bytes on most computers, and one letter can be four of them. */
+const MOST_BYTES = 200;
+const MOST_LETTERS = 120;
+
+function shortened(name: string): string {
+  const ending = ENDING.exec(name)?.[0] ?? "";
+  const letters = [...name.slice(0, name.length - ending.length)].slice(0, MOST_LETTERS);
+  const encoder = new TextEncoder();
+  while (encoder.encode(letters.join("") + ending).length > MOST_BYTES) letters.pop();
+  return letters.join("") + ending;
+}
+
 /** A name Windows, macOS and Linux all take for a file or a folder. */
 function plainName(name: string): string {
-  const clean = name.replace(/[\p{Cc}<>:"/\\|?*]+/gu, " ").replace(/\s+/g, " ");
-  const short = clean.length > 120 ? clean.slice(0, 100) + clean.slice(-20) : clean;
-  return short.trim().replace(/^[. ]+|[. ]+$/g, "") || "File";
+  const clean = name
+    .normalize("NFC")
+    .replace(/[\p{Cc}<>:"/\\|?*]+/gu, " ")
+    .replace(/\s+/g, " ");
+  const short = shortened(clean)
+    .trim()
+    .replace(/^[. ]+|[. ]+$/g, "")
+    .replace(KEPT_BY_WINDOWS, "$1_");
+  return short || "File";
 }
 
 /** Gives each file a path of its own: a second "Plan.pdf" in the same folder is "Plan 2.pdf". */
@@ -90,7 +111,7 @@ export function pathGiver() {
   return (folders: string[], name: string): string => {
     const folder = folders.map((one) => `${plainName(one)}/`).join("");
     const clean = plainName(name);
-    const ending = /\.[^. ]{1,12}$/.exec(clean)?.[0] ?? "";
+    const ending = ENDING.exec(clean)?.[0] ?? "";
     const stem = clean.slice(0, clean.length - ending.length);
     for (let n = 1; ; n++) {
       const path = `${folder}${stem}${n === 1 ? "" : ` ${n}`}${ending}`;

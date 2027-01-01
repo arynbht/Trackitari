@@ -84,7 +84,11 @@ function ChargingForm({ settings, currencies }: Pick<Props, "settings" | "curren
         hint="For clients without their own rate. Time already logged keeps its rate."
         {...form.field("rateCents")}
       />
-      <SelectField label="Currency" hint="Amounts already logged are not converted." {...form.field("currency")}>
+      <SelectField
+        label="Currency"
+        hint="Amounts already logged are not converted. Fixed amounts in an accepted estimate can only be billed while its currency is set here."
+        {...form.field("currency")}
+      >
         {currencies.map(({ code, name }) => (
           <option key={code} value={code}>
             {code}, {name}

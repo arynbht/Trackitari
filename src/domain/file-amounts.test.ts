@@ -13,6 +13,8 @@ it.each([
   ["1.234.567,8", 123456780],
   ["33.3333", 3333],
   ["0.00", 0],
+  ["0.125", 13],
+  ["0,500", 50],
 ])("reads %s as an amount", (text, cents) => {
   expect(readFileAmount(text, null)).toBe(cents);
 });
@@ -26,6 +28,8 @@ it("knows from the other cells whether 1.234 is a thousand or a little over one"
   expect(readFileAmount("1.234", decimalMark(["1.234", "80,50"]))).toBe(123400);
   expect(readFileAmount("1.234", decimalMark(["1.234", "80.50"]))).toBe(123);
   expect(readFileAmount("1,234", decimalMark(["1,234", "80,5"]))).toBe(123);
+  expect(readFileAmount("1.234", decimalMark(["1.234", "0.333"]))).toBe(123);
+  expect(readFileAmount("1,234", decimalMark(["1,234", "33,3333"]))).toBe(123);
 });
 
 it("finds the currency in a heading, a cell or a column of its own", () => {

@@ -11,7 +11,7 @@ import { Problem } from "@/ui/notice";
 import { PartActs } from "@/ui/part";
 import { useAction } from "@/ui/use-action";
 import { CreditDialog, leftToCredit } from "./credit-dialog";
-import { cancel, savePdf, takeOffGivenBack, takeOffPayment, writeEmail, type DepositOnPage } from "./invoice-actions";
+import { cancel, savePdf, takeOffGivenBack, takeOffPayment, writeEmail, type Beside } from "./invoice-actions";
 import sheetStyles from "./invoice-sheet.module.css";
 import s from "./invoice-steps.module.css";
 import { GiveBackDialog, PaymentDialog } from "./payment-dialog";
@@ -25,12 +25,12 @@ type Props = {
   writtenOn: string | null;
   /** When it is nearly due or late. */
   remind: ToRemind | null;
-  deposit: DepositOnPage;
+  beside: Beside;
   today: string;
 };
 
 /** What is done with an invoice, in the order it is done. A canceled one has nothing left to do. */
-export function InvoiceSteps({ sheet, email, writtenOn, remind, deposit, today }: Props) {
+export function InvoiceSteps({ sheet, email, writtenOn, remind, beside, today }: Props) {
   const { id, printedNumber, state } = sheet;
   if (state === "canceled") return null;
   const draft = state === "draft";
@@ -41,9 +41,8 @@ export function InvoiceSteps({ sheet, email, writtenOn, remind, deposit, today }
           {draft
             ? `It gets number ${printedNumber} and today’s date, and everything on it counts as billed.`
             : `It has number ${printedNumber}. Saving it again gives you the same invoice.`}
-          {deposit.byHand
-            ? ` The deposit on invoice ${deposit.byHand} has a credit, so it isn’t taken off here. Add a line for what is left of it first.`
-            : null}
+          {beside.depositLeft ? ` ${depositSays(beside.depositLeft)}` : null}
+          {beside.otherTax ? ` ${taxSays(beside.otherTax)}` : null}
         </SavePdf>
         <EmailStep
           clientName={sheet.to.name}
@@ -54,10 +53,18 @@ export function InvoiceSteps({ sheet, email, writtenOn, remind, deposit, today }
         <MoneyStep sheet={sheet} today={today} />
         {remind ? <RemindStep invoice={remind} today={today} /> : null}
       </ol>
-      {draft ? null : <TakeOff sheet={sheet} offDraft={deposit.offDraft} />}
+      {draft ? null : <TakeOff sheet={sheet} offDraft={beside.offDraft} />}
     </>
   );
 }
+
+const depositSays = ({ printedNumber, credited, estimate }: NonNullable<Beside["depositLeft"]>) =>
+  credited === "part"
+    ? `The deposit on invoice ${printedNumber} has a credit, so it isn’t taken off here. Add a line for what is left of it first.`
+    : `The deposit on invoice ${printedNumber} isn’t taken off yet. If this is the last bill for estimate ${estimate}, open that estimate and take it off first.`;
+
+const taxSays = ({ number, taxBasisPoints }: NonNullable<Beside["otherTax"]>) =>
+  `Estimate ${number} was agreed with tax at ${taxBasisPoints / 100}%, and this draft has another tax or none.`;
 
 const MONEY_SAYS: Record<InvoiceSheet["state"], string> = {
   draft: "Once it has been sent, you can mark it paid here.",

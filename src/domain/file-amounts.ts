@@ -4,15 +4,18 @@ const KNOWN = new Set(Intl.supportedValuesOf("currency"));
 const SIGNS: Record<string, string> = { "€": "EUR", "£": "GBP", "₹": "INR", zł: "PLN" };
 const ANY_SIGN = /[A-Z]{3}|[$€£₹]|zł|[\s']/g;
 const NUMBER = /^(\d+|\d{1,3}(?:([.,])\d{3})(?:\2\d{3})*)(?:([.,])(\d+))?$/;
-const WHOLE = /^\d{1,3}([.,])\d{3}(?:\1\d{3})*$/;
+const WHOLE = /^[1-9]\d{0,2}([.,])\d{3}(?:\1\d{3})*$/;
 
 export type DecimalMark = "," | "." | null;
 
-/** What stands before the cents in these cells. Null when none of them has cents to tell by. */
+/**
+ * What stands before the cents in these cells. Null when none of them has cents to tell by: a mark with three
+ * digits after it may be for thousands, unless there is only a zero before it.
+ */
 export function decimalMark(cells: string[]): DecimalMark {
   const ends = (mark: RegExp) => cells.some((cell) => mark.test(cell.replace(ANY_SIGN, "")));
-  const comma = ends(/,\d{1,2}$/);
-  return comma === ends(/\.\d{1,2}$/) ? null : comma ? "," : ".";
+  const comma = ends(/,(\d{1,2}|\d{4,})$|^0,\d+$/);
+  return comma === ends(/\.(\d{1,2}|\d{4,})$|^0\.\d+$/) ? null : comma ? "," : ".";
 }
 
 /** "1,234.50", "1.234,50 €" or "EUR 45" in cents. "1.234" is a thousand and more, unless the file's cents say otherwise. */

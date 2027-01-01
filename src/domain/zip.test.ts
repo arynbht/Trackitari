@@ -52,3 +52,23 @@ it("gives every file its own path, in no folder but its own", () => {
   expect(pathFor(["Files", "../.."], "../../a:b?.txt")).toBe("Files/File/a b .txt");
   expect(pathFor(["Files", "Inc."], "...")).toBe("Files/Inc/File");
 });
+
+it("gives a file a name that Windows, macOS and Linux all take", () => {
+  const pathFor = pathGiver();
+  expect(pathFor(["Files", "Con"], "nul.pdf")).toBe("Files/Con_/nul_.pdf");
+  expect(pathFor(["Files", "Com1 "], "Console.pdf")).toBe("Files/Com1_/Console.pdf");
+  // The same word, once with é as one letter and once as an e and its accent.
+  expect(pathFor(["Files"], "Caf\u00e9.pdf")).toBe("Files/Caf\u00e9.pdf");
+  expect(pathFor(["Files"], "Cafe\u0301.pdf")).toBe("Files/Caf\u00e9 2.pdf");
+});
+
+it("shortens a long name to what every computer can hold, and keeps its ending and whole letters", () => {
+  const pathFor = pathGiver();
+  for (const letter of ["a", "漢", "😀"]) {
+    const name = pathFor([], `1${letter.repeat(300)}.pdf`);
+    expect(name).toMatch(/\.pdf$/);
+    expect(new TextEncoder().encode(name).length).toBeLessThanOrEqual(200);
+    expect(name.isWellFormed()).toBe(true);
+    expect(pathFor([], `1${letter.repeat(300)}.pdf`)).toBe(name.replace(".pdf", " 2.pdf"));
+  }
+});
