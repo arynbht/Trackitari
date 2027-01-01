@@ -1,0 +1,36 @@
+.waits {
+  padding: 4px var(--gutter);
+  background: var(--paper);
+  border-top: 1px solid var(--edge);
+}
+
+.waits li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 24px;
+  min-height: 48px;
+}
+
+.waits li + li {
+  border-top: 1px solid var(--edge);
+}
+
+.waits li > div {
+  display: flex;
+  gap: 22px;
+}
+
+.waits a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 650;
+}
+
+@media (max-width: 760px) {
+  .waits li {
+    padding-top: 10px;
+  }
+}

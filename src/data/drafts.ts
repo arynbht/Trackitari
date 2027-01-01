@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, isNull, max, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lt, max, notInArray, sql } from "drizzle-orm";
 import { hourlyAmount } from "@/domain/money";
 import type { Tx } from "./db";
 import type { Me } from "./me";
@@ -24,7 +24,7 @@ export type PriceToBill = {
   cents: number;
 };
 
-type NewLine = Omit<typeof invoiceLines.$inferInsert, "id" | "invoiceId" | "position">;
+export type NewLine = Omit<typeof invoiceLines.$inferInsert, "id" | "invoiceId" | "position">;
 
 /** The client's one draft, with a line added for every hour and expense to bill that isn't on it yet. */
 export async function draftInvoice(
@@ -73,11 +73,16 @@ export async function billPrice(tx: Tx, me: Me, projectId: string): Promise<stri
     .from(projects)
     .where(eq(projects.id, projectId));
   if (!project?.cents) throw new Refusal("That project has no price to bill.");
-  const client = await billedClient(tx, project.clientId);
-  const id = (await openDraft(tx, client.id)) ?? (await newDraft(tx, me, client));
-  await addLines(tx, id, [
+  return addToDraft(tx, me, project.clientId, [
     { heading: project.name, description: "Fixed price", amountCents: project.cents, priceOf: projectId },
   ]);
+}
+
+/** Puts lines on the client's one draft, making it if there is none, and returns the draft's id. */
+export async function addToDraft(tx: Tx, me: Me, clientId: string, lines: NewLine[]): Promise<string> {
+  const client = await billedClient(tx, clientId);
+  const id = (await openDraft(tx, clientId)) ?? (await newDraft(tx, me, client));
+  await addLines(tx, id, lines);
   return id;
 }
 
@@ -167,7 +172,7 @@ async function newDraft(tx: Tx, me: Me, client: { id: string; termsDays: number 
 }
 
 /** What is on a draft or a numbered invoice. A canceled invoice lets go of its work. */
-const onInvoices = (
+export const onInvoices = (
   tx: Tx,
   work: typeof invoiceLines.timeEntryId | typeof invoiceLines.priceOf | typeof invoiceLines.expenseId,
 ) =>
@@ -177,7 +182,8 @@ const onInvoices = (
     .innerJoin(invoices, eq(invoices.id, invoiceLines.invoiceId))
     .where(and(isNotNull(work), isNull(invoices.voidedAt)));
 
-async function hourLines(tx: Tx, clientId: string): Promise<NewLine[]> {
+/** A line for every hour to bill that is on no invoice and no draft, or only those from before a day. */
+export async function hourLines(tx: Tx, clientId: string, before?: string): Promise<NewLine[]> {
   const rows = await tx
     .select({
       timeEntryId: timeEntries.id,
@@ -193,6 +199,7 @@ async function hourLines(tx: Tx, clientId: string): Promise<NewLine[]> {
       and(
         eq(projects.clientId, clientId),
         canBill,
+        before ? lt(timeEntries.workDate, before) : undefined,
         notInArray(timeEntries.id, onInvoices(tx, invoiceLines.timeEntryId)),
       ),
     )

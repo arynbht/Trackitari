@@ -7,7 +7,7 @@ import { REPORT_PAGES } from "@/domain/report-pages";
 import type { Native } from "@/native/native";
 import { App } from "../../app";
 
-vi.mock("../money/invoice-actions", async (original) => {
+vi.mock("../money/pdf-file", async (original) => {
   const { readFile } = await import("node:fs/promises");
   const font = (weight: string) => readFile(`src/ui/fonts/SchibstedGrotesk-${weight}.ttf`);
   return {

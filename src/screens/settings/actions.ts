@@ -44,6 +44,14 @@ const driving = z.object({
   }),
 });
 
+const reminding = z.object({
+  remindInvoices: z.boolean(),
+  remindMonthEnd: z.boolean(),
+  remindNoTime: z.boolean(),
+  workDays: z.string().regex(/^[1-7]*$/),
+});
+
+export const saveReminding = action(reminding, (tx, _me, input) => saveSettings(tx, input));
 export const saveYou = action(you, (tx, _me, input) => saveSettings(tx, input));
 export const saveBusiness = action(business, (tx, _me, input) => saveSettings(tx, input));
 export const saveCharging = action(charging, (tx, _me, input) => saveSettings(tx, input));

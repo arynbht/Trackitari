@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { listClients } from "@/data/clients";
+import { listCredits } from "@/data/credits";
 import type { Tx } from "@/data/db";
 import { billPrice, draftInvoice, pricesToBill } from "@/data/drafts";
 import { listInvoices, type InvoiceRow } from "@/data/invoices";
@@ -17,6 +18,7 @@ export async function loadMoney(tx: Tx, me: Me, now: Date) {
     today,
     currency: me.currency,
     invoices,
+    credits: await listCredits(tx),
     unpaid: invoices.filter(isUnpaid),
     hours: await unbilledByClient(tx),
     prices: await pricesToBill(tx),

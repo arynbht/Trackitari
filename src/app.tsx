@@ -10,8 +10,10 @@ import { ClientsScreen } from "./screens/clients/clients-screen";
 import { FindBox } from "./screens/find/find-box";
 import { NewMenu } from "./screens/find/new-menu";
 import { ExpensesScreen } from "./screens/money/expenses/expenses-screen";
+import { CreditScreen } from "./screens/money/credit-screen";
 import { InvoiceScreen } from "./screens/money/invoice-screen";
 import { MoneyScreen } from "./screens/money/money-screen";
+import { RepeatingScreen } from "./screens/money/repeating-screen";
 import { TimeScreen } from "./screens/time/time-screen";
 import { ProjectScreen } from "./screens/projects/project-screen";
 import { ReportsScreen } from "./screens/reports/reports-screen";
@@ -25,6 +27,7 @@ import footer from "./ui/footer.module.css";
 import { Link } from "./ui/link";
 import { Problem } from "./ui/notice";
 import { useRoute, type Route } from "./ui/route";
+import { billNow } from "./work/bill-now";
 import { fillDay } from "./work/fill-day";
 import { readMeetings } from "./work/read-calendar";
 import { report } from "@/data/refusal";
@@ -41,8 +44,10 @@ const SCREENS: Record<string, (route: Route) => ReactNode> = {
     return <ProjectScreen key={id} id={id} />;
   },
   money: ({ path, params }) => {
-    const id = path.split("/")[2];
+    const [id, creditId = ""] = path.split("/").slice(2);
     if (id === "expenses") return <ExpensesScreen params={params} />;
+    if (id === "credits") return <CreditScreen key={creditId} id={creditId} />;
+    if (id === "repeating") return <RepeatingScreen />;
     return id ? <InvoiceScreen key={id} id={id} /> : <MoneyScreen />;
   },
   settings: ({ path }) => {
@@ -71,7 +76,7 @@ export function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [route.path]);
-  useToolReading();
+  useTick();
   if (data && !data.started) return <StartScreen />;
   const screen = SCREENS[route.path.split("/")[1] ?? ""] ?? SCREENS.today;
   const tools = data ? (
@@ -93,15 +98,20 @@ export function App() {
   );
 }
 
-/** The tools are read as the app starts and every few minutes after. The sample's are made up. */
-function useToolReading() {
+/**
+ * As the app starts and every few minutes after: what came due goes on a draft, also from while the app
+ * was closed, and the tools are read. The sample's tools are made up.
+ */
+function useTick() {
   useEffect(() => {
     const native = app();
-    if (native.sample) return;
-    const read = () => void fillDay(native, readMeetings).then((kept) => kept && changed(), report);
+    const work = () => {
+      void billNow(native).then((made) => made && changed(), report);
+      if (!native.sample) void fillDay(native, readMeetings).then((kept) => kept && changed(), report);
+    };
     // The installed app may send its first tick before anything listens.
-    read();
-    return native.onTick(read);
+    work();
+    return native.onTick(work);
   }, []);
 }
 

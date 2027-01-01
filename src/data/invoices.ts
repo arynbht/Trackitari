@@ -1,5 +1,6 @@
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { stateOf, type InvoiceState } from "@/domain/invoice-state";
+import type { PaidBy } from "@/domain/paid-by";
 import { localDate } from "@/domain/time";
 import type { Tx } from "./db";
 import { copyAsOfNow } from "./invoice-sheet";
@@ -11,6 +12,8 @@ export type InvoiceRow = {
   id: string;
   /** Null for a draft, as are the two dates. */
   number: number | null;
+  /** The number as it is on paper. */
+  printedNumber: string | null;
   client: { id: string; name: string; color: string };
   issueDate: string | null;
   dueDate: string | null;
@@ -18,6 +21,8 @@ export type InvoiceRow = {
   paidOn: string | null;
   totalCents: number;
   paidCents: number;
+  creditedCents: number;
+  /** Below zero when the client has paid more than they owe. */
   balanceCents: number;
   currency: string;
   state: InvoiceState;
@@ -30,6 +35,7 @@ export async function listInvoices(tx: Tx, today: string, clientId?: string): Pr
     .select({
       id: invoices.id,
       number: invoices.number,
+      printedNumber: invoices.printedNumber,
       clientId: clients.id,
       clientName: clients.name,
       color: clients.color,
@@ -40,6 +46,7 @@ export async function listInvoices(tx: Tx, today: string, clientId?: string): Pr
       >`(select max(${payments.receivedOn}) from ${payments} where ${payments.invoiceId} = ${invoices.id})`,
       totalCents: invoiceTotals.totalCents,
       paidCents: invoiceTotals.paidCents,
+      creditedCents: invoiceTotals.creditedCents,
       balanceCents: invoiceTotals.balanceCents,
       currency: invoices.currency,
       issuedAt: invoices.issuedAt,
@@ -83,11 +90,16 @@ export async function addPayment(
   tx: Tx,
   me: Me,
   id: string,
-  { amountCents, receivedOn, note }: { amountCents: number; receivedOn: string; note: string },
+  payment: {
+    amountCents: number;
+    receivedOn: string;
+    note: string;
+    /** A bank transfer unless said. */ method?: PaidBy;
+  },
   now: Date,
 ): Promise<void> {
-  if (receivedOn > localDate(now, me.timezone)) throw new Refusal("Choose today or an earlier day.");
-  await tx.insert(payments).values({ invoiceId: id, amountCents, receivedOn, note, createdAt: now });
+  if (payment.receivedOn > localDate(now, me.timezone)) throw new Refusal("Choose today or an earlier day.");
+  await tx.insert(payments).values({ invoiceId: id, ...payment, createdAt: now });
 }
 
 export async function removePayment(tx: Tx, invoiceId: string, paymentId: string): Promise<void> {

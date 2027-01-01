@@ -10,6 +10,7 @@ import { Link } from "@/ui/link";
 import { Problem } from "@/ui/notice";
 import { Part, PartActs, PartForm, wide } from "@/ui/part";
 import { useAction } from "@/ui/use-action";
+import { NumberInputs, type NumberValues } from "./number-inputs";
 import { savePaid } from "./paid-actions";
 
 const COUNTRIES = countries();
@@ -34,7 +35,7 @@ function countries() {
 async function load(tx: Tx) {
   return {
     bank: await loadBank(tx),
-    nextInvoice: (await loadSettings(tx)).nextInvoice,
+    settings: await loadSettings(tx),
     newest: await newestInvoice(tx),
   };
 }
@@ -52,11 +53,13 @@ export function PaidPart() {
   );
 }
 
-function PaidForm({ bank, nextInvoice, newest }: Awaited<ReturnType<typeof load>>) {
+function PaidForm({ bank, settings, newest }: Awaited<ReturnType<typeof load>>) {
   const form = usePaidForm({
     ...bank,
     country: bank.country || countryOf(navigator.language),
-    nextInvoice: String(nextInvoice),
+    nextInvoice: String(settings.nextInvoice),
+    invoicePrefix: settings.invoicePrefix,
+    invoiceDigits: String(settings.invoiceDigits),
   });
   return (
     <form
@@ -67,6 +70,7 @@ function PaidForm({ bank, nextInvoice, newest }: Awaited<ReturnType<typeof load>
       }}
     >
       <BankInputs country={form.values.country} field={form.field} />
+      <NumberInputs values={form.values} field={form.field} />
       <Problem>{form.error}</Problem>
       <PartActs>
         <Button type="submit" look="main" disabled={form.saving}>
@@ -95,7 +99,7 @@ function PaidForm({ bank, nextInvoice, newest }: Awaited<ReturnType<typeof load>
   );
 }
 
-type Values = Bank & { nextInvoice: string };
+type Values = Bank & NumberValues;
 type Field = ReturnType<typeof usePaidForm>["field"];
 
 /** What the form holds, and how its last save went. "Saved" lasts until something changes. */
@@ -148,12 +152,6 @@ function BankInputs({ country, field }: { country: string; field: Field }) {
         maxLength={500}
         placeholder="Checks go to the address above"
         {...field("extra")}
-      />
-      <TextField
-        label="Next invoice number"
-        inputMode="numeric"
-        hint="Set it to follow on from the invoices you have already sent."
-        {...field("nextInvoice")}
       />
     </PartForm>
   );

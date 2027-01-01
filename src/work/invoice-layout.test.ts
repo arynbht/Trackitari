@@ -21,6 +21,7 @@ const SHEET: InvoiceSheet = {
   clientId: "client-id",
   state: "draft",
   number: 1042,
+  printedNumber: "1042",
   issueDate: "2026-12-31",
   dueDate: "2027-01-14",
   termsDays: 14,
@@ -43,6 +44,7 @@ const SHEET: InvoiceSheet = {
   taxBasisPoints: 0,
   taxCents: 0,
   totalCents: 237_000,
+  credits: [],
   payments: [],
   balanceCents: 237_000,
   note: "",
@@ -113,7 +115,7 @@ describe("an invoice on paper", () => {
       taxBasisPoints: 825,
       taxCents: 18_728,
       totalCents: 245_728,
-      payments: [{ id: "p", amountCents: 100_000, receivedOn: "2027-01-05", note: "By cheque" }],
+      payments: [{ id: "p", amountCents: 100_000, receivedOn: "2027-01-05", method: "bank", note: "By cheque" }],
       balanceCents: 145_728,
       note: "Thank you for December.",
       payNote: "Cheques are fine too.",
@@ -124,6 +126,45 @@ describe("an invoice on paper", () => {
         "Paid Jan 5, 2027 | -$1,000 | By cheque | Balance due | $1,457.28 | Thank you for December. | How to pay",
     );
     expect(said).toMatch(/Business checking \| Cheques are fine too\.$/);
+  });
+
+  it("shows credits, how money came when it wasn't a transfer, and what was given back", () => {
+    const paid = { id: "p", receivedOn: "2027-01-05", method: "check", note: "Number 12" } as const;
+    const sheet = {
+      credits: [{ id: "c", printedNumber: "INV-1043", totalCents: 20_000 }],
+      payments: [
+        { ...paid, amountCents: 237_000 },
+        { ...paid, id: "q", receivedOn: "2027-01-09", method: "bank" as const, note: "", amountCents: -5_000 },
+      ],
+    };
+    const said = read(lay({ ...sheet, balanceCents: -15_000 })[0]!).join(" | ");
+    expect(said).toContain("INV-1043 | -$200 | Paid Jan 5, 2027 | -$2,370 | Check, Number 12");
+    expect(said).toContain("$50");
+    expect(said).toContain("Paid too much | $150");
+    expectInsideMargins(lay({ ...sheet, balanceCents: -15_000 }));
+    expect(read(lay({ ...sheet, balanceCents: 0 })[0]!).join(" | ")).toContain("Balance due | $0");
+  });
+
+  it("names a credit, and the invoice it is for, and never asks for money", () => {
+    const [page] = lay({
+      printedNumber: "INV-1043",
+      creditFor: { id: "i", printedNumber: "INV-1042" },
+      state: "credited",
+      payTo: [],
+      balanceCents: 0,
+    });
+    const said = read(page!);
+    expect(said.slice(2, 4)).toEqual(["Credit", "INV-1043"]);
+    expect(said.join(" | ")).toContain("Invoice | INV-1042");
+    expect(said).toContain("Total credit");
+    expect(said).not.toContain("How to pay");
+  });
+
+  it("uses the printed number everywhere", () => {
+    const pages = lay({ printedNumber: "INV-0042", groups: [{ heading: "", amountCents: 1, lines: many }] });
+    expect(read(pages[0]!)).toContain("INV-0042");
+    expect(pages.flatMap(read)).toContain("Invoice INV-0042");
+    expect(read(pages[0]!).at(-1)).toBe(`Invoice INV-0042, page 1 of ${pages.length}`);
   });
 
   it("ends every amount at the same right edge", () => {

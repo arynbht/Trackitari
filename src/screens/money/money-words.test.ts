@@ -32,15 +32,18 @@ describe("the headline", () => {
 });
 
 const today = "2026-12-09";
-const invoice = { dueDate: "2027-01-14", paidOn: null };
+const invoice = { dueDate: "2027-01-14", paidOn: null, balanceCents: 5_000, currency: "USD" };
 
 test.each([
   ["due", invoice, "Due Jan 14"],
   ["due", { ...invoice, dueDate: today }, "Due today"],
   ["late", { ...invoice, dueDate: "2026-11-30" }, "9 days late"],
-  ["paid", { ...invoice, paidOn: "2026-12-03" }, "Paid Dec 3"],
+  ["paid", { ...invoice, paidOn: "2026-12-03", balanceCents: 0 }, "Paid Dec 3"],
+  ["paid", { ...invoice, paidOn: "2026-12-03", balanceCents: -3_050 }, "$30.50 to give back"],
+  ["credited", { ...invoice, balanceCents: 0 }, "Credited"],
+  ["credited", { ...invoice, balanceCents: -3_000 }, "$30 to give back"],
   ["canceled", invoice, "Canceled"],
-  ["draft", { dueDate: null, paidOn: null }, "Not sent yet"],
+  ["draft", { ...invoice, dueDate: null }, "Not sent yet"],
 ] as const)("a %s invoice says where it stands", (state, dates, words) => {
   expect(standing({ state, ...dates }, today)).toBe(words);
 });
@@ -50,7 +53,7 @@ test("one day late is one day", () => {
 });
 
 test("an invoice is called by its number, or a draft until it has one", () => {
-  expect(invoiceName(1041)).toBe("1041");
+  expect(invoiceName("INV-1041")).toBe("INV-1041");
   expect(invoiceName(null)).toBe("Draft");
 });
 

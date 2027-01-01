@@ -4,6 +4,7 @@ import styles from "./money-links.module.css";
 const PARTS = [
   { href: "/money", label: "Invoices" },
   { href: "/money/expenses", label: "Expenses" },
+  { href: "/money/repeating", label: "Repeating" },
   { href: "/reports", label: "Reports" },
 ] as const;
 

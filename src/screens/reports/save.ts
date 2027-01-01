@@ -5,7 +5,7 @@ import type { Period } from "@/domain/period";
 import { sheetCsv, type Sheet } from "@/domain/sheet";
 import { localDate } from "@/domain/time";
 import { app, read } from "@/ui/app";
-import { paperFonts } from "../money/invoice-actions";
+import { paperFonts } from "../money/pdf-file";
 
 /** Saves a file the work makes, and says where it went. */
 async function save(name: string, make: () => Promise<Uint8Array>): Promise<Result<string>> {
