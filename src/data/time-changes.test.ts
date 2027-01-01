@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import type { Store, Tx } from "./db";
 import { memoryStore } from "./memory";
 import { messageFrom } from "./refusal";
-import { clients, projects, tasks, timeEntries } from "./schema";
+import { clients, invoiceLines, invoices, projects, tasks, timeEntries } from "./schema";
 import { changeMany, changeNote, type ManyChange } from "./time-changes";
 
 let store: Store;
@@ -115,6 +115,52 @@ describe("all or nothing", () => {
     await run((tx) => changeNote(tx, ids[0] ?? "", ""));
     expect(await refusal(change({ kind: "project", projectId: dear }))).toMatch(/wants a note/);
     expect((await now()).some((entry) => entry.projectId === dear)).toBe(false);
+  });
+});
+
+describe("time on a numbered invoice", () => {
+  const issueFor = (which: string[]) =>
+    run(async (tx) => {
+      const [project] = await tx.select().from(projects).where(eq(projects.id, usual));
+      const [invoice] = await tx
+        .insert(invoices)
+        .values({ clientId: project!.clientId, currency: "USD", termsDays: 14 })
+        .returning();
+      await tx
+        .insert(invoiceLines)
+        .values(which.map((id, position) => ({ invoiceId: invoice!.id, position, timeEntryId: id, amountCents: 100 })));
+      await tx
+        .update(invoices)
+        .set({ number: 1001, issueDate: "2026-12-09", dueDate: "2026-12-23", issuedAt: new Date("2026-12-09") })
+        .where(eq(invoices.id, invoice!.id));
+    });
+
+  const everyChange = async (): Promise<ManyChange[]> => {
+    const [task] = await run((tx) => tx.insert(tasks).values({ projectId: usual, name: "A" }).returning());
+    return [
+      { kind: "project", projectId: dear },
+      { kind: "task", taskId: task!.id },
+      { kind: "billable", billable: false },
+      { kind: "delete" },
+    ];
+  };
+
+  test("stops every kind of change to all of them, and says how many", async () => {
+    await issueFor(ids.slice(0, 1));
+    const before = await now();
+    for (const what of await everyChange()) {
+      expect(await refusal(change(what))).toBe(
+        "Nothing was changed. Of these 2, 1 is on an invoice. Leave it out and try again.",
+      );
+    }
+    expect(await now()).toEqual(before);
+  });
+
+  test("says what to do when it is the only one chosen", async () => {
+    await issueFor(ids);
+    expect(await refusal(change({ kind: "delete" }, ids.slice(0, 1)))).toBe(
+      "This time is on an invoice, so it can't change. Cancel the invoice first.",
+    );
   });
 });
 

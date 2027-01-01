@@ -8,12 +8,14 @@ import type { LogState } from "@/domain/log-state";
 import { SHOWS, type LogView, type Show } from "@/domain/log-view";
 import { PICTURE_DAYS, type WeekShare } from "@/domain/log-picture";
 import { addDays, minuteOfDay } from "@/domain/time";
-import { canBill, entryCents } from "./unbilled";
+import { canBill, entryCents, isBilled } from "./unbilled";
 
 const SHOWN: Record<Show, SQL> = {
   typed: sql`${timeEntries.source} = 'typed'`,
   billable: sql`${timeEntries.billable}`,
   unbillable: sql`not ${timeEntries.billable}`,
+  billed: isBilled,
+  unbilled: sql`(${timeEntries.billable} and not ${isBilled})`,
 };
 
 type Limits = { days?: boolean; show?: boolean };
@@ -179,6 +181,7 @@ export async function logRows(tx: Tx, me: Me, view: LogView): Promise<DatedRow[]
       project: projects.name,
       client: { name: clients.name, color: clients.color },
       task: { id: tasks.id, name: tasks.name },
+      billed: isBilled,
     })
     .from(timeEntries)
     .innerJoin(projects, eq(projects.id, timeEntries.projectId))
@@ -191,10 +194,10 @@ export async function logRows(tx: Tx, me: Me, view: LogView): Promise<DatedRow[]
       desc(timeEntries.createdAt),
       asc(timeEntries.id),
     );
-  return found.map(({ entry, project, client, task }) => ({
+  return found.map(({ entry, project, client, task, billed }) => ({
     date: entry.workDate,
     from: FROM[entry.source],
-    state: entry.billable ? "unbilled" : "unbillable",
+    state: stateOf(entry.billable, billed),
     block: {
       id: entry.id,
       kind: "done",
@@ -209,10 +212,15 @@ export async function logRows(tx: Tx, me: Me, view: LogView): Promise<DatedRow[]
       rateCents: entry.billable ? entry.rateCents : 0,
       note: entry.note,
       source: entry.sourceLabel,
-      billed: false,
+      billed,
       task,
     },
   }));
+}
+
+function stateOf(billable: boolean, billed: boolean): LogState {
+  if (billed) return "billed";
+  return billable ? "unbilled" : "unbillable";
 }
 
 /** What each client's time came to in each week of the picture that starts on `start`. */
