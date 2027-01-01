@@ -1,0 +1,227 @@
+import { and, asc, eq, isNotNull, isNull, max, notInArray, sql } from "drizzle-orm";
+import { hourlyAmount } from "@/domain/money";
+import type { Tx } from "./db";
+import type { Me } from "./me";
+import { Refusal } from "./refusal";
+import { business, clients, invoiceLines, invoices, invoiceTotals, projects, timeEntries } from "./schema";
+import { canBill } from "./unbilled";
+
+export type PriceToBill = {
+  clientId: string;
+  clientName: string;
+  projectId: string;
+  projectName: string;
+  cents: number;
+};
+
+type NewLine = Omit<typeof invoiceLines.$inferInsert, "id" | "invoiceId" | "position">;
+
+/** The client's one draft, with a line added for every hour to bill that isn't on it yet. */
+export async function draftInvoice(
+  tx: Tx,
+  me: Me,
+  clientId: string,
+  { emptyIsFine = false }: { emptyIsFine?: boolean } = {},
+): Promise<string> {
+  const client = await billedClient(tx, clientId);
+  const hours = await hourLines(tx, clientId);
+  const open = await openDraft(tx, clientId);
+  if (!emptyIsFine && !hours.length && !(open && (await hasLines(tx, open)))) {
+    throw new Refusal(`There is nothing to bill ${client.name} for yet.`);
+  }
+  const id = open ?? (await newDraft(tx, me, client));
+  await addLines(tx, id, hours);
+  return id;
+}
+
+/** Fixed prices that are on no invoice, unless it was canceled. */
+export async function pricesToBill(tx: Tx, clientId?: string): Promise<PriceToBill[]> {
+  return tx
+    .select({
+      clientId: clients.id,
+      clientName: clients.name,
+      projectId: projects.id,
+      projectName: projects.name,
+      cents: sql<number>`${projects.fixedCents}`,
+    })
+    .from(projects)
+    .innerJoin(clients, eq(clients.id, projects.clientId))
+    .where(
+      and(
+        isNotNull(projects.fixedCents),
+        notInArray(projects.id, onInvoices(tx, invoiceLines.priceOf)),
+        clientId ? eq(projects.clientId, clientId) : undefined,
+      ),
+    )
+    .orderBy(asc(clients.name), asc(projects.name));
+}
+
+/** Puts a project's fixed price on the client's draft, and returns the draft's id. */
+export async function billPrice(tx: Tx, me: Me, projectId: string): Promise<string> {
+  const [project] = await tx
+    .select({ clientId: projects.clientId, name: projects.name, cents: projects.fixedCents })
+    .from(projects)
+    .where(eq(projects.id, projectId));
+  if (!project?.cents) throw new Refusal("That project has no price to bill.");
+  const client = await billedClient(tx, project.clientId);
+  const id = (await openDraft(tx, client.id)) ?? (await newDraft(tx, me, client));
+  await addLines(tx, id, [
+    { heading: project.name, description: "Fixed price", amountCents: project.cents, priceOf: projectId },
+  ]);
+  return id;
+}
+
+/** Adds a line the person wrote, or changes a line. A line billing hours only takes new words. */
+export async function saveLine(
+  tx: Tx,
+  invoiceId: string,
+  { id, description, amountCents }: { id?: string; description: string; amountCents?: number },
+): Promise<string> {
+  if (!id) {
+    if (amountCents === undefined) throw new Refusal("Enter an amount for this line.");
+    const [added] = await addLines(tx, invoiceId, [{ description, amountCents }]);
+    if (!added) throw new Error("The line was not saved");
+    return added;
+  }
+  const isThisLine = and(eq(invoiceLines.id, id), eq(invoiceLines.invoiceId, invoiceId));
+  const [line] = await tx.select({ minutes: invoiceLines.minutes }).from(invoiceLines).where(isThisLine);
+  if (!line) throw new Refusal("That line isn't there.");
+  const hourly = line.minutes !== null;
+  await tx
+    .update(invoiceLines)
+    .set({ description, amountCents: hourly ? undefined : amountCents })
+    .where(isThisLine);
+  return id;
+}
+
+export async function removeLine(tx: Tx, invoiceId: string, lineId: string): Promise<void> {
+  const removed = await tx
+    .delete(invoiceLines)
+    .where(and(eq(invoiceLines.id, lineId), eq(invoiceLines.invoiceId, invoiceId)))
+    .returning({ id: invoiceLines.id });
+  if (!removed.length) throw new Refusal("That line isn't there.");
+}
+
+export async function updateDraft(
+  tx: Tx,
+  id: string,
+  {
+    termsDays,
+    discountCents,
+    taxBasisPoints,
+    note,
+  }: { termsDays: number; discountCents: number; taxBasisPoints: number; note: string },
+): Promise<void> {
+  const changed = await tx
+    .update(invoices)
+    .set({ termsDays, discountCents, taxBasisPoints, note })
+    .where(eq(invoices.id, id))
+    .returning({ id: invoices.id });
+  if (!changed.length) throw new Refusal("That draft isn't there.");
+  // Checked after saving, so a numbered invoice is refused by the database first.
+  await refuseTooLargeDiscount(tx, id, discountCents);
+}
+
+export async function deleteDraft(tx: Tx, id: string): Promise<void> {
+  const deleted = await tx.delete(invoices).where(eq(invoices.id, id)).returning({ id: invoices.id });
+  if (!deleted.length) throw new Refusal("That draft isn't there.");
+}
+
+async function billedClient(tx: Tx, clientId: string) {
+  const [client] = await tx
+    .select({ id: clients.id, name: clients.name, termsDays: clients.paymentTermsDays })
+    .from(clients)
+    .where(eq(clients.id, clientId));
+  if (!client) throw new Refusal("That client isn't there.");
+  return client;
+}
+
+async function openDraft(tx: Tx, clientId: string): Promise<string | undefined> {
+  const [draft] = await tx
+    .select({ id: invoices.id })
+    .from(invoices)
+    .where(and(eq(invoices.clientId, clientId), isNull(invoices.issuedAt)));
+  return draft?.id;
+}
+
+async function newDraft(tx: Tx, me: Me, client: { id: string; termsDays: number | null }): Promise<string> {
+  const [usual] = await tx.select({ termsDays: business.paymentTermsDays }).from(business);
+  const termsDays = client.termsDays ?? usual?.termsDays;
+  if (termsDays === undefined) throw new Error("The data file has no business row");
+  const [draft] = await tx
+    .insert(invoices)
+    .values({ clientId: client.id, currency: me.currency, termsDays })
+    .returning({ id: invoices.id });
+  if (!draft) throw new Error("The draft was not saved");
+  return draft.id;
+}
+
+/** What is on a draft or a numbered invoice. A canceled invoice lets go of its work. */
+const onInvoices = (tx: Tx, work: typeof invoiceLines.timeEntryId | typeof invoiceLines.priceOf) =>
+  tx
+    .select({ id: work })
+    .from(invoiceLines)
+    .innerJoin(invoices, eq(invoices.id, invoiceLines.invoiceId))
+    .where(and(isNotNull(work), isNull(invoices.voidedAt)));
+
+async function hourLines(tx: Tx, clientId: string): Promise<NewLine[]> {
+  const rows = await tx
+    .select({
+      timeEntryId: timeEntries.id,
+      heading: projects.name,
+      workDate: timeEntries.workDate,
+      description: timeEntries.note,
+      minutes: sql<number>`${timeEntries.chargeMinutes}`,
+      rateCents: timeEntries.rateCents,
+    })
+    .from(timeEntries)
+    .innerJoin(projects, eq(projects.id, timeEntries.projectId))
+    .where(
+      and(
+        eq(projects.clientId, clientId),
+        canBill,
+        notInArray(timeEntries.id, onInvoices(tx, invoiceLines.timeEntryId)),
+      ),
+    )
+    .orderBy(asc(projects.name), asc(timeEntries.workDate), asc(timeEntries.startedAt), asc(timeEntries.createdAt));
+  return rows.map((row) => ({ ...row, amountCents: hourlyAmount(row.minutes, row.rateCents) }));
+}
+
+async function hasLines(tx: Tx, invoiceId: string): Promise<boolean> {
+  const [line] = await tx
+    .select({ id: invoiceLines.id })
+    .from(invoiceLines)
+    .where(eq(invoiceLines.invoiceId, invoiceId))
+    .limit(1);
+  return line !== undefined;
+}
+
+/** One at a time: a long history in one statement would pass SQLite's limit on values. */
+async function addLines(tx: Tx, invoiceId: string, lines: NewLine[]): Promise<string[]> {
+  const [last] = await tx
+    .select({ position: max(invoiceLines.position) })
+    .from(invoiceLines)
+    .where(eq(invoiceLines.invoiceId, invoiceId));
+  let position = last?.position ?? 0;
+  const added: string[] = [];
+  for (const line of lines) {
+    position += 1;
+    const [row] = await tx
+      .insert(invoiceLines)
+      .values({ ...line, invoiceId, position })
+      .returning({ id: invoiceLines.id });
+    if (!row) throw new Error("The line was not saved");
+    added.push(row.id);
+  }
+  return added;
+}
+
+async function refuseTooLargeDiscount(tx: Tx, invoiceId: string, discountCents: number) {
+  const [totals] = await tx
+    .select({ subtotalCents: invoiceTotals.subtotalCents })
+    .from(invoiceTotals)
+    .where(eq(invoiceTotals.invoiceId, invoiceId));
+  if (totals && discountCents > totals.subtotalCents) {
+    throw new Refusal("The discount is more than the lines add up to.");
+  }
+}
