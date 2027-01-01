@@ -15,7 +15,7 @@ import { changeMany } from "./time-changes";
 import { unbilledByClient } from "./unbilled";
 
 const NOW = new Date("2026-12-09T15:00:00Z");
-const HEADER = "Date,Client,Project,Notes,Hours,Start time,Billable?,Invoiced?".split(",");
+const HEADER = "Date,Client,Project,Notes,Hours,Start time,Billable?,Invoiced?,Rate".split(",");
 
 /** The rows a file with these lines gives. */
 function rowsOf(...lines: string[]): ImportRow[] {
@@ -58,8 +58,55 @@ describe("before anything is saved", () => {
         { client: "Marsh Bakery", project: "Menu" },
       ],
       alreadyThere: [],
+      notCharged: [],
     });
     expect(await entries()).toEqual([]);
+  });
+
+  it("knows which rows are for a project that isn't charged by the hour", async () => {
+    const { run, bringIn } = await importing();
+    await bringIn(rowsOf(...LINES));
+    await run((tx) => tx.update(projects).set({ billable: false }).where(eq(projects.name, "Menu")));
+    const { notCharged } = await run((tx) => previewImport(tx, rowsOf(...LINES)));
+    expect(notCharged).toEqual([3, 4]);
+  });
+});
+
+describe("the rates in a file", () => {
+  const RATED = [
+    "2026-10-01,Harbor,Website,Plans,2,,Yes,No,80",
+    "2026-10-02,Harbor,Website,Photos,1,,Yes,Yes,95.50",
+    "2026-10-03,Harbor,Website,Cover,1,,Yes,No,",
+    "2026-10-04,Harbor,Website,Admin,1,,No,No,80",
+  ];
+  const rates = async (entries: () => Promise<{ rateCents: number }[]>) =>
+    (await entries()).map(({ rateCents }) => rateCents);
+
+  it("price its hours in place of the project's own rate, which the other rows get", async () => {
+    const { run, bringIn, entries } = await importing();
+    await bringIn(rowsOf(...RATED));
+    expect(await rates(entries)).toEqual([8000, 9550, 10000, 10000]);
+    expect(await run((tx) => unbilledByClient(tx))).toMatchObject([{ cents: 26000 }]);
+  });
+
+  it("stay when the rate here changes, and go on the invoice", async () => {
+    const { run, bringIn, entries } = await importing();
+    await bringIn(rowsOf(...RATED));
+    await run((tx) => tx.update(business).set({ rateCents: 12000 }));
+    expect(await rates(entries)).toEqual([8000, 9550, 10000, 10000]);
+    const { clientId } = only(await run((tx) => unbilledByClient(tx)));
+    await run((tx) => draftInvoice(tx, ME, clientId));
+    const lines = await run((tx) => tx.select().from(invoiceLines));
+    expect(lines.map((line) => line.amountCents).toSorted((a, b) => a - b)).toEqual([10000, 16000]);
+  });
+
+  it("aren't used for a project that isn't charged by the hour", async () => {
+    const { run, bringIn, entries } = await importing();
+    await bringIn(rowsOf("2026-09-01,Harbor,Website,Before,1"));
+    await run((tx) => tx.update(projects).set({ billable: false }));
+    await bringIn(rowsOf(...RATED));
+    expect(await rates(entries)).toEqual(Array(5).fill(10000));
+    expect((await entries()).slice(1).every((entry) => !entry.billable)).toBe(true);
   });
 });
 

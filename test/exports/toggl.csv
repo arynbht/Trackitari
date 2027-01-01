@@ -1,0 +1,4 @@
+"User","Email","Client","Project","Task","Description","Billable","Start date","Start time","End date","End time","Duration","Tags","Amount (USD)"
+"Robin Vale","robin@vale.example","Lantern Press","Catalog","","Cover","Yes","2026-10-01","09:00:00","2026-10-01","10:30:20","01:30:20","","120.44"
+"Robin Vale","robin@vale.example","Lantern Press","Catalog","","Spine, and ""back""","Yes","2026-10-02","09:00:00","2026-10-02","09:07:00","00:07:00","","9.33"
+"Robin Vale","robin@vale.example","Lantern Press","Catalog","","Planning","No","2026-10-02","10:00:00","2026-10-02","11:00:00","01:00:00","","0.00"

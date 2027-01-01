@@ -11,6 +11,7 @@ export async function loadImports(tx: Tx, me: Me) {
   const past = await listImports(tx);
   return {
     clients: await clientNames(tx),
+    currency: me.currency,
     past: past.map(({ createdAt, ...file }) => ({
       ...file,
       on: formatDate(localDate(createdAt, me.timezone), "full"),

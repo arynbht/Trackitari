@@ -1,6 +1,7 @@
 /** Turns the cells of a file of hours into time, or says what is wrong with a row. */
 import { z } from "zod";
 import { cellOf, guessFrom, type ColumnsOf } from "./columns";
+import { rateReader, type FileRate } from "./file-rate";
 import { readLength } from "./length";
 
 /** The headings each field goes by in a spreadsheet and in other time trackers, the one to prefer first. */
@@ -14,6 +15,9 @@ const HEADINGS = {
   end: ["end time", "stop time", "end", "stop"],
   billable: ["billable", "billable?"],
   billed: ["invoiced?", "invoiced", "billed"],
+  rate: ["billable rate", "hourly rate", "rate"],
+  amount: ["billable amount", "amount"],
+  currency: ["currency"],
 };
 
 export type Field = keyof typeof HEADINGS;
@@ -31,7 +35,7 @@ export type GoodRow = {
   billable: boolean;
   /** The file itself says it was billed. */
   billed: boolean;
-};
+} & FileRate;
 
 export type ReadRow = GoodRow | { line: number; problems: string[] };
 
@@ -48,7 +52,10 @@ const EARLIEST = "1970-01-01";
 const LONGEST_NOTE = 2000;
 const LONGEST_NAME = 160;
 
-export const guessColumns = (header: string[]): Columns => guessFrom(HEADINGS, header);
+/** "Billable Rate (USD)" is the rate, whatever the currency is. */
+const withoutCurrency = (heading: string) => heading.replace(/(rate|amount)\s*\([^)]*\)\s*$/i, "$1");
+
+export const guessColumns = (header: string[]): Columns => guessFrom(HEADINGS, header.map(withoutCurrency));
 
 /** What has to be known before any row can be read, or null when it is. */
 export function missingColumns(columns: Columns): string | null {
@@ -146,24 +153,28 @@ function namesOf(record: string[], columns: Columns, problems: string[]) {
 const saysNo = (text: string) => /^(no|n|false|0|non-billable)$/i.test(text);
 const saysYes = (text: string) => /^(yes|y|true|1)$/i.test(text);
 
-function readRow(record: string[], columns: Columns, line: number, dayFirst: boolean): ReadRow {
+type Reading = { columns: Columns; dayFirst: boolean; rateOf: ReturnType<typeof rateReader> };
+
+function readRow(record: string[], line: number, { columns, dayFirst, rateOf }: Reading): ReadRow {
   const problems: string[] = [];
   const date = dateOf(cellOf(record, columns, "date"), dayFirst, problems);
   const names = namesOf(record, columns, problems);
   const { minutes, start } = timesOf(record, columns, problems);
   const note = cellOf(record, columns, "note");
   if (note.length > LONGEST_NOTE) problems.push("The note is longer than 2,000 characters");
-  if (problems.length) return { line, problems };
   const billable = !saysNo(cellOf(record, columns, "billable"));
   const billed = saysYes(cellOf(record, columns, "billed"));
-  return { line, date, ...names, note, minutes, start, billable, billed };
+  const rate = billable ? rateOf(record, minutes, problems) : { rateCents: null, currency: null };
+  if (problems.length) return { line, problems };
+  return { line, date, ...names, note, minutes, start, billable, billed, ...rate };
 }
 
 /** `cells` is the whole file, headings first, so `line` is the row number a spreadsheet shows. */
 export function readRows(cells: string[][], columns: Columns, { dayFirst }: { dayFirst: boolean }): ReadRow[] {
+  const reading = { columns, dayFirst, rateOf: rateReader(cells, columns) };
   return cells.flatMap((record, index) => {
     const empty = record.every((cell) => !cell.trim());
-    return index === 0 || empty ? [] : [readRow(record, columns, index + 1, dayFirst)];
+    return index === 0 || empty ? [] : [readRow(record, index + 1, reading)];
   });
 }
 

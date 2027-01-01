@@ -13,7 +13,7 @@ const ROWS_AT_ONCE = 200;
 
 const name = z.string().trim().min(1).max(160, "A client or project name in the file is too long.");
 
-/** A row as the page sends it. Anything else in it, such as a rate, is dropped. */
+/** A row as the page sends it. Anything else in it is dropped. */
 const importRow = z.object({
   line: z.number().int().positive(),
   /** What the row is known by, so it never comes in twice. */
@@ -26,6 +26,8 @@ const importRow = z.object({
   start: z.number().int().min(0).max(1439).nullable(),
   billable: z.boolean(),
   billed: z.boolean(),
+  /** What the file says an hour of it cost. Null for the rate the project has here. */
+  rateCents: z.number().int().positive().nullable(),
 });
 
 export const importRows = z
@@ -40,11 +42,14 @@ export type Preview = {
   newProjects: { client: string; project: string }[];
   /** The lines of rows that are here already, from a file or written by hand. */
   alreadyThere: number[];
+  /** The lines of rows on a project that isn't charged by the hour. */
+  notCharged: number[];
 };
 
 export async function previewImport(tx: Tx, rows: ImportRow[]): Promise<Preview> {
   const found = await existingNames(tx);
-  return { ...namesToCreate(found, rows), alreadyThere: await alreadyHere(tx, found, rows) };
+  const notCharged = rows.filter((row) => findProject(found, row)?.billable === false).map((row) => row.line);
+  return { ...namesToCreate(found, rows), alreadyThere: await alreadyHere(tx, found, rows), notCharged };
 }
 
 /** Each new name once, spelled as the first row that has it spells it. */
@@ -132,20 +137,42 @@ export async function importHours(
   for (let at = 0; at < entries.length; at += ROWS_AT_ONCE) {
     await tx.insert(timeEntries).values(entries.slice(at, at + ROWS_AT_ONCE));
   }
+  await priceAsInFile(
+    tx,
+    importId,
+    fresh.filter((row) => projectOf(row).billable && row.billable),
+  );
   const billed = fresh.filter((row) => allBilled || row.billed).map((row) => row.key);
-  await markBilled(tx, importId, billed);
+  await changeRows(tx, importId, billed, { billedElsewhere: true });
   return { rows: fresh.length, minutes: fresh.reduce((sum, row) => sum + row.minutes, 0) };
 }
 
+/** After the rows are in, because the database prices an entry at the project's own rate as it arrives. */
+async function priceAsInFile(tx: Tx, importId: string, rows: ImportRow[]) {
+  const keysAt = new Map<number, string[]>();
+  for (const { rateCents, key } of rows) {
+    if (rateCents === null) continue;
+    const keys = keysAt.get(rateCents);
+    if (keys) keys.push(key);
+    else keysAt.set(rateCents, [key]);
+  }
+  for (const [rateCents, keys] of keysAt) await changeRows(tx, importId, keys, { rateCents });
+}
+
 /**
- * After the rows are in, because the database prices an entry as it arrives and then locks billed time.
- * Time that isn't billable is marked too: behind a fixed price it would be to bill once the price is gone.
+ * Marking rows billed comes last, because the database then locks them. Time that isn't billable is marked
+ * too: behind a fixed price it would be to bill once the price is gone.
  */
-async function markBilled(tx: Tx, importId: string, keys: string[]) {
+async function changeRows(
+  tx: Tx,
+  importId: string,
+  keys: string[],
+  change: { rateCents: number } | { billedElsewhere: true },
+) {
   for (let at = 0; at < keys.length; at += ROWS_AT_ONCE) {
     await tx
       .update(timeEntries)
-      .set({ billedElsewhere: true })
+      .set(change)
       .where(
         and(eq(timeEntries.importId, importId), inArray(timeEntries.importRow, keys.slice(at, at + ROWS_AT_ONCE))),
       );
