@@ -59,6 +59,9 @@ const folderNamed = async (native: Native, name: string) =>
 
 const theCalendar = async (native: Native) => only(await native.store.read((tx) => tx.select().from(calendars)));
 
+const claudeCodeProblem = async (native: Native) =>
+  only(await native.store.read((tx) => tx.select().from(business))).claudeCodeProblem;
+
 describe("reading the tools", () => {
   test("every folder, Claude Code and each calendar are read from two weeks back, and kept", async () => {
     const native = await installed({
@@ -138,8 +141,11 @@ describe("when one can't be read", () => {
     expect(await folderNamed(native, "new")).toMatchObject({ problem: "", readAt: SAMPLE_NOW });
     expect((await theCalendar(native)).readAt).toEqual(SAMPLE_NOW);
     expect(log).toHaveBeenCalledWith(new Error("no such directory"));
+    expect(await claudeCodeProblem(native)).toBe("Claude Code's sessions couldn't be read.");
+    expect(await fillDay(native, oneCall)).toBe(false);
     broken = false;
-    await fillDay(native, oneCall);
+    expect(await fillDay(native, oneCall)).toBe(true);
+    expect(await claudeCodeProblem(native)).toBe("");
     expect(await folderNamed(native, "booking")).toMatchObject({ problem: "", readAt: SAMPLE_NOW });
   });
 
@@ -163,6 +169,18 @@ describe("when one can't be read", () => {
     }
     expect(log).toHaveBeenCalled();
     expect(log.mock.calls.join(" ")).not.toContain("private-k3y");
+  });
+
+  test("the screens read again when one stops working and when it works again, with nothing new kept", async () => {
+    const native = await installed({ sessions: vi.fn(async () => Promise.reject(new Error("It took too long."))) });
+    await fillDay(native, nothing);
+    expect(await claudeCodeProblem(native)).toBe("It took too long.");
+    expect(await fillDay(native, nothing)).toBe(false);
+    native.sessions = async () => [];
+    expect(await fillDay(native, nothing)).toBe(true);
+    native.commits = async () => Promise.reject(new Error("That folder didn't answer."));
+    expect(await fillDay(native, nothing)).toBe(true);
+    expect(await fillDay(native, nothing)).toBe(false);
   });
 
   test("a calendar keeps its reason and the time it last worked", async () => {

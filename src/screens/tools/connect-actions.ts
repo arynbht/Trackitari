@@ -6,7 +6,7 @@ import { loadSettings, saveSettings } from "@/data/settings";
 import { addCalendar, removeCalendar, toolsList } from "@/data/tools";
 import { meetingsLeft, sessionsToday } from "@/data/tools-today";
 import { action, app, changed, read } from "@/ui/app";
-import { fillDayAnew } from "@/work/fill-day";
+import { fillDayAnew, withoutAddress } from "@/work/fill-day";
 import { readMeetings } from "@/work/read-calendar";
 
 const WEEK_MS = 7 * 86_400_000;
@@ -19,10 +19,10 @@ export async function loadCalendars(tx: Tx, me: Me, now: Date) {
   return { calendars: calendars.map((row) => ({ ...row, left: left.get(row.id) ?? 0 })), timezone: me.timezone };
 }
 
-export const loadSessions = async (tx: Tx, me: Me, now: Date) => ({
-  on: (await loadSettings(tx)).claudeCode,
-  places: await sessionsToday(tx, me, now),
-});
+export async function loadSessions(tx: Tx, me: Me, now: Date) {
+  const { claudeCode, claudeCodeProblem } = await loadSettings(tx);
+  return { on: claudeCode, problem: claudeCode ? claudeCodeProblem : "", places: await sessionsToday(tx, me, now) };
+}
 
 async function fillNow(): Promise<void> {
   await fillDayAnew(app(), readMeetings);
@@ -68,16 +68,6 @@ function whyItCantBeKept(typed: TypedCalendar): Promise<string | null> {
     });
 }
 
-/** Whether a sentence repeats any of the address: whoever has that can read the calendar. */
-function repeatsAddress(said: string, address: string): boolean {
-  const { pathname, search, searchParams } = new URL(address);
-  const parts = [...pathname.split("/"), ...searchParams.values()];
-  // A short plain word such as "calendar" is in every service's address and gives nothing away.
-  const secrets = parts.filter((part) => part.length >= 12 || (part.length >= 6 && /[^a-z]/i.test(part)));
-  const whole = [pathname, search].filter((part) => part.length > 1);
-  return said.includes("://") || [...whole, ...secrets].some((secret) => said.includes(secret));
-}
-
 async function whyItCantBeRead(address: string): Promise<string | null> {
   try {
     const ics = await app().calendar(address);
@@ -86,8 +76,7 @@ async function whyItCantBeRead(address: string): Promise<string | null> {
     await readMeetings(ics, now, new Date(now.getTime() + WEEK_MS), timezone);
     return null;
   } catch (error) {
-    const said = messageFrom(error);
-    const why = said && !repeatsAddress(said, address) ? said : CANT_READ;
+    const why = withoutAddress(messageFrom(error), address) ?? CANT_READ;
     // Never the error itself: it may hold the address.
     console.error(`A calendar couldn't be read: ${why}`);
     return why;

@@ -37,6 +37,8 @@ export const business = sqliteTable("business", {
   workDays: text("work_days").notNull().default("12345"),
   dayOff: text("day_off"),
   nextEstimate: integer("next_estimate").notNull().default(101),
+  /** Why Claude Code couldn't be read the last time. Empty when it could. */
+  claudeCodeProblem: text("claude_code_problem").notNull().default(""),
 });
 
 /** How a client pays by bank transfer. What the codes are called depends on the country. */

@@ -1,3 +1,4 @@
+import { report } from "@/data/refusal";
 import { useEffect, useState } from "react";
 import { app, useLoad } from "@/ui/app";
 import { Button } from "@/ui/button";
@@ -54,7 +55,10 @@ function GitCheck() {
       .tools()
       .then(
         (found) => setGit(found.git),
-        (error: unknown) => setProblem(`Couldn't check whether Git is on this computer. ${String(error)}`),
+        (error: unknown) => {
+          report(error);
+          setProblem("Couldn’t check whether Git is on this computer. Commits may not be read.");
+        },
       );
   }, []);
   if (git !== false) return <Problem>{problem}</Problem>;

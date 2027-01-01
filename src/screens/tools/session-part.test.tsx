@@ -24,6 +24,7 @@ async function show({ on = true, ...own }: { on?: boolean } & Partial<Native> = 
 }
 
 const isOn = (native: Native) => native.store.read(async (tx) => (await loadSettings(tx)).claudeCode);
+const saveClaudeCodeOn = (native: Native) => native.store.write((tx) => saveSettings(tx, { claudeCode: true }));
 const button = (name: string) => screen.findByRole("button", { name });
 
 test("it says that only times and folders are read", async () => {
@@ -75,4 +76,16 @@ test("when the computer can't be asked it says so", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   await show({ tools: vi.fn(async () => Promise.reject(new Error("os error 5"))) });
   expect((await screen.findByRole("alert")).textContent).toBe("Claude Code couldn't be looked for. Try again.");
+});
+
+test("when the sessions couldn't be read the row says why, until it is turned off", async () => {
+  const { native, user } = await show();
+  await native.store.write((tx) => saveSettings(tx, { claudeCodeProblem: "Claude Code's sessions couldn't be read." }));
+  await user.click(await button("Turn off"));
+  await button("Turn on");
+  expect(screen.queryByText("Claude Code's sessions couldn't be read.")).toBeNull();
+  await saveClaudeCodeOn(native);
+  cleanup();
+  render(<SessionPart />);
+  expect(await screen.findByText("Claude Code's sessions couldn't be read.")).toBeTruthy();
 });

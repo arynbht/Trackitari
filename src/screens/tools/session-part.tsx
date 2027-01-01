@@ -6,6 +6,7 @@ import { Problem } from "@/ui/notice";
 import { Part, PartRow, PartRows } from "@/ui/part";
 import { useAction } from "@/ui/use-action";
 import { loadSessions, setClaudeCode } from "./connect-actions";
+import s from "./connect.module.css";
 import { report } from "@/data/refusal";
 
 export function SessionPart() {
@@ -19,7 +20,7 @@ export function SessionPart() {
           {found.here ? (
             <Row {...data} busy={busy} onSet={(on) => run(() => setClaudeCode(on))} />
           ) : (
-            <PartRow name="Not on this computer" says="Claude Code wasn't found here." />
+            <PartRow name="Not on this computer" says="Claude Code wasn’t found here." />
           )}
         </PartRows>
       ) : null}
@@ -45,13 +46,22 @@ function useFound() {
   return found;
 }
 
-type RowProps = { on: boolean; places: string[]; busy: boolean; onSet: (on: boolean) => void };
+type RowProps = {
+  on: boolean;
+  /** Why it couldn't be read, or empty. */ problem: string;
+  places: string[];
+  busy: boolean;
+  onSet: (on: boolean) => void;
+};
 
-function Row({ on, places, busy, onSet }: RowProps) {
+const Says = ({ problem, places }: { problem: string; places: string[] }) =>
+  problem ? <span className={s.wrong}>{problem}</span> : sessionsSaid(places);
+
+function Row({ on, problem, places, busy, onSet }: RowProps) {
   return (
     <PartRow
       name={on ? "On" : "Off"}
-      says={on ? sessionsSaid(places) : "Claude Code was found on this computer."}
+      says={on ? <Says problem={problem} places={places} /> : "Claude Code was found on this computer."}
       more={on ? "A session goes to its folder’s client." : undefined}
     >
       <Button disabled={busy} onClick={() => onSet(!on)}>

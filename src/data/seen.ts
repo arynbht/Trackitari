@@ -18,12 +18,17 @@ export async function keepCommits(tx: Tx, me: Me, folderId: string, commits: See
   // It may have been removed while it was being read.
   if (!folder) return 0;
   const kept: Date[] = [];
-  for (const { hash, at, title } of commits) {
+  const fresh = await notYetKept(
+    tx,
+    "commits",
+    commits.map((commit) => ({ ...commit, externalId: commit.hash })),
+  );
+  for (const { externalId, at, title } of fresh) {
     const added = await tx
       .insert(activity)
       .values({
         source: "commits",
-        externalId: hash,
+        externalId,
         happenedAt: new Date(at),
         title: title.slice(0, LONGEST_TITLE),
         folderId,
@@ -43,11 +48,14 @@ export async function keepSessions(tx: Tx, me: Me, marks: SeenSession[], now: Da
     const [nearest, ...above] = foldersHolding(known, mark.folder);
     if (!nearest) return [];
     const seconds = Math.floor(mark.at / 1000);
-    return [{ nearest, above, seconds, externalId: `${nearest.id}/${seconds}`, happenedAt: new Date(mark.at) }];
+    return [
+      { nearest, above, seconds, at: mark.at, externalId: `${nearest.id}/${seconds}`, happenedAt: new Date(mark.at) },
+    ];
   });
   await forgetFromAbove(tx, placed);
   const kept: Date[] = [];
-  for (const { nearest, externalId, happenedAt } of placed) {
+  const fresh = await notYetKept(tx, "claude_code", placed);
+  for (const { nearest, externalId, happenedAt } of fresh) {
     const added = await tx
       .insert(activity)
       .values({
@@ -64,6 +72,24 @@ export async function keepSessions(tx: Tx, me: Me, marks: SeenSession[], now: Da
   }
   await suggestDays(tx, me, kept, now);
   return kept.length;
+}
+
+/**
+ * The ones that aren't kept yet, found in one go: the same two weeks are read every few minutes, and
+ * trying to add each of them again would hold up the screens.
+ */
+async function notYetKept<T extends { externalId: string; at: number }>(
+  tx: Tx,
+  source: "commits" | "claude_code",
+  found: T[],
+): Promise<T[]> {
+  const oldest = new Date(found.reduce((least, { at }) => Math.min(least, at), Date.now()));
+  const rows = await tx
+    .select({ id: activity.externalId })
+    .from(activity)
+    .where(and(eq(activity.source, source), gte(activity.happenedAt, oldest)));
+  const known = new Set(rows.map((row) => row.id));
+  return found.filter(({ externalId }) => !known.has(externalId));
 }
 
 /** A path as it is compared. Windows takes either slash and doesn't mind capitals. */
