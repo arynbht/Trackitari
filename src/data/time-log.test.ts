@@ -1,9 +1,10 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, test } from "vitest";
 import { readView, type LogView } from "@/domain/log-view";
 import type { Store } from "./db";
 import { logCsv } from "./log-csv";
 import { memoryStore } from "./memory";
-import { clients, projects, tasks, timeEntries } from "./schema";
+import { clients, invoiceLines, invoices, projects, tasks, timeEntries } from "./schema";
 import { logChoices, logDays, logPicture, logRows, logTotals, onlyKnown } from "./time-log";
 
 const TODAY = "2026-12-09";
@@ -74,11 +75,64 @@ describe("what the log shows", () => {
   });
 });
 
+/** Puts the time noted `note` on a draft, which can then be given its number, and canceled. */
+async function invoiceFor(note: string, { issued = false, canceled = false } = {}) {
+  await store.write(async (tx) => {
+    const [entry] = await tx.select().from(timeEntries).where(eq(timeEntries.note, note));
+    const [project] = await tx.select().from(projects).where(eq(projects.id, entry!.projectId));
+    const [invoice] = await tx
+      .insert(invoices)
+      .values({ clientId: project!.clientId, currency: "USD", termsDays: 14 })
+      .returning();
+    await tx
+      .insert(invoiceLines)
+      .values({ invoiceId: invoice!.id, position: 1, timeEntryId: entry!.id, amountCents: 10_000 });
+    const theInvoice = eq(invoices.id, invoice!.id);
+    const issuedAt = new Date("2026-12-09T12:00:00Z");
+    if (issued) {
+      await tx
+        .update(invoices)
+        .set({ number: 1001, issueDate: TODAY, dueDate: "2026-12-23", issuedAt })
+        .where(theInvoice);
+    }
+    if (canceled) await tx.update(invoices).set({ voidedAt: issuedAt }).where(theInvoice);
+  });
+}
+
+describe("what has been billed", () => {
+  const menuHour = async () =>
+    (await store.read((tx) => logRows(tx, ME, see({})))).find((row) => row.block.note === "50% of the menu")!;
+
+  test("an hour on a numbered invoice is on an invoice, in the log and in the file", async () => {
+    await invoiceFor("50% of the menu", { issued: true });
+    const row = await menuHour();
+    expect(row).toMatchObject({ state: "billed", block: { billed: true } });
+    expect(logCsv([row], "USD")).toContain("On an invoice");
+  });
+
+  test.each([
+    ["a draft", {}],
+    ["a canceled invoice", { issued: true, canceled: true }],
+  ])("an hour on %s is still not billed", async (_what, how) => {
+    await invoiceFor("50% of the menu", how);
+    expect(await menuHour()).toMatchObject({ state: "unbilled", block: { billed: false } });
+  });
+
+  test("the log narrows to billed or to not billed, and counts both", async () => {
+    await invoiceFor("50% of the menu", { issued: true });
+    expect(await notes({ show: "billed" })).toEqual(["50% of the menu"]);
+    expect((await notes({ show: "unbilled" })).sort()).toEqual(["=1+1", "Old"]);
+    const totals = await store.read((tx) => logTotals(tx, see({ show: "billed" })));
+    expect(totals).toMatchObject({ entries: 1, minutes: 60, unbilledCents: 0 });
+    expect(totals.counts).toMatchObject({ all: 4, billed: 1, unbilled: 2 });
+  });
+});
+
 describe("sums", () => {
   test("are of everything the view shows, and the counts ignore which kind is shown", async () => {
     const totals = await store.read((tx) => logTotals(tx, see({ days: "all", show: "billable" })));
     expect(totals).toMatchObject({ entries: 3, minutes: 195, cents: 35_500, unbilledCents: 35_500 });
-    expect(totals.counts).toEqual({ all: 4, typed: 3, unbillable: 1, billable: 3 });
+    expect(totals.counts).toEqual({ all: 4, typed: 3, unbillable: 1, billable: 3, billed: 0, unbilled: 3 });
   });
 
   test("the picture adds up each client's week, which starts on Monday", async () => {

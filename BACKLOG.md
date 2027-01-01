@@ -66,3 +66,4 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2027-01-01 `action()` logs unknown errors whole, and Drizzle's errors quote the values being written, so other private values (such as calendar addresses) may reach the console. · seen on T-0102
 - 2027-01-01 The sample's `backupNow` and `restore` do nothing, so in `pnpm dev` the page says a copy was made or gone back to while the list stays the same. · seen on T-0118
 - 2027-01-01 `newDraft` in `src/data/drafts.ts` fixes a draft's currency when it is made, so changing the currency in Settings leaves an open draft, and the invoice it becomes, in the old one. · seen on T-0103
+- 2027-01-01 T-0120 reads a calendar before keeping it, but the `webcal:` to `https:` step (`calendarAddress` in `src/data/tools.ts`) is private, so a `webcal:` address reaches `native.calendar` as typed; export it or have the reader accept `webcal:`. · seen on T-0115

@@ -1,4 +1,4 @@
-const ON_INVOICE = "This time is on an invoice, so it can't change. Take it off the draft, or void the invoice, first.";
+const ON_INVOICE = "This time is on an invoice, so it can't change. Cancel the invoice first.";
 
 /** Why some time can't change, in words, or null when all of it can. */
 export function lockedBecause({ all, billed }: { all: number; billed: number }): string | null {

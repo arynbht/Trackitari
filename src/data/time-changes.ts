@@ -1,8 +1,10 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Tx } from "./db";
 import { projects, tasks, timeEntries } from "./schema";
 import { Refusal } from "./refusal";
 import { billableOn, entriesOf } from "./time";
+import { isBilled } from "./unbilled";
+import { lockedBecause } from "@/domain/locked";
 
 export type ManyChange =
   | { kind: "project"; projectId: string }
@@ -20,6 +22,7 @@ export async function changeMany(tx: Tx, ids: string[], change: ManyChange): Pro
   if (entries.some((entry) => entry.minutes === null))
     throw new Refusal("One of these is still running. Stop it first.");
   const these = inArray(timeEntries.id, wanted);
+  await refuseBilled(tx, wanted);
   if (change.kind === "delete") {
     await tx.delete(timeEntries).where(these);
     return;
@@ -29,6 +32,15 @@ export async function changeMany(tx: Tx, ids: string[], change: ManyChange): Pro
     .update(timeEntries)
     .set(await whatChanges(tx, projectIds, change))
     .where(these);
+}
+
+async function refuseBilled(tx: Tx, ids: string[]) {
+  const billed = await tx
+    .select({ id: timeEntries.id })
+    .from(timeEntries)
+    .where(and(inArray(timeEntries.id, ids), isBilled));
+  const why = lockedBecause({ all: ids.length, billed: billed.length });
+  if (why) throw new Refusal(why);
 }
 
 async function whatChanges(tx: Tx, projectIds: string[], change: Exclude<ManyChange, { kind: "delete" }>) {

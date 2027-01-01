@@ -3,7 +3,7 @@ import { PERIODS, periodFrom, type PeriodName } from "./period";
 import { addDays, formatDate, formatMinutes, weekStart } from "./time";
 
 /** Which of the time to show, whatever it was for. */
-export const SHOWS = ["typed", "billable", "unbillable"] as const;
+export const SHOWS = ["typed", "billable", "unbillable", "billed", "unbilled"] as const;
 export type Show = (typeof SHOWS)[number];
 
 const SPANS = ["recent", ...PERIODS, "all"] as const;
