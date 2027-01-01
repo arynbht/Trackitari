@@ -226,7 +226,8 @@ create index repeating_lines_bill on repeating_lines (bill_id, position);
 -- Every time a bill came due, once. It stays when the draft is deleted, so that time isn't billed again.
 create table repeating_runs (
   id text primary key not null,
-  bill_id text not null references repeating_bills (id) on delete cascade,
+  -- Empty once the bill was ended. What it put on an invoice can still be canceled and billed again.
+  bill_id text references repeating_bills (id) on delete set null,
   due_on text not null check (due_on glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
   -- The draft it went on. Empty when there was nothing to bill, or the draft is gone.
   invoice_id text references invoices (id) on delete set null,
@@ -234,6 +235,34 @@ create table repeating_runs (
   unique (bill_id, due_on)
 ) strict;
 create index repeating_runs_invoice on repeating_runs (invoice_id) where invoice_id is not null;
+
+-- The time a bill was due that a line is for. Empty for any other line.
+alter table invoice_lines add column repeating_run_id text references repeating_runs (id) on delete set null;
+create index invoice_lines_run on invoice_lines (repeating_run_id) where repeating_run_id is not null;
+
+-- What a canceled invoice let go of. On its next draft it counts as that draft's, so it comes back once.
+create view repeats_to_bill as
+select r.id as run_id, r.due_on, i.client_id, l.position, l.description, l.amount_cents
+from repeating_runs r
+join invoices i on i.id = r.invoice_id and i.voided_at is not null
+join invoice_lines l on l.invoice_id = i.id and l.repeating_run_id = r.id;
+
+create trigger repeat_billed_once before insert on invoice_lines
+when new.repeating_run_id is not null and exists (
+  select 1 from invoice_lines l join invoices i on i.id = l.invoice_id
+  where l.repeating_run_id = new.repeating_run_id and l.invoice_id <> new.invoice_id and i.voided_at is null
+)
+begin
+  select raise(abort, 'That repeating bill is on an invoice already.');
+end;
+create trigger line_keeps_its_repeat before update of repeating_run_id on invoice_lines
+when new.repeating_run_id is not null and new.repeating_run_id is not old.repeating_run_id begin
+  select raise(abort, 'A line bills one thing. Take it off and add another.');
+end;
+create trigger repeat_goes_with_its_line after insert on invoice_lines
+when new.repeating_run_id is not null begin
+  update repeating_runs set invoice_id = new.invoice_id where id = new.repeating_run_id;
+end;
 
 -- Reminders ----------------------------------------------------------------------------------
 

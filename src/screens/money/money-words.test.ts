@@ -1,7 +1,15 @@
 import { describe, expect, test } from "vitest";
-import { draftLabel, headline, invoiceName, lateBy, noInvoices, standing } from "./money-words";
+import { draftLabel, headline, invoiceName, lateBy, noInvoices, standing, workToBill } from "./money-words";
 
 const usd = (cents: number, lateCents = 0) => ({ currency: "USD", cents, lateCents });
+
+test("what there is to bill is named in one line", () => {
+  const words = (minutes: number, expenses: number, repeats: number) => workToBill({ minutes, expenses, repeats });
+  expect(words(195, 0, 0)).toBe("3:15 hours, ");
+  expect(words(195, 2, 0)).toBe("3:15 hours and 2 expenses, ");
+  expect(words(0, 0, 1)).toBe("1 repeating bill, ");
+  expect(words(60, 1, 2)).toBe("1:00 hours, 1 expense, and 2 repeating bills, ");
+});
 
 describe("the headline", () => {
   test("says what is owed, and how much of that is late", () => {

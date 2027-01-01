@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, isNull, lte, or } from "drizzle-orm";
 import { covers, LAST_DAY, nextAfter, onDayOf, onOrAfter, type Every } from "@/domain/repeat";
 import { localDate } from "@/domain/time";
 import type { Tx } from "./db";
-import { addToDraft, hourLines } from "./drafts";
+import { addToDraft, canceledRepeats, draftsInOtherMoney, hourLines } from "./drafts";
 import type { Me } from "./me";
 import { Refusal } from "./refusal";
 import { clients, invoices, invoiceTotals, repeatingBills, repeatingLines, repeatingRuns } from "./schema";
@@ -59,7 +59,7 @@ export async function listRepeating(tx: Tx): Promise<RepeatingRow[]> {
   });
 }
 
-/** When a bill is next due. `old` is how it was before, unless it had ended. */
+/** When a bill is next due. `old` is how it was before, unless it had ended and its next day went by. */
 function nextDue(rhythm: Rhythm, today: string, old: Bill | null): string {
   if (rhythm.every === "month") {
     const { every, dayOfMonth } = rhythm;
@@ -82,7 +82,9 @@ export async function saveRepeating(tx: Tx, me: Me, input: RepeatingInput, now: 
   const { id, clientId, lines, withHours, endsOn, rhythm } = input;
   if (!lines.length && !withHours) throw new Refusal("Add a line, or choose to bill their hours.");
   const old = id ? await billOf(tx, id) : null;
-  const nextOn = nextDue(rhythm, localDate(now, me.timezone), old && hasEnded(old) ? null : old);
+  const today = localDate(now, me.timezone);
+  const isOver = old !== null && hasEnded(old) && old.nextOn <= today;
+  const nextOn = nextDue(rhythm, today, isOver ? null : old);
   if (endsOn && endsOn < nextOn) {
     throw new Refusal("The last day is before the next bill. Choose a later one, or leave it empty.");
   }
@@ -130,7 +132,8 @@ export async function endRepeating(tx: Tx, id: string): Promise<void> {
 
 /**
  * Puts every bill that has come due on its client's draft, once for each time, also for the times that went
- * by while the app was closed. Returns how many times something was put on a draft.
+ * by while the app was closed. A bill whose client has a draft in another currency stays due until that draft
+ * is gone. Returns how many times something was put on a draft.
  */
 export async function billWhatIsDue(tx: Tx, me: Me, now: Date): Promise<number> {
   const today = localDate(now, me.timezone);
@@ -145,8 +148,9 @@ export async function billWhatIsDue(tx: Tx, me: Me, now: Date): Promise<number> 
       ),
     )
     .orderBy(asc(repeatingBills.createdAt));
+  const held = await draftsInOtherMoney(tx, me);
   let made = 0;
-  for (const bill of due) {
+  for (const bill of due.filter(({ clientId }) => !held.has(clientId))) {
     let { nextOn } = bill;
     for (; nextOn <= today && !hasEnded({ ...bill, nextOn }); nextOn = nextAfter(nextOn, bill.every)) {
       if (await billOnce(tx, me, bill, nextOn, now)) made += 1;
@@ -170,11 +174,15 @@ async function billOnce(tx: Tx, me: Me, bill: Bill, dueOn: string, now: Date): P
     .where(eq(repeatingLines.billId, bill.id))
     .orderBy(asc(repeatingLines.position));
   const lines = [
-    ...fixed.map((line) => ({ ...line, description: `${line.description}, ${covers(dueOn, bill.every)}` })),
+    ...fixed.map((line) => ({
+      ...line,
+      description: `${line.description}, ${covers(dueOn, bill.every)}`,
+      repeatingRunId: run.id,
+    })),
     ...(bill.withHours ? await hourLines(tx, bill.clientId, dueOn) : []),
   ];
   if (!lines.length) return false;
-  const invoiceId = await addToDraft(tx, me, bill.clientId, lines);
+  const invoiceId = await addToDraft(tx, me, bill.clientId, [...(await canceledRepeats(tx, bill.clientId)), ...lines]);
   await tx.update(repeatingRuns).set({ invoiceId }).where(eq(repeatingRuns.id, run.id));
   return true;
 }

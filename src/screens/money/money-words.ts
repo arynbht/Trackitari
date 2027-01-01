@@ -1,4 +1,5 @@
 import type { InvoiceRow } from "@/data/invoices";
+import type { Unbilled } from "@/data/unbilled";
 import { formatMoney } from "@/domain/money";
 import { daysBetween, formatDate, formatMinutes } from "@/domain/time";
 
@@ -38,12 +39,17 @@ export const invoiceName = (printed: string | null): string => printed ?? "Draft
 
 export const draftLabel = (hasDraft: boolean): string => (hasDraft ? "Open the draft" : "Draft invoice");
 
-/** "3:15 hours and 2 expenses, " */
-export const workToBill = ({ minutes, expenses }: { minutes: number; expenses: number }): string => {
-  const spent = `${expenses} ${expenses === 1 ? "expense" : "expenses"}`;
-  if (!minutes) return `${spent}, `;
-  return `${formatMinutes(minutes)} hours${expenses ? ` and ${spent}` : ""}, `;
-};
+const LIST = new Intl.ListFormat("en-US");
+
+/** "3:15 hours, 2 expenses, and 1 repeating bill, " */
+export function workToBill({ minutes, expenses, repeats }: Pick<Unbilled, "minutes" | "expenses" | "repeats">): string {
+  const parts = [
+    minutes ? `${formatMinutes(minutes)} hours` : "",
+    expenses ? `${expenses} ${expenses === 1 ? "expense" : "expenses"}` : "",
+    repeats ? `${repeats} repeating ${repeats === 1 ? "bill" : "bills"}` : "",
+  ];
+  return `${LIST.format(parts.filter(Boolean))}, `;
+}
 
 export const priceToBill = (projectName: string): string => `Fixed price for ${projectName}, `;
 

@@ -125,6 +125,22 @@ describe("drafting an invoice", () => {
     expect(await invoiceOf(await draft(true, other.id))).toMatchObject({ termsDays: 0 });
   });
 
+  it("takes nothing more once the person bills in another currency, until it is sent or deleted", async () => {
+    await work.log(1);
+    const id = await draft();
+    const euros = { ...ME, currency: "EUR" };
+    const inEuros = () => work.run((tx) => draftInvoice(tx, euros, work.clientId));
+    expect(await inEuros()).toBe(id);
+    const logo = await priced({ name: "Logo" });
+    const why = "The draft for Harbor is in USD, and you bill in EUR now. Send that draft or delete it first.";
+    expect(await toldWhy(work.run((tx) => billPrice(tx, euros, logo.id)))).toBe(why);
+    await work.log(1, { note: "Later" });
+    expect(await toldWhy(inEuros())).toBe(why);
+    expect(await linesOf(id)).toHaveLength(1);
+    await issue(id);
+    expect(await invoiceOf(await inEuros())).toMatchObject({ currency: "EUR" });
+  });
+
   it("is refused for a client who isn't there", async () => {
     expect(await toldWhy(draft(true, crypto.randomUUID()))).toBe("That client isn't there.");
   });

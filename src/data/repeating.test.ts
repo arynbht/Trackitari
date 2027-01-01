@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { atWork, ME, only, toldWhy } from "../../test/at-work";
 import { deleteDraft, draftInvoice } from "./drafts";
 import { sheetOf } from "./invoice-sheet";
-import { issueInvoice, listInvoices } from "./invoices";
+import { cancelInvoice, issueInvoice, listInvoices } from "./invoices";
 import {
   billWhatIsDue,
   draftsMade,
@@ -14,8 +14,10 @@ import {
   saveRepeating,
   type RepeatingInput,
 } from "./repeating";
-import { repeatingBills, repeatingRuns } from "./schema";
+import { openWorkReport } from "./reports/open-work";
+import { clients, invoiceLines, invoices, repeatingBills, repeatingRuns } from "./schema";
 import { saveSettings } from "./settings";
+import { unbilledByClient } from "./unbilled";
 
 const at = (day: string) => new Date(`${day}T12:00:00Z`);
 const SET_UP = at("2026-12-09");
@@ -118,6 +120,92 @@ describe("a repeating bill", () => {
   });
 });
 
+describe("a repeating bill on an invoice that is canceled", () => {
+  const sendAndCancel = async (day: string) => {
+    const { id } = only(await drafts());
+    await work.run((tx) => issueInvoice(tx, ME, id, at(day)));
+    await work.run((tx) => cancelInvoice(tx, id, at(day)));
+  };
+  const draft = () => work.run((tx) => draftInvoice(tx, ME, work.clientId));
+  const waiting = () => work.run(unbilledByClient);
+
+  it("is ready to bill again, and comes back on the next draft as it was, once", async () => {
+    await save(hosting());
+    await open("2027-01-01");
+    await work.run((tx) => tx.update(invoiceLines).set({ description: "Hosting and a domain", amountCents: 6_500 }));
+    expect(await waiting()).toEqual([]);
+    await sendAndCancel("2027-01-01");
+    expect(await waiting()).toMatchObject([{ clientName: "Harbor", minutes: 0, repeats: 1, cents: 6_500 }]);
+    const { open: old } = await work.run((tx) => openWorkReport(tx, ME, "2027-01-02"));
+    expect(old).toMatchObject([{ date: "2027-01-01", cents: 6_500 }]);
+
+    const again = await draft();
+    expect(await linesOf(again)).toEqual(["Hosting and a domain"]);
+    expect(await waiting()).toEqual([]);
+    expect(await draft()).toBe(again);
+    expect(await linesOf(again)).toHaveLength(1);
+
+    await sendAndCancel("2027-01-02");
+    expect(await linesOf(await draft())).toEqual(["Hosting and a domain"]);
+  });
+
+  it("comes back with the next time it is due, but not once that draft is deleted", async () => {
+    await save(hosting());
+    await open("2027-01-01");
+    await sendAndCancel("2027-01-01");
+    await open("2027-02-01");
+    const { id } = only(await drafts());
+    expect(await linesOf(id)).toEqual(["Hosting, January 2027", "Hosting, February 2027"]);
+    await work.run((tx) => deleteDraft(tx, id));
+    expect(await waiting()).toEqual([]);
+    expect(await toldWhy(draft())).toBe("There is nothing to bill Harbor for yet.");
+  });
+
+  it("can still be billed after it was ended", async () => {
+    const id = await save(hosting());
+    await open("2027-01-01");
+    await work.run((tx) => endRepeating(tx, id));
+    await sendAndCancel("2027-01-01");
+    expect(await linesOf(await draft())).toEqual(["Hosting, January 2027"]);
+  });
+
+  it("is never on two invoices that count, in the database itself", async () => {
+    await save(hosting());
+    await open("2027-01-01");
+    const line = only(await work.run((tx) => tx.select().from(invoiceLines)));
+    await work.run((tx) => issueInvoice(tx, ME, line.invoiceId, at("2027-01-01")));
+    const twice = work.run(async (tx) => {
+      const other = { clientId: work.clientId, currency: "USD", termsDays: 14 };
+      const { id } = only(await tx.insert(invoices).values(other).returning());
+      await tx.insert(invoiceLines).values({ ...line, id: crypto.randomUUID(), invoiceId: id });
+    });
+    expect(await toldWhy(twice)).toBe("That repeating bill is on an invoice already.");
+  });
+});
+
+describe("a draft in another currency", () => {
+  it("holds its own client's bill back until it is sent, and no other bill", async () => {
+    const marsh = await work.run(async (tx) => only(await tx.insert(clients).values({ name: "Marsh" }).returning()));
+    await work.log(1);
+    const old = await work.run((tx) => draftInvoice(tx, ME, work.clientId));
+    await save(hosting());
+    await save(hosting({ clientId: marsh.id }));
+    const euros = { ...ME, currency: "EUR" };
+    const due = () => work.run((tx) => billWhatIsDue(tx, euros, at("2027-01-01")));
+    expect(await due()).toBe(1);
+    expect((await bills()).map((bill) => [bill.clientName, bill.nextOn])).toEqual([
+      ["Harbor", "2027-01-01"],
+      ["Marsh", "2027-02-01"],
+    ]);
+    await work.run((tx) => issueInvoice(tx, ME, old, at("2027-01-01")));
+    expect(await due()).toBe(1);
+    expect((await drafts()).map((draft) => [draft.client.name, draft.currency])).toEqual([
+      ["Harbor", "EUR"],
+      ["Marsh", "EUR"],
+    ]);
+  });
+});
+
 describe("the hours of the period", () => {
   const monthly = (more: Partial<RepeatingInput> = {}) => hosting({ lines: [], withHours: true, ...more });
 
@@ -192,6 +280,15 @@ describe("pausing and ending", () => {
     await save(hosting({ id }), at("2027-05-10"));
     expect(await open("2027-05-10")).toBe(0);
     expect(only(await bills()).nextOn).toBe("2027-06-01");
+  });
+
+  it("never bills a time again when it starts again in the month it ended", async () => {
+    const id = await save(hosting({ endsOn: "2027-01-31" }));
+    await open("2027-01-01");
+    expect(only(await bills()).standing).toBe("ended");
+    await save(hosting({ id, rhythm: { every: "month", dayOfMonth: 20 } }), at("2027-01-15"));
+    expect(only(await bills()).nextOn).toBe("2027-02-20");
+    expect(await open("2027-01-31")).toBe(0);
   });
 
   it("leaves the drafts it made when it is ended", async () => {

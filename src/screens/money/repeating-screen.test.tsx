@@ -3,7 +3,9 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { openForTest } from "@test/open";
 import { afterEach, expect, test } from "vitest";
-import { listRepeating } from "@/data/repeating";
+import { draftInvoice } from "@/data/drafts";
+import { meOf } from "@/data/me";
+import { billWhatIsDue, listRepeating } from "@/data/repeating";
 import { repeatingBills } from "@/data/schema";
 import { MoneyScreen } from "./money-screen";
 import { RepeatingScreen } from "./repeating-screen";
@@ -54,6 +56,18 @@ test("one that is due today goes on a draft at once, and Money says so", async (
   const look = within(await screen.findByRole("region", { name: "Worth a look" }));
   expect(look.getByText("A repeating bill is on their draft, $250.50 in all.")).toBeTruthy();
   expect(look.getByRole("link", { name: "Look at the draft for Fernwood School" })).toBeTruthy();
+});
+
+test("one that is due waits while the client's draft is in another currency, and says so", async () => {
+  const { native } = await show();
+  await native.store.write(async (tx) => {
+    await draftInvoice(tx, { ...(await meOf(tx)), currency: "EUR" }, (await listRepeating(tx))[0]!.clientId);
+    await tx.update(repeatingBills).set({ nextOn: "2026-12-01" });
+    expect(await billWhatIsDue(tx, await meOf(tx), native.now())).toBe(0);
+  });
+  cleanup();
+  render(<RepeatingScreen />);
+  expect(await screen.findByText("Waits until you send or delete their draft in EUR")).toBeTruthy();
 });
 
 test("a weekly one asks for a day, and can bill only the hours", async () => {

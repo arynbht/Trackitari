@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Tx } from "./db";
-import { clients, expenseLines, expenses, projects, timeEntries } from "./schema";
+import { clients, expenseLines, expenses, projects, repeatsToBill, timeEntries } from "./schema";
 
 export type Unbilled = {
   clientId: string;
@@ -9,9 +9,13 @@ export type Unbilled = {
   minutes: number;
   /** How many expenses the client still has to pay back. */
   expenses: number;
-  /** What the hours and the expenses come to. */
+  /** How many times a repeating bill was due whose invoice was canceled. */
+  repeats: number;
+  /** What all of it comes to. */
   cents: number;
 };
+
+type Part = Pick<Unbilled, "clientId" | "clientName" | "color" | "cents"> & Partial<Unbilled>;
 
 /** What one entry comes to. `hourlyAmount` does the same sum. */
 export const entryCents = sql<number>`cast(round(${timeEntries.chargeMinutes} * ${timeEntries.rateCents} / 60.0) as integer)`;
@@ -30,21 +34,22 @@ export const canBillExpense = sql`(${expenses.billable} and ${expenses.id} not i
 
 /** What hasn't been billed, by client, the largest first. */
 export async function unbilledByClient(tx: Tx): Promise<Unbilled[]> {
-  const spent = new Map((await unbilledExpenses(tx)).map((row) => [row.clientId, row]));
-  const worked = await unbilledHours(tx);
-  const both = worked.map((row) => {
-    const more = spent.get(row.clientId);
-    spent.delete(row.clientId);
-    return { ...row, expenses: more?.expenses ?? 0, cents: row.cents + (more?.cents ?? 0) };
-  });
-  return [...both, ...[...spent.values()].map((row) => ({ ...row, minutes: 0 }))].sort(
-    (a, b) => b.cents - a.cents || a.clientName.localeCompare(b.clientName),
-  );
+  const parts = [...(await unbilledHours(tx)), ...(await unbilledExpenses(tx)), ...(await unbilledRepeats(tx))];
+  const rows = new Map<string, Unbilled>();
+  for (const { clientId, clientName, color, minutes = 0, expenses = 0, repeats = 0, cents } of parts) {
+    const row = rows.get(clientId) ?? { clientId, clientName, color, minutes: 0, expenses: 0, repeats: 0, cents: 0 };
+    row.minutes += minutes;
+    row.expenses += expenses;
+    row.repeats += repeats;
+    row.cents += cents;
+    rows.set(clientId, row);
+  }
+  return [...rows.values()].sort((a, b) => b.cents - a.cents || a.clientName.localeCompare(b.clientName));
 }
 
 const client = { clientId: clients.id, clientName: clients.name, color: clients.color };
 
-async function unbilledHours(tx: Tx): Promise<Omit<Unbilled, "expenses">[]> {
+async function unbilledHours(tx: Tx): Promise<Part[]> {
   return tx
     .select({
       ...client,
@@ -58,13 +63,25 @@ async function unbilledHours(tx: Tx): Promise<Omit<Unbilled, "expenses">[]> {
     .groupBy(clients.id);
 }
 
-async function unbilledExpenses(tx: Tx): Promise<Omit<Unbilled, "minutes">[]> {
+async function unbilledExpenses(tx: Tx): Promise<Part[]> {
   return tx
     .select({ ...client, expenses: sql<number>`count(*)`, cents: sql<number>`sum(${expenseLines.chargeCents})` })
     .from(expenses)
     .innerJoin(expenseLines, eq(expenseLines.expenseId, expenses.id))
     .innerJoin(clients, eq(clients.id, expenses.clientId))
     .where(canBillExpense)
+    .groupBy(clients.id);
+}
+
+async function unbilledRepeats(tx: Tx): Promise<Part[]> {
+  return tx
+    .select({
+      ...client,
+      repeats: sql<number>`count(distinct ${repeatsToBill.runId})`,
+      cents: sql<number>`sum(${repeatsToBill.amountCents})`,
+    })
+    .from(repeatsToBill)
+    .innerJoin(clients, eq(clients.id, repeatsToBill.clientId))
     .groupBy(clients.id);
 }
 

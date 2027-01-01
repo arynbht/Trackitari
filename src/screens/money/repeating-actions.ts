@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { listClients } from "@/data/clients";
 import type { Tx } from "@/data/db";
+import { draftsInOtherMoney } from "@/data/drafts";
 import type { Me } from "@/data/me";
 import * as repeating from "@/data/repeating";
 import { parseMoney } from "@/domain/money";
@@ -11,6 +12,7 @@ import { action } from "@/ui/app";
 export const loadRepeating = async (tx: Tx, me: Me, now: Date) => ({
   rows: await repeating.listRepeating(tx),
   clients: (await listClients(tx)).map(({ id, name, archived }) => ({ id, name, archived })),
+  drafts: await draftsInOtherMoney(tx, me),
   currency: me.currency,
   today: localDate(now, me.timezone),
 });

@@ -67,7 +67,10 @@ export function DeleteDraftDialog({ sheet, open, onClose }: Props) {
   const { run, busy, error } = useAction();
   return (
     <Dialog open={open} onClose={onClose} title="Delete this draft?">
-      <p>Its hours and expenses stay yours to bill. Lines you added and words you changed are gone for good.</p>
+      <p>
+        Its hours, expenses and fixed prices stay yours to bill. A repeating bill on it isn’t billed again for that
+        time. Lines you added and words you changed are gone for good.
+      </p>
       <Problem>{error}</Problem>
       <PartActs>
         <Button

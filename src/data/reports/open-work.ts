@@ -6,7 +6,7 @@ import { sumOf, type Row, type Sheet } from "@/domain/sheet";
 import { localDate } from "@/domain/time";
 import type { Tx } from "../db";
 import type { Me } from "../me";
-import { clients, projects, timeEntries } from "../schema";
+import { clients, projects, repeatsToBill, timeEntries } from "../schema";
 import { canBill, entryCents } from "../unbilled";
 import { openExpenses } from "./expenses-in";
 
@@ -58,13 +58,23 @@ const openSpent = async (tx: Tx): Promise<Open[]> =>
       : [],
   );
 
+/** What repeating bills put on invoices that were canceled, as old as the day each was due. */
+const openRepeats = (tx: Tx): Promise<Open[]> =>
+  tx
+    .select({ date: repeatsToBill.dueOn, ...client, minutes: sql<number>`0`, cents: repeatsToBill.amountCents })
+    .from(repeatsToBill)
+    .innerJoin(clients, eq(clients.id, repeatsToBill.clientId));
+
 const sum = (rows: { cents: number }[]) => rows.reduce((all, row) => all + row.cents, 0);
 
 /** How old the work is that nobody has been billed for, by client. */
 export async function openWorkReport(tx: Tx, me: Me, today: string) {
-  const open = [...(await openHours(tx)), ...(await openPrices(tx, me)), ...(await openSpent(tx))].filter(
-    (row) => row.cents || row.minutes,
-  );
+  const open = [
+    ...(await openHours(tx)),
+    ...(await openPrices(tx, me)),
+    ...(await openSpent(tx)),
+    ...(await openRepeats(tx)),
+  ].filter((row) => row.cents || row.minutes);
   const rows = [...Map.groupBy(open, (row) => row.clientId)]
     .map(([clientId, mine]): Row => {
       const ages = AGES.map((_, age) => sum(mine.filter((row) => ageOf(row.date, today) === age)) || null);
@@ -84,6 +94,7 @@ export async function openWorkReport(tx: Tx, me: Me, today: string) {
     about: [
       "Finished work, and expenses the client pays back, that are on no numbered invoice, by the day of each. What is on a draft is still here.",
       "A fixed price is as old as the last day you worked for it, and its hours aren't counted as well.",
+      "A repeating bill is here when its invoice was canceled, until it is on a draft again.",
     ],
     file: `Not billed ${today}`,
     days: [today, today],

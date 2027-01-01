@@ -170,7 +170,10 @@ function CancelInvoice({ sheet: { id, printedNumber: number } }: { sheet: Invoic
         Cancel this invoice
       </Button>
       <Dialog open={asking} onClose={close} title={`Cancel invoice ${number}?`}>
-        <p>Its hours and expenses can be billed again, and number {number} stays used.</p>
+        <p>
+          Its hours, expenses, fixed prices and repeating bills can be billed again. Lines you added yourself don’t come
+          back, and number {number} stays used.
+        </p>
         <Problem>{error}</Problem>
         <PartActs>
           <Button look="main" disabled={busy} onClick={() => run(() => cancel(id), close)}>

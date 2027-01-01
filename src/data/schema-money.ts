@@ -47,6 +47,7 @@ export const invoiceLines = sqliteTable("invoice_lines", {
   timeEntryId: text("time_entry_id"),
   priceOf: text("price_of"),
   expenseId: text("expense_id"),
+  repeatingRunId: text("repeating_run_id"),
 });
 
 export const payments = sqliteTable("payments", {
@@ -129,11 +130,22 @@ export const repeatingLines = sqliteTable("repeating_lines", {
 /** Every time a repeating bill came due, and the draft it went on. */
 export const repeatingRuns = sqliteTable("repeating_runs", {
   id: id(),
-  billId: text("bill_id").notNull(),
+  /** Null once the bill was ended. */
+  billId: text("bill_id"),
   dueOn: text("due_on").notNull(),
   invoiceId: text("invoice_id"),
   createdAt: createdAt(),
 });
+
+/** The lines of repeating bills that a canceled invoice let go of. */
+export const repeatsToBill = sqliteView("repeats_to_bill", {
+  runId: text("run_id").notNull(),
+  dueOn: text("due_on").notNull(),
+  clientId: text("client_id").notNull(),
+  position: integer().notNull(),
+  description: text().notNull(),
+  amountCents: integer("amount_cents").notNull(),
+}).existing();
 
 /** What the person spent, or drove. `expense_lines` has what it says and charges on an invoice. */
 export const expenses = sqliteTable("expenses", {

@@ -33,10 +33,17 @@ export function RepeatingScreen() {
   );
 }
 
-type ListProps = { rows: RepeatingRow[]; clients: ClientChoice[]; currency: string; today: string };
+type ListProps = {
+  rows: RepeatingRow[];
+  clients: ClientChoice[];
+  /** The currency of each client's draft that isn't in the person's own. */
+  drafts: Map<string, string>;
+  currency: string;
+  today: string;
+};
 type Asked = { what: "change" | "end"; row: RepeatingRow } | { what: "add"; row?: undefined } | null;
 
-function RepeatingList({ rows, clients, currency, today }: ListProps) {
+function RepeatingList({ rows, clients, drafts, currency, today }: ListProps) {
   const [asked, setAsked] = useState<Asked>(null);
   const close = () => setAsked(null);
   const addButton = (label: string) => (
@@ -54,7 +61,14 @@ function RepeatingList({ rows, clients, currency, today }: ListProps) {
           </div>
           <ul>
             {rows.map((row) => (
-              <Row key={row.id} row={row} currency={currency} today={today} onAsk={(what) => setAsked({ what, row })} />
+              <Row
+                key={row.id}
+                row={row}
+                draftIn={drafts.get(row.clientId)}
+                currency={currency}
+                today={today}
+                onAsk={(what) => setAsked({ what, row })}
+              />
             ))}
           </ul>
           <p className={styles.aside}>
@@ -94,11 +108,17 @@ function NoneYet({ canAdd, children }: { canAdd: boolean; children: ReactNode })
   return <Empty action={addClient}>A repeating bill needs a client to go to.</Empty>;
 }
 
-type RowProps = { row: RepeatingRow; currency: string; today: string; onAsk: (what: "change" | "end") => void };
+type RowProps = {
+  row: RepeatingRow;
+  draftIn: string | undefined;
+  currency: string;
+  today: string;
+  onAsk: (what: "change" | "end") => void;
+};
 
-function Row({ row, currency, today, onAsk }: RowProps) {
+function Row({ row, draftIn, currency, today, onAsk }: RowProps) {
   const { run, busy, error } = useAction();
-  const { id, standing, clientName, color, amountCents, endsOn } = row;
+  const { id, standing, clientName, color, amountCents, endsOn, nextOn } = row;
   const act = (label: string, onClick: () => void) => (
     <Button look="text" aria-label={`${label} ${billsFor(row)} for ${clientName}`} disabled={busy} onClick={onClick}>
       {label}
@@ -114,6 +134,9 @@ function Row({ row, currency, today, onAsk }: RowProps) {
       <span className={styles.when}>
         {whenDue(row, today)}
         {standing === "running" && endsOn ? <small>Until {formatDate(endsOn, "full")}</small> : null}
+        {standing === "running" && draftIn && nextOn <= today ? (
+          <small>Waits until you send or delete their draft in {draftIn}</small>
+        ) : null}
       </span>
       <b className={styles.amount}>{amountCents ? formatMoney(amountCents, currency) : "By the hour"}</b>
       <div className={styles.act}>

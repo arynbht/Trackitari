@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, isNull, lt, max, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lt, max, ne, notInArray, sql } from "drizzle-orm";
 import { hourlyAmount } from "@/domain/money";
 import type { Tx } from "./db";
 import type { Me } from "./me";
@@ -12,6 +12,7 @@ import {
   invoices,
   invoiceTotals,
   projects,
+  repeatsToBill,
   timeEntries,
 } from "./schema";
 import { canBill, canBillExpense } from "./unbilled";
@@ -26,7 +27,7 @@ export type PriceToBill = {
 
 export type NewLine = Omit<typeof invoiceLines.$inferInsert, "id" | "invoiceId" | "position">;
 
-/** The client's one draft, with a line added for every hour and expense to bill that isn't on it yet. */
+/** The client's one draft, with a line added for everything to bill that isn't on it yet, except fixed prices. */
 export async function draftInvoice(
   tx: Tx,
   me: Me,
@@ -34,12 +35,17 @@ export async function draftInvoice(
   { emptyIsFine = false }: { emptyIsFine?: boolean } = {},
 ): Promise<string> {
   const client = await billedClient(tx, clientId);
-  const work = [...(await hourLines(tx, clientId)), ...(await spentLines(tx, clientId))];
+  const work = [
+    ...(await hourLines(tx, clientId)),
+    ...(await spentLines(tx, clientId)),
+    ...(await canceledRepeats(tx, clientId)),
+  ];
   const open = await openDraft(tx, clientId);
-  if (!emptyIsFine && !work.length && !(open && (await hasLines(tx, open)))) {
+  if (!emptyIsFine && !work.length && !(open && (await hasLines(tx, open.id)))) {
     throw new Refusal(`There is nothing to bill ${client.name} for yet.`);
   }
-  const id = open ?? (await newDraft(tx, me, client));
+  if (open && !work.length) return open.id;
+  const id = await draftInMyMoney(tx, me, client);
   await addLines(tx, id, work);
   return id;
 }
@@ -80,10 +86,30 @@ export async function billPrice(tx: Tx, me: Me, projectId: string): Promise<stri
 
 /** Puts lines on the client's one draft, making it if there is none, and returns the draft's id. */
 export async function addToDraft(tx: Tx, me: Me, clientId: string, lines: NewLine[]): Promise<string> {
-  const client = await billedClient(tx, clientId);
-  const id = (await openDraft(tx, clientId)) ?? (await newDraft(tx, me, client));
+  const id = await draftInMyMoney(tx, me, await billedClient(tx, clientId));
   await addLines(tx, id, lines);
   return id;
+}
+
+/** Prices, rates and repeating bills have no currency of their own, so they only go on a draft in the person's. */
+async function draftInMyMoney(tx: Tx, me: Me, client: BilledClient): Promise<string> {
+  const open = await openDraft(tx, client.id);
+  if (!open) return newDraft(tx, me, client);
+  if (open.currency !== me.currency) {
+    throw new Refusal(
+      `The draft for ${client.name} is in ${open.currency}, and you bill in ${me.currency} now. Send that draft or delete it first.`,
+    );
+  }
+  return open.id;
+}
+
+/** The currency of each draft that isn't in the person's own, by client. Nothing is added to those. */
+export async function draftsInOtherMoney(tx: Tx, me: Me): Promise<Map<string, string>> {
+  const rows = await tx
+    .select({ clientId: invoices.clientId, currency: invoices.currency })
+    .from(invoices)
+    .where(and(isNull(invoices.issuedAt), ne(invoices.currency, me.currency)));
+  return new Map(rows.map(({ clientId, currency }) => [clientId, currency]));
 }
 
 /** Puts a line that bills no hours on the client's draft, such as a deposit. Less than nothing takes money off. */
@@ -94,7 +120,7 @@ export async function billWords(
   line: { description: string; amountCents: number },
 ): Promise<{ invoiceId: string; lineId: string }> {
   const client = await billedClient(tx, clientId);
-  const invoiceId = (await openDraft(tx, clientId)) ?? (await newDraft(tx, me, client));
+  const invoiceId = (await openDraft(tx, clientId))?.id ?? (await newDraft(tx, me, client));
   return { invoiceId, lineId: await saveLine(tx, invoiceId, line) };
 }
 
@@ -154,7 +180,9 @@ export async function deleteDraft(tx: Tx, id: string): Promise<void> {
   if (!deleted.length) throw new Refusal("That draft isn't there.");
 }
 
-async function billedClient(tx: Tx, clientId: string) {
+type BilledClient = { id: string; name: string; termsDays: number | null };
+
+async function billedClient(tx: Tx, clientId: string): Promise<BilledClient> {
   const [client] = await tx
     .select({ id: clients.id, name: clients.name, termsDays: clients.paymentTermsDays })
     .from(clients)
@@ -163,15 +191,15 @@ async function billedClient(tx: Tx, clientId: string) {
   return client;
 }
 
-async function openDraft(tx: Tx, clientId: string): Promise<string | undefined> {
+async function openDraft(tx: Tx, clientId: string): Promise<{ id: string; currency: string } | undefined> {
   const [draft] = await tx
-    .select({ id: invoices.id })
+    .select({ id: invoices.id, currency: invoices.currency })
     .from(invoices)
     .where(and(eq(invoices.clientId, clientId), isNull(invoices.issuedAt)));
-  return draft?.id;
+  return draft;
 }
 
-async function newDraft(tx: Tx, me: Me, client: { id: string; termsDays: number | null }): Promise<string> {
+async function newDraft(tx: Tx, me: Me, client: BilledClient): Promise<string> {
   const [usual] = await tx.select({ termsDays: business.paymentTermsDays }).from(business);
   const termsDays = client.termsDays ?? usual?.termsDays;
   if (termsDays === undefined) throw new Error("The data file has no business row");
@@ -239,6 +267,19 @@ async function spentLines(tx: Tx, clientId: string): Promise<NewLine[]> {
       ),
     )
     .orderBy(asc(expenses.spentOn), asc(expenses.createdAt));
+}
+
+/** What repeating bills put on invoices that were canceled, in the words and sums those had. */
+export async function canceledRepeats(tx: Tx, clientId: string): Promise<NewLine[]> {
+  return tx
+    .select({
+      repeatingRunId: repeatsToBill.runId,
+      description: repeatsToBill.description,
+      amountCents: repeatsToBill.amountCents,
+    })
+    .from(repeatsToBill)
+    .where(eq(repeatsToBill.clientId, clientId))
+    .orderBy(asc(repeatsToBill.dueOn), asc(repeatsToBill.position));
 }
 
 async function hasLines(tx: Tx, invoiceId: string): Promise<boolean> {

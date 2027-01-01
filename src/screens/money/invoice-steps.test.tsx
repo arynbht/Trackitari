@@ -207,7 +207,8 @@ test("canceling asks once more, says what it means, and keeps the number used", 
   await user.click(button("Cancel this invoice"));
   const dialog = within(screen.getByRole("dialog"));
   expect(screen.getByRole("dialog").textContent).toContain(
-    "Its hours and expenses can be billed again, and number 1042 stays used.",
+    "Its hours, expenses, fixed prices and repeating bills can be billed again. " +
+      "Lines you added yourself don’t come back, and number 1042 stays used.",
   );
   await user.click(dialog.getByRole("button", { name: "Keep it" }));
   expect((await row()).voidedAt).toBeNull();

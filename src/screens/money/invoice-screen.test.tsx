@@ -232,6 +232,9 @@ test("deleting a draft asks once more, then goes back to Money", async () => {
   const drafts = () => native.store.read((tx) => tx.select().from(invoices).where(eq(invoices.id, id)));
   await user.click(button("Change the lines"));
   await user.click(button("Delete this draft"));
+  expect(screen.getByRole("dialog").textContent).toContain(
+    "Its hours, expenses and fixed prices stay yours to bill. A repeating bill on it isn’t billed again for that time.",
+  );
   await user.click(button("Keep it"));
   expect(await drafts()).toHaveLength(1);
   await user.click(button("Delete this draft"));
