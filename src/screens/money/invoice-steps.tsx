@@ -11,7 +11,7 @@ import { Problem } from "@/ui/notice";
 import { PartActs } from "@/ui/part";
 import { useAction } from "@/ui/use-action";
 import { CreditDialog, leftToCredit } from "./credit-dialog";
-import { cancel, savePdf, takeOffGivenBack, takeOffPayment, writeEmail } from "./invoice-actions";
+import { cancel, savePdf, takeOffGivenBack, takeOffPayment, writeEmail, type DepositOnPage } from "./invoice-actions";
 import sheetStyles from "./invoice-sheet.module.css";
 import s from "./invoice-steps.module.css";
 import { GiveBackDialog, PaymentDialog } from "./payment-dialog";
@@ -25,11 +25,12 @@ type Props = {
   writtenOn: string | null;
   /** When it is nearly due or late. */
   remind: ToRemind | null;
+  deposit: DepositOnPage;
   today: string;
 };
 
 /** What is done with an invoice, in the order it is done. A canceled one has nothing left to do. */
-export function InvoiceSteps({ sheet, email, writtenOn, remind, today }: Props) {
+export function InvoiceSteps({ sheet, email, writtenOn, remind, deposit, today }: Props) {
   const { id, printedNumber, state } = sheet;
   if (state === "canceled") return null;
   const draft = state === "draft";
@@ -40,6 +41,9 @@ export function InvoiceSteps({ sheet, email, writtenOn, remind, today }: Props) 
           {draft
             ? `It gets number ${printedNumber} and today’s date, and everything on it counts as billed.`
             : `It has number ${printedNumber}. Saving it again gives you the same invoice.`}
+          {deposit.byHand
+            ? ` The deposit on invoice ${deposit.byHand} has a credit, so it isn’t taken off here. Add a line for what is left of it first.`
+            : null}
         </SavePdf>
         <EmailStep
           clientName={sheet.to.name}
@@ -50,7 +54,7 @@ export function InvoiceSteps({ sheet, email, writtenOn, remind, today }: Props) 
         <MoneyStep sheet={sheet} today={today} />
         {remind ? <RemindStep invoice={remind} today={today} /> : null}
       </ol>
-      {draft ? null : <TakeOff sheet={sheet} />}
+      {draft ? null : <TakeOff sheet={sheet} offDraft={deposit.offDraft} />}
     </>
   );
 }
@@ -139,7 +143,7 @@ function RemindStep({ invoice, today }: { invoice: ToRemind; today: string }) {
 }
 
 /** Canceling is for an invoice nobody has paid. A credit is for all the others, or for a part. */
-function TakeOff({ sheet }: { sheet: InvoiceSheet }) {
+function TakeOff({ sheet, offDraft }: { sheet: InvoiceSheet; offDraft: boolean }) {
   const [crediting, setCrediting] = useState(false);
   const { payments, credits, currency } = sheet;
   return (
@@ -155,12 +159,12 @@ function TakeOff({ sheet }: { sheet: InvoiceSheet }) {
         </Button>
       ) : null}
       <CreditDialog sheet={sheet} open={crediting} onClose={() => setCrediting(false)} />
-      {payments.length + credits.length === 0 ? <CancelInvoice sheet={sheet} /> : null}
+      {payments.length + credits.length === 0 ? <CancelInvoice sheet={sheet} offDraft={offDraft} /> : null}
     </>
   );
 }
 
-function CancelInvoice({ sheet: { id, printedNumber: number } }: { sheet: InvoiceSheet }) {
+function CancelInvoice({ sheet: { id, printedNumber: number }, offDraft }: { sheet: InvoiceSheet; offDraft: boolean }) {
   const [asking, setAsking] = useState(false);
   const { run, busy, error } = useAction();
   const close = () => setAsking(false);
@@ -174,6 +178,7 @@ function CancelInvoice({ sheet: { id, printedNumber: number } }: { sheet: Invoic
           Its hours, expenses, fixed prices and repeating bills can be billed again. Lines you added yourself don’t come
           back, and number {number} stays used.
         </p>
+        {offDraft ? <p>Your draft takes off the deposit billed here. That line goes from the draft too.</p> : null}
         <Problem>{error}</Problem>
         <PartActs>
           <Button look="main" disabled={busy} onClick={() => run(() => cancel(id), close)}>

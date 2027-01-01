@@ -1,12 +1,13 @@
 /** What a client's yes starts: a project, a deposit, and taking the deposit off the last bill. */
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { Tx } from "./db";
-import { billWords } from "./drafts";
+import { lineTakingOff, refuseOtherMoney } from "./deposits";
+import { billWords, onInvoices } from "./drafts";
 import { estimateSheetOf, type EstimateLine, type EstimateSheet } from "./estimate-sheet";
 import type { Me } from "./me";
 import { saveProject } from "./projects";
 import { Refusal } from "./refusal";
-import { estimates, invoices } from "./schema";
+import { estimates, invoiceLines, invoices, projects } from "./schema";
 
 /** `price` bills what was agreed. `hours` bills the time it takes, with the hours agreed as the budget. */
 export type Bills = "price" | "hours";
@@ -21,6 +22,7 @@ export async function startProject(
 ): Promise<string> {
   const sheet = await accepted(tx, me, id, now);
   if (sheet.project) return sheet.project.id;
+  refuseOtherMoney(me, sheet);
   const agreed = { id: null, clientId: sheet.clientId, name };
   const made = await saveProject(
     tx,
@@ -42,7 +44,13 @@ function oneRate(lines: EstimateLine[]): number | null {
 export async function billDeposit(tx: Tx, me: Me, id: string, cents: number, now: Date): Promise<string> {
   const sheet = await accepted(tx, me, id, now);
   if (sheet.deposit) throw new Refusal("Its deposit is on an invoice already.");
+  if (sheet.project && (await isPriceBilled(tx, sheet.project.id))) {
+    throw new Refusal("The whole price is on an invoice already, so there is no deposit to ask for.");
+  }
   if (cents > sheet.totalCents) throw new Refusal("The deposit is more than the whole estimate.");
+  if (cents === sheet.totalCents) {
+    throw new Refusal("That is the whole estimate, not a deposit. Make its project and bill the price instead.");
+  }
   const description = `Deposit for ${sheet.title}, estimate ${sheet.number}`;
   const { invoiceId, lineId } = await billWords(tx, me, sheet.clientId, { description, amountCents: cents });
   await refuseOtherCurrency(tx, invoiceId, sheet);
@@ -53,15 +61,17 @@ export async function billDeposit(tx: Tx, me: Me, id: string, cents: number, now
 /** Takes the deposit off the client's draft, so that it isn't charged twice. Returns the draft's id. */
 export async function takeDepositOff(tx: Tx, me: Me, id: string, now: Date): Promise<string> {
   const sheet = await accepted(tx, me, id, now);
-  const { deposit } = sheet;
-  if (deposit?.number == null) throw new Refusal("Save the deposit's invoice as a PDF first, so it has a number.");
+  if (!sheet.deposit) throw new Refusal("No deposit was billed for this estimate.");
   if (sheet.depositOff) throw new Refusal("The deposit is taken off an invoice already.");
-  const description = `Deposit already billed, invoice ${deposit.number}`;
-  const line = { description, amountCents: -deposit.cents };
-  const { invoiceId, lineId } = await billWords(tx, me, sheet.clientId, line);
+  const { invoiceId, lineId } = await billWords(tx, me, sheet.clientId, lineTakingOff(sheet.deposit));
   await refuseOtherCurrency(tx, invoiceId, sheet);
   await tx.update(estimates).set({ depositOffLineId: lineId }).where(eq(estimates.id, id));
   return invoiceId;
+}
+
+async function isPriceBilled(tx: Tx, projectId: string): Promise<boolean> {
+  const billed = onInvoices(tx, invoiceLines.priceOf);
+  return (await tx.$count(projects, and(eq(projects.id, projectId), inArray(projects.id, billed)))) > 0;
 }
 
 async function accepted(tx: Tx, me: Me, id: string, now: Date): Promise<EstimateSheet> {

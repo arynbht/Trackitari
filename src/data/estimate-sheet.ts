@@ -2,9 +2,10 @@ import { desc, eq } from "drizzle-orm";
 import { estimateState, type EstimateState } from "@/domain/estimate-state";
 import { localDate } from "@/domain/time";
 import type { Tx } from "./db";
+import { billedLine, type BilledLine } from "./deposits";
 import { linesOf, partiesNow, type Estimate } from "./estimates";
 import type { Me } from "./me";
-import { estimates, invoiceLines, invoices, projects } from "./schema";
+import { estimates, projects } from "./schema";
 
 export type EstimateLine = {
   id: string;
@@ -14,9 +15,6 @@ export type EstimateLine = {
   rateCents: number | null;
   amountCents: number;
 };
-
-/** A line an estimate put on an invoice. The number is null while that is a draft. */
-export type BilledLine = { cents: number; invoiceId: string; number: number | null };
 
 /** Everything on the paper, and what came of it. A draft shows the number and date it would get now. */
 export type EstimateSheet = {
@@ -107,22 +105,4 @@ async function projectOf(tx: Tx, id: string | null) {
   if (!id) return null;
   const [found] = await tx.select({ id: projects.id, name: projects.name }).from(projects).where(eq(projects.id, id));
   return found ?? null;
-}
-
-/** Null too when its invoice was canceled: then it bills nothing, and can be billed again. */
-async function billedLine(tx: Tx, lineId: string | null): Promise<BilledLine | null> {
-  if (!lineId) return null;
-  const [found] = await tx
-    .select({
-      cents: invoiceLines.amountCents,
-      invoiceId: invoices.id,
-      number: invoices.number,
-      voidedAt: invoices.voidedAt,
-    })
-    .from(invoiceLines)
-    .innerJoin(invoices, eq(invoices.id, invoiceLines.invoiceId))
-    .where(eq(invoiceLines.id, lineId));
-  if (!found || found.voidedAt) return null;
-  const { cents, invoiceId, number } = found;
-  return { cents, invoiceId, number };
 }

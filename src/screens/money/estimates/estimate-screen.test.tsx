@@ -4,7 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { openForTest } from "@test/open";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { billPrice } from "@/data/drafts";
+import { billDeposit, startProject } from "@/data/estimate-start";
+import { issueInvoice } from "@/data/invoices";
+import { meOf } from "@/data/me";
 import { estimates, invoiceLines, projects } from "@/data/schema";
+import { saveSettings } from "@/data/settings";
 import type { Native } from "@/native/native";
 import { useRoute } from "@/ui/route";
 import { EstimateScreen } from "./estimate-screen";
@@ -166,6 +171,25 @@ test("a deposit goes on a draft invoice, half unless they say otherwise", async 
     tx.select().from(invoiceLines).where(eq(invoiceLines.description, "Deposit for New website, estimate 101")),
   );
   expect(lines).toMatchObject([{ amountCents: 137_500 }]);
+});
+
+test("a deposit that was sent is named as it is on paper, and says which bill takes it off", async () => {
+  const native = await openForTest();
+  const id = await idOf(native, ACCEPTED);
+  const project = await native.store.write(async (tx) => {
+    const me = await meOf(tx);
+    await saveSettings(tx, { invoicePrefix: "INV-", invoiceDigits: 5 });
+    await issueInvoice(tx, me, await billDeposit(tx, me, id, 50_000, native.now()), native.now());
+    return startProject(tx, me, id, { name: "Website", bills: "price" }, native.now());
+  });
+  window.location.hash = `#/money/estimates/${id}`;
+  render(<Here />);
+  expect(await screen.findByRole("link", { name: "$500 is on invoice INV-01042" })).toBeTruthy();
+  expect(button("Take it off the next invoice")).toBeTruthy();
+  cleanup();
+  await native.store.write(async (tx) => billPrice(tx, await meOf(tx), project));
+  render(<Here />);
+  expect(await screen.findByRole("link", { name: "It is taken off on a draft invoice" })).toBeTruthy();
 });
 
 test("a new version is a draft with the same lines", async () => {

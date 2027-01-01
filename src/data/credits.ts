@@ -4,6 +4,7 @@ import { formatMoney } from "@/domain/money";
 import type { PaidBy } from "@/domain/paid-by";
 import { localDate } from "@/domain/time";
 import type { Tx } from "./db";
+import { depositsTakenOff } from "./deposits";
 import type { InvoiceSheet } from "./invoice-sheet";
 import type { Me } from "./me";
 import { Refusal } from "./refusal";
@@ -80,6 +81,7 @@ export async function creditInvoice(
     const beforeTax = invoice.taxBasisPoints ? " before tax" : "";
     throw new Refusal(`Only ${formatMoney(left.netCents, invoice.currency)}${beforeTax} is left to credit.`);
   }
+  await refuseDepositTakenOff(tx, invoiceId, left.netCents - (netCents ?? left.netCents));
   const parts = creditParts(left, invoice.taxBasisPoints, netCents ?? left.netCents);
   const [next] = await tx.select({ number: business.nextInvoice }).from(business);
   if (!next) throw new Error("The data file has no business row");
@@ -98,6 +100,18 @@ export async function creditInvoice(
   if (!credit) throw new Error("The credit was not saved");
   await tx.update(business).set({ nextInvoice: next.number + 1 });
   return credit.id;
+}
+
+/** A deposit that another invoice takes off can't be credited too, or the client gets it back twice. */
+async function refuseDepositTakenOff(tx: Tx, invoiceId: string, staysCents: number) {
+  const deposits = await depositsTakenOff(tx, invoiceId);
+  if (deposits.reduce((sum, { cents }) => sum + cents, 0) <= staysCents) return;
+  const by = deposits.find((deposit) => deposit.by !== null)?.by;
+  throw new Refusal(
+    by
+      ? `The deposit on this invoice is taken off invoice ${by}. Credit that one instead.`
+      : "Your draft takes off the deposit on this invoice. Take that line off the draft first.",
+  );
 }
 
 /** What it took off goes back on its invoice. Its number stays used. */

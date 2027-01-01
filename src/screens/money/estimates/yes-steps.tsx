@@ -1,6 +1,7 @@
 /** What a yes starts: the project, and a deposit. */
 import { useState } from "react";
-import type { BilledLine, EstimateSheet } from "@/data/estimate-sheet";
+import type { BilledLine } from "@/data/deposits";
+import type { EstimateSheet } from "@/data/estimate-sheet";
 import type { Bills } from "@/data/estimate-start";
 import { formatMoney } from "@/domain/money";
 import { formatMinutes } from "@/domain/time";
@@ -94,7 +95,8 @@ function ProjectForm({ sheet }: { sheet: EstimateSheet }) {
   );
 }
 
-const onWhich = ({ number }: BilledLine) => (number ? `on invoice ${number}` : "on a draft invoice");
+const onWhich = ({ printedNumber }: BilledLine) =>
+  printedNumber ? `on invoice ${printedNumber}` : "on a draft invoice";
 
 export function DepositStep({ sheet }: { sheet: EstimateSheet }) {
   const [asking, setAsking] = useState(false);
@@ -153,7 +155,7 @@ function DepositForm({ sheet: { id, totalCents, to } }: { sheet: EstimateSheet }
 /** Once the deposit is billed, the last invoice has to leave it out. */
 function DepositOff({ sheet: { id, deposit, depositOff } }: { sheet: EstimateSheet }) {
   const { run, busy, error } = useAction();
-  if (!deposit?.number) return null;
+  if (!deposit?.printedNumber || deposit.credited === "all") return null;
   if (depositOff) {
     return (
       <Link href={`/money/${depositOff.invoiceId}`} className={s.back}>
@@ -163,7 +165,7 @@ function DepositOff({ sheet: { id, deposit, depositOff } }: { sheet: EstimateShe
   }
   return (
     <>
-      <p>When you bill the rest, take the deposit off, so they don’t pay it twice.</p>
+      <p>It comes off by itself when you bill the price of its project. If you bill anything else, take it off here.</p>
       <Button disabled={busy} onClick={() => run(() => takeDepositOffDraft(id), toInvoice)}>
         Take it off the next invoice
       </Button>

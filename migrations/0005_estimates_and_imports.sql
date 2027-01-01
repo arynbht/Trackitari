@@ -49,6 +49,20 @@ create index estimates_deposit on estimates (deposit_line_id) where deposit_line
 create index estimates_deposit_off on estimates (deposit_off_line_id) where deposit_off_line_id is not null;
 create index estimates_version on estimates (version_of) where version_of is not null;
 
+-- A deposit that is taken off another invoice is no longer billed once its own is canceled.
+create trigger void_gives_deposit_back before update of voided_at on invoices
+when old.voided_at is null and new.voided_at is not null begin
+  select raise(abort, 'The deposit on this invoice is taken off a later one. Cancel that one first.')
+  from estimates e
+  join invoice_lines d on d.id = e.deposit_line_id and d.invoice_id = old.id
+  join invoice_lines o on o.id = e.deposit_off_line_id
+  join invoices i on i.id = o.invoice_id and i.issued_at is not null and i.voided_at is null;
+  delete from invoice_lines where id in (
+    select e.deposit_off_line_id from estimates e
+    join invoice_lines d on d.id = e.deposit_line_id and d.invoice_id = old.id
+  ) and invoice_id in (select id from invoices where issued_at is null);
+end;
+
 create table estimate_lines (
   id text primary key not null,
   estimate_id text not null references estimates (id) on delete cascade,

@@ -82,6 +82,9 @@ function CreditForm({ sheet }: { sheet: InvoiceSheet }) {
       <p className={s.after}>
         {off ? `${outcome(to.name, balanceCents - off, money)} ` : ""}
         The credit gets the next number, and a PDF of its own.
+        {all
+          ? " Its hours and expenses stay billed: to bill them again, cancel the invoice instead, while nothing has been paid on it."
+          : null}
       </p>
       <Problem>{error}</Problem>
       <PartActs>

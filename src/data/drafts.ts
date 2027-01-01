@@ -1,11 +1,13 @@
 import { and, asc, eq, isNotNull, isNull, lt, max, ne, notInArray, sql } from "drizzle-orm";
 import { hourlyAmount } from "@/domain/money";
 import type { Tx } from "./db";
+import { depositToTakeOff } from "./deposits";
 import type { Me } from "./me";
 import { Refusal } from "./refusal";
 import {
   business,
   clients,
+  estimates,
   expenseLines,
   expenses,
   invoiceLines,
@@ -72,16 +74,21 @@ export async function pricesToBill(tx: Tx, clientId?: string): Promise<PriceToBi
     .orderBy(asc(clients.name), asc(projects.name));
 }
 
-/** Puts a project's fixed price on the client's draft, and returns the draft's id. */
+/** Puts a project's fixed price on the client's draft, less the deposit billed for it. Returns the draft's id. */
 export async function billPrice(tx: Tx, me: Me, projectId: string): Promise<string> {
   const [project] = await tx
     .select({ clientId: projects.clientId, name: projects.name, cents: projects.fixedCents })
     .from(projects)
     .where(eq(projects.id, projectId));
   if (!project?.cents) throw new Refusal("That project has no price to bill.");
-  return addToDraft(tx, me, project.clientId, [
-    { heading: project.name, description: "Fixed price", amountCents: project.cents, priceOf: projectId },
-  ]);
+  const price = { heading: project.name, description: "Fixed price", amountCents: project.cents, priceOf: projectId };
+  const deposit = await depositToTakeOff(tx, me, projectId);
+  const invoiceId = await addToDraft(tx, me, project.clientId, [price]);
+  if (deposit) {
+    const depositOffLineId = await saveLine(tx, invoiceId, deposit.line);
+    await tx.update(estimates).set({ depositOffLineId }).where(eq(estimates.id, deposit.estimateId));
+  }
+  return invoiceId;
 }
 
 /** Puts lines on the client's one draft, making it if there is none, and returns the draft's id. */

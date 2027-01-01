@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { atWork, ME, only, toldWhy } from "@test/at-work";
-import { billPrice, removeLine } from "./drafts";
+import { creditInvoice } from "./credits";
+import { billPrice, deleteDraft, draftInvoice, removeLine, saveLine } from "./drafts";
 import { estimateSheetOf } from "./estimate-sheet";
 import { billDeposit, startProject, takeDepositOff } from "./estimate-start";
 import {
@@ -51,9 +52,22 @@ async function estimating() {
     await answer(id, "accepted");
     return id;
   };
+  const deposit = (id: string, cents = 54_000) => run((tx) => billDeposit(tx, ME, id, cents, NOW));
+  const takeOff = (id: string) => run((tx) => takeDepositOff(tx, ME, id, NOW));
+  const send = (id: string) => run((tx) => issueInvoice(tx, ME, id, NOW));
+  const cancel = (id: string) => run((tx) => cancelInvoice(tx, id, NOW));
+  const credit = (id: string, netCents: number | null) =>
+    run((tx) => creditInvoice(tx, ME, id, { netCents, reason: "Agreed" }, NOW));
+  const price = (projectId: string) => run((tx) => billPrice(tx, ME, projectId));
+  const begin = (id: string) => run((tx) => startProject(tx, ME, id, { name: "Menu", bills: "price" }, NOW));
+  const amounts = async (invoiceId: string) =>
+    (await run((tx) => tx.select().from(invoiceLines).where(eq(invoiceLines.invoiceId, invoiceId))))
+      .sort((a, b) => a.position - b.position)
+      .map((line) => line.amountCents);
   const sheet = async (id: string) => (await run((tx) => estimateSheetOf(tx, ME, id, NOW)))!;
   const list = (today = TODAY) => run((tx) => listEstimates(tx, today));
-  return { ...work, save, issue, answer, accepted, sheet, list };
+  const billing = { deposit, takeOff, send, cancel, credit, price, begin, amounts };
+  return { ...work, ...billing, save, issue, answer, accepted, sheet, list };
 }
 
 describe("writing an estimate", () => {
@@ -203,6 +217,17 @@ describe("what a yes starts", () => {
     expect(project).toMatchObject({ billable: true, budgetMinutes: 480, rateCents: 11_000, fixedCents: null });
   });
 
+  it("waits while the person bills in another currency than the estimate", async () => {
+    const { run, accepted, list } = await estimating();
+    const id = await accepted();
+    const euros = { ...ME, currency: "EUR" };
+    const start = run((tx) => startProject(tx, euros, id, { name: "Menu", bills: "price" }, NOW));
+    expect(await toldWhy(start)).toBe(
+      "The estimate is in USD, and you bill in EUR now. Set your currency back to USD in Settings first.",
+    );
+    expect(await list()).toHaveLength(1);
+  });
+
   it("is nothing before the yes", async () => {
     const { run, save, issue } = await estimating();
     const id = await save();
@@ -221,7 +246,12 @@ describe("a deposit", () => {
     expect(await run((tx) => tx.select().from(invoiceLines))).toMatchObject([
       { invoiceId: draft, description: "Deposit for Spring menu, estimate 101", amountCents: 54_000 },
     ]);
-    expect((await sheet(id)).deposit).toEqual({ cents: 54_000, invoiceId: draft, number: null });
+    expect((await sheet(id)).deposit).toEqual({
+      cents: 54_000,
+      invoiceId: draft,
+      printedNumber: null,
+      credited: "none",
+    });
     expect(await toldWhy(run((tx) => billDeposit(tx, ME, id, 1_000, NOW)))).toMatch(/already/);
   });
 
@@ -248,18 +278,103 @@ describe("a deposit", () => {
     );
   });
 
-  it("comes off the last invoice, so the client pays the estimate once", async () => {
-    const { run, accepted, sheet } = await estimating();
+  it("is a part of the estimate, because all of it is the price itself", async () => {
+    const { accepted, deposit } = await estimating();
     const id = await accepted();
-    const project = await run((tx) => startProject(tx, ME, id, { name: "Menu", bills: "price" }, NOW));
-    const first = await run((tx) => billDeposit(tx, ME, id, 54_000, NOW));
-    expect(await toldWhy(run((tx) => takeDepositOff(tx, ME, id, NOW)))).toMatch(/Save the deposit's invoice/);
-    await run((tx) => issueInvoice(tx, ME, first, NOW));
-    await run((tx) => billPrice(tx, ME, project));
-    const last = await run((tx) => takeDepositOff(tx, ME, id, NOW));
+    expect(await toldWhy(deposit(id, 108_000))).toBe(
+      "That is the whole estimate, not a deposit. Make its project and bill the price instead.",
+    );
+    await deposit(id, 107_999);
+  });
+
+  it("comes off with the price, so the client pays the estimate once", async () => {
+    const { run, accepted, begin, deposit, takeOff, send, price, amounts, sheet } = await estimating();
+    await run((tx) => tx.update(business).set({ invoicePrefix: "INV-", invoiceDigits: 5 }));
+    const id = await accepted();
+    const project = await begin(id);
+    const first = await deposit(id);
+    const save = /Save the deposit's invoice as a PDF first/;
+    expect(await toldWhy(takeOff(id))).toMatch(save);
+    expect(await toldWhy(price(project))).toMatch(save);
+    await send(first);
+    const inEuros = run((tx) => billPrice(tx, { ...ME, currency: "EUR" }, project));
+    expect(await toldWhy(inEuros)).toMatch(/in USD, and you bill in EUR now/);
+    const last = await price(project);
+    expect(await amounts(last)).toEqual([108_000, -54_000]);
     const lines = await run((tx) => tx.select().from(invoiceLines).where(eq(invoiceLines.invoiceId, last)));
-    expect(lines.reduce((sum, line) => sum + line.amountCents, 0) + 54_000).toBe(108_000);
-    expect(lines.at(-1)?.description).toBe("Deposit already billed, invoice 1042");
+    expect(lines.map((line) => line.description)).toContain("Deposit already billed, invoice INV-01042");
     expect((await sheet(id)).depositOff).toMatchObject({ invoiceId: last });
+    expect(await toldWhy(takeOff(id))).toMatch(/taken off an invoice already/);
+    await run((tx) => deleteDraft(tx, last));
+    expect(await amounts(await price(project))).toEqual([108_000, -54_000]);
+  });
+
+  it("isn't taken off again when that was done before the price was billed", async () => {
+    const { accepted, begin, deposit, takeOff, send, price, amounts } = await estimating();
+    const id = await accepted();
+    const project = await begin(id);
+    await send(await deposit(id));
+    await takeOff(id);
+    expect(await amounts(await price(project))).toEqual([-54_000, 108_000]);
+  });
+
+  it("is refused once the whole price is on an invoice", async () => {
+    const { accepted, begin, deposit, price } = await estimating();
+    const id = await accepted();
+    await price(await begin(id));
+    expect(await toldWhy(deposit(id))).toBe(
+      "The whole price is on an invoice already, so there is no deposit to ask for.",
+    );
+  });
+
+  it("stays billed while a numbered invoice takes it off, and frees a draft that does", async () => {
+    const { accepted, begin, deposit, send, cancel, price, amounts, sheet } = await estimating();
+    const id = await accepted();
+    const project = await begin(id);
+    const first = await deposit(id);
+    await send(first);
+    const last = await price(project);
+    await send(last);
+    expect(await toldWhy(cancel(first))).toBe(
+      "The deposit on this invoice is taken off a later one. Cancel that one first.",
+    );
+    await cancel(last);
+    const draft = await price(project);
+    await cancel(first);
+    expect(await amounts(draft)).toEqual([108_000]);
+    expect(await sheet(id)).toMatchObject({ deposit: null, depositOff: null });
+  });
+
+  it("is taken off by hand once its invoice has a credit", async () => {
+    const { accepted, begin, deposit, takeOff, send, credit, price, amounts } = await estimating();
+    const id = await accepted();
+    const project = await begin(id);
+    const first = await deposit(id);
+    await send(first);
+    await credit(first, 10_000);
+    expect(await toldWhy(takeOff(id))).toBe(
+      "Invoice 1042 has a credit on it. Take off what is left of the deposit with a line you add to the draft yourself.",
+    );
+    expect(await amounts(await price(project))).toEqual([108_000]);
+  });
+
+  it("can't be credited as well as taken off, but the rest of its invoice can", async () => {
+    const { run, accepted, clientId, log, begin, deposit, send, credit, price } = await estimating();
+    const id = await accepted();
+    const project = await begin(id);
+    await log(1);
+    const first = await run((tx) => draftInvoice(tx, ME, clientId));
+    expect(await deposit(id)).toBe(first);
+    await send(first);
+    const last = await price(project);
+    const onDraft = "Your draft takes off the deposit on this invoice. Take that line off the draft first.";
+    expect(await toldWhy(credit(first, 10_001))).toBe(onDraft);
+    expect(await toldWhy(credit(first, null))).toBe(onDraft);
+    await credit(first, 10_000);
+    await run((tx) => saveLine(tx, last, { description: "More", amountCents: 1_000 }));
+    await send(last);
+    expect(await toldWhy(credit(first, 1))).toBe(
+      "The deposit on this invoice is taken off invoice 1044. Credit that one instead.",
+    );
   });
 });

@@ -56,6 +56,9 @@ test("a part of an invoice can be credited, and says what is then owed before it
   await user.click(button("Credit this invoice"));
   const form = within(screen.getByRole("dialog"));
   expect(page()).toContain("Marsh Bakery then owes nothing on this invoice.");
+  expect(page()).toContain(
+    "Its hours and expenses stay billed: to bill them again, cancel the invoice instead, while nothing has been paid on it.",
+  );
   await user.selectOptions(form.getByLabelText("How much"), "Part of it");
   await user.type(form.getByLabelText("Amount to take off"), "40");
   expect(page()).toContain("Marsh Bakery then owes $900 on this invoice.");

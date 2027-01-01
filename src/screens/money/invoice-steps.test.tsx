@@ -5,10 +5,13 @@ import userEvent from "@testing-library/user-event";
 import { openForTest } from "@test/open";
 import { eq } from "drizzle-orm";
 import { afterEach, expect, test, vi } from "vitest";
-import { draftInvoice } from "@/data/drafts";
+import { creditInvoice } from "@/data/credits";
+import type { Tx } from "@/data/db";
+import { billPrice, draftInvoice } from "@/data/drafts";
+import { billDeposit, startProject } from "@/data/estimate-start";
 import { issueInvoice } from "@/data/invoices";
-import { meOf } from "@/data/me";
-import { business, clients, invoices, payments } from "@/data/schema";
+import { meOf, type Me } from "@/data/me";
+import { business, clients, estimates, invoices, payments } from "@/data/schema";
 import type { Native } from "@/native/native";
 import { SAMPLE_NOW } from "@/sample/fill";
 import { InvoiceScreen } from "./invoice-screen";
@@ -217,6 +220,40 @@ test("canceling asks once more, says what it means, and keeps the number used", 
   await waitFor(() => expect(headline()).toContain("canceled."));
   for (const name of ["Save the PDF", "Write the email", "Mark it paid", "Cancel this invoice"]) noButton(name);
   expect((await row()).number).toBe(1042);
+});
+
+/** The accepted estimate in the sample, with half its price billed as a deposit on a numbered invoice. */
+const sentDeposit = (native: Native, then: (tx: Tx, me: Me, deposit: string, project: string) => Promise<string>) =>
+  native.store.write(async (tx) => {
+    const me = await meOf(tx);
+    const [estimate] = await tx.select().from(estimates).where(eq(estimates.title, "New website"));
+    const project = await startProject(tx, me, estimate!.id, { name: "Website", bills: "price" }, SAMPLE_NOW);
+    const deposit = await billDeposit(tx, me, estimate!.id, 137_500, SAMPLE_NOW);
+    await issueInvoice(tx, me, deposit, SAMPLE_NOW);
+    return then(tx, me, deposit, project);
+  });
+
+test("canceling a deposit says that the draft stops taking it off", async () => {
+  const { user } = await show((native) =>
+    sentDeposit(native, async (tx, me, deposit, project) => {
+      await billPrice(tx, me, project);
+      return deposit;
+    }),
+  );
+  await user.click(button("Cancel this invoice"));
+  expect(screen.getByRole("dialog").textContent).toContain(
+    "Your draft takes off the deposit billed here. That line goes from the draft too.",
+  );
+});
+
+test("a draft says when the deposit has to be taken off by hand", async () => {
+  await show((native) =>
+    sentDeposit(native, async (tx, me, deposit, project) => {
+      await creditInvoice(tx, me, deposit, { netCents: 10_000, reason: "Less" }, SAMPLE_NOW);
+      return billPrice(tx, me, project);
+    }),
+  );
+  expect(page()).toContain("The deposit on invoice 1042 has a credit, so it isn’t taken off here.");
 });
 
 test("a paid invoice can still be saved and emailed", async () => {

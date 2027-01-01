@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { giveBack, removeGivenBack } from "@/data/credits";
 import type { Tx } from "@/data/db";
+import { depositLeftOn, depositsTakenOff } from "@/data/deposits";
 import { addPayment, cancelInvoice, issueInvoice, noteEmailed, removePayment } from "@/data/invoices";
 import { sheetOf, type InvoiceSheet } from "@/data/invoice-sheet";
 import type { Me } from "@/data/me";
@@ -22,8 +23,20 @@ export const loadInvoicePage = (id: string) => async (tx: Tx, me: Me, now: Date)
   const emailedAt = page.sheet?.emailedAt;
   const writtenOn = emailedAt ? localDate(emailedAt, me.timezone) : null;
   const [remind = null] = await invoicesToRemind(tx, me, now, id);
-  return { ...page, email: client?.email ?? "", writtenOn, remind };
+  return { ...page, email: client?.email ?? "", writtenOn, remind, deposit: await depositOf(tx, id, page.sheet) };
 };
+
+export type DepositOnPage = {
+  /** The number of a deposit's invoice, when that deposit has to come off this draft by hand. */
+  byHand: string | null;
+  /** Whether a draft takes off a deposit this invoice bills. */
+  offDraft: boolean;
+};
+
+async function depositOf(tx: Tx, id: string, sheet: InvoiceSheet | null): Promise<DepositOnPage> {
+  if (sheet?.state === "draft") return { byHand: await depositLeftOn(tx, id), offDraft: false };
+  return { byHand: null, offDraft: (await depositsTakenOff(tx, id)).some(({ by }) => by === null) };
+}
 
 /** The number and the drawing are one change, so a file that can't be drawn leaves no number used. */
 const numberAndDraw = (draw: Draw<InvoiceSheet>) =>
