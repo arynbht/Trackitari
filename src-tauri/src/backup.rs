@@ -586,6 +586,32 @@ mod tests {
     }
 
     #[test]
+    fn a_receipt_is_in_every_copy_and_comes_back_byte_for_byte() {
+        let folder = tempfile::tempdir().unwrap();
+        let (data, db) = business(folder.path());
+        run(
+            &db,
+            "insert into expenses (id, spent_on, description, category, amount_cents, created_at)
+             values ('e', '2026-12-04', 'Paper', 'supplies', 3800, 'now')",
+        );
+        // Every byte there is, as the screens send them: written as text, because the way here is JSON.
+        let bytes: String = (0..=255).map(|byte| format!("{byte:02X}")).collect();
+        let keep = json!({
+            "sql": "insert into files (id, expense_id, name, content, created_at) values ('f', 'e', 'Paper.pdf', unhex(?), 'now')",
+            "params": [bytes],
+        });
+        db.run(&serde_json::from_value(keep).unwrap()).unwrap();
+        now(&data).unwrap();
+        run(&db, "delete from expenses");
+        assert_eq!(run(&db, "select count(*) from files"), vec![vec![json!(0)]]);
+        restore(&db, &data, &only(&data, "asked-")).unwrap();
+        assert_eq!(
+            run(&db, "select hex(content), length(content) from files"),
+            vec![vec![json!(bytes), json!(256)]]
+        );
+    }
+
+    #[test]
     fn a_copy_from_an_older_version_is_brought_up_to_date() {
         let folder = tempfile::tempdir().unwrap();
         let (data, db) = business(folder.path());

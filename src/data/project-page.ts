@@ -6,7 +6,7 @@ import { usualRate } from "./budgets";
 import type { Tx } from "./db";
 import { clientOf, projectsOf, type ClientDetails, type ProjectSummary } from "./projects";
 import { projects, timeEntries } from "./schema";
-import { canBill, entryCents } from "./unbilled";
+import { canBill, entryCents, unbilledExpensesByProject } from "./unbilled";
 
 /** One project with its client, or null. `id` comes from the address. */
 export async function projectOf(
@@ -48,11 +48,17 @@ export async function workByWeek(tx: Tx, projectId: string, from: string | null)
 export type ProjectMoney = {
   /** Billable time, at what the client is charged. */
   earnedCents: number;
-  /** What can go on a bill today. A fixed price counts as what there is to bill. */
+  /** What can go on a bill today, expenses too. A fixed price counts as what there is to bill. */
   openCents: number;
 };
 
 export async function moneyOf(tx: Tx, project: ProjectSummary): Promise<ProjectMoney> {
+  const { earnedCents, openCents } = await workMoneyOf(tx, project);
+  const spent = await unbilledExpensesByProject(tx);
+  return { earnedCents, openCents: openCents + (spent.get(project.id) ?? 0) };
+}
+
+async function workMoneyOf(tx: Tx, project: ProjectSummary): Promise<ProjectMoney> {
   if (project.fixedCents !== null) {
     const billed = await priceIsBilled(tx, project.id);
     return { earnedCents: 0, openCents: billed ? 0 : project.fixedCents };
