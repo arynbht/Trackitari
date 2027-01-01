@@ -2,7 +2,7 @@ import initSqlJs from "sql.js";
 import { expect, test } from "vitest";
 import base from "../../migrations/0001_base.sql?raw";
 import moneyAndTools from "../../migrations/0002_money_and_tools.sql?raw";
-import creditsAndRepeats from "../../migrations/0005_credits_and_repeats.sql?raw";
+import creditsAndRepeats from "../../migrations/0004_credits_and_repeats.sql?raw";
 
 test("a data file from before credits keeps its invoices, numbers and sums", async () => {
   const { Database } = await initSqlJs();

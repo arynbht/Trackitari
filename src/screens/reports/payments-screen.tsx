@@ -22,7 +22,7 @@ async function load(tx: Tx, me: Me, now: Date, params: URLSearchParams) {
 /** The money that arrived in a chosen time. */
 export function PaymentsScreen({ params }: { params: URLSearchParams }) {
   const { data, problem } = useLoad(useCallback((tx: Tx, me: Me, now: Date) => load(tx, me, now, params), [params]));
-  if (!data) return <Unread here="/reports" problem={problem} />;
+  if (!data) return <Unread here="/money" problem={problem} />;
   const { span, currency, title, sheet, received } = data;
   return (
     <ReportFrame

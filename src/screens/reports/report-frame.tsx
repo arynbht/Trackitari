@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { ReportPage } from "@/domain/report-pages";
 import { Problem } from "@/ui/notice";
 import { PageTop } from "@/ui/page-top";
+import { MoneyLinks } from "../money/money-links";
 import { ReportTabs } from "./report-tabs";
 import s from "./reports.module.css";
 
@@ -18,7 +19,7 @@ type Props = {
 export function ReportFrame({ here, title, attention, problem, picture, children }: Props) {
   return (
     <main>
-      <PageTop here="/reports" title={title} attention={attention}>
+      <PageTop here="/money" title={title} attention={attention} action={<MoneyLinks here="/reports" />}>
         {picture}
       </PageTop>
       <ReportTabs here={here} />

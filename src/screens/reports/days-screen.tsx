@@ -25,7 +25,7 @@ async function load(tx: Tx, me: Me, now: Date, asked: string | null) {
 export function DaysScreen({ params }: { params: URLSearchParams }) {
   const asked = params.get("year");
   const { data, problem } = useLoad(useCallback((tx: Tx, me: Me, now: Date) => load(tx, me, now, asked), [asked]));
-  if (!data) return <Unread here="/reports" problem={problem} />;
+  if (!data) return <Unread here="/money" problem={problem} />;
   const { year, thisYear, title, weeks, sheet } = data;
   return (
     <ReportFrame

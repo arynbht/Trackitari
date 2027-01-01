@@ -21,7 +21,7 @@ async function load(tx: Tx, me: Me, now: Date) {
 /** Work that isn't billed, and how old it is. */
 export function OpenWorkScreen() {
   const { data, problem } = useLoad(load);
-  if (!data) return <Unread here="/reports" problem={problem} />;
+  if (!data) return <Unread here="/money" problem={problem} />;
   const { today, currency, title, attention, open, sheet } = data;
   const oldest = open.reduce((first, { date }) => (date < first ? date : first), today);
   return (

@@ -29,7 +29,7 @@ async function load(tx: Tx, me: Me, now: Date, params: URLSearchParams) {
 /** What was earned, billed and paid in a chosen time. */
 export function EarnedScreen({ params }: { params: URLSearchParams }) {
   const { data, problem } = useLoad(useCallback((tx: Tx, me: Me, now: Date) => load(tx, me, now, params), [params]));
-  if (!data) return <Unread here="/reports" problem={problem} />;
+  if (!data) return <Unread here="/money" problem={problem} />;
   const { asked, title, currency, rows, earned, sheet, fixed, left } = data;
   return (
     <ReportFrame

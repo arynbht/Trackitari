@@ -48,7 +48,7 @@ export function ClientWorkScreen({ params }: { params: URLSearchParams }) {
       </ReportFrame>
     );
   }
-  if (!data) return <Unread here="/reports" problem={problem} />;
+  if (!data) return <Unread here="/money" problem={problem} />;
   const { clients, client, money, span, currency, report } = data;
   const keep = { client: client.id, ...(money ? { money: "yes" } : {}) };
   return (

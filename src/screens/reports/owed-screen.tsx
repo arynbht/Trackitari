@@ -21,7 +21,7 @@ async function load(tx: Tx, me: Me, now: Date) {
 /** What is owed and how late it is, and how long each client takes to pay. */
 export function OwedScreen() {
   const { data, problem } = useLoad(load);
-  if (!data) return <Unread here="/reports" problem={problem} />;
+  if (!data) return <Unread here="/money" problem={problem} />;
   const { today, unpaid, owed, toGiveBack, speed } = data;
   return (
     <ReportFrame

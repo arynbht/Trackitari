@@ -10,7 +10,7 @@ const PLACES = [
 ] as const;
 
 /** Settings is in the footer, and Reports open from Time and Money, so they have no place in the bar. */
-export type Place = (typeof PLACES)[number]["href"] | "/settings" | "/reports";
+export type Place = (typeof PLACES)[number]["href"] | "/settings";
 
 /** The app's one navigation, with the tools the app's layout gives it. Render it inside a `.field`. */
 export function TopBar({ here }: { here: Place }) {

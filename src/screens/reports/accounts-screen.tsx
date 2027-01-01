@@ -40,7 +40,7 @@ const many = (count: number, what: string) => `${count} ${count === 1 ? what : `
 /** Every invoice, payment and expense of a chosen time, as one file for whoever does the books. */
 export function AccountsScreen({ params }: { params: URLSearchParams }) {
   const { data, problem } = useLoad(useCallback((tx: Tx, me: Me, now: Date) => load(tx, me, now, params), [params]));
-  if (!data) return <Unread here="/reports" problem={problem} />;
+  if (!data) return <Unread here="/money" problem={problem} />;
   const { span, title, nothing } = data;
   return (
     <ReportFrame here="/reports/accounts" title={title} problem={problem}>
