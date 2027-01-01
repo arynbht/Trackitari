@@ -1,6 +1,15 @@
 import { addDays, weekStart } from "./time";
 
-export const PERIODS = ["this-week", "last-week", "this-month", "last-month", "this-quarter", "this-year"] as const;
+export const PERIODS = [
+  "this-week",
+  "last-week",
+  "this-month",
+  "last-month",
+  "this-quarter",
+  "last-quarter",
+  "this-year",
+  "last-year",
+] as const;
 
 export type PeriodName = (typeof PERIODS)[number];
 
@@ -31,7 +40,11 @@ export function periodFrom(name: PeriodName, today: string): Period {
       return months(year, month - 1, 1);
     case "this-quarter":
       return months(year, month - (month % 3), 3);
+    case "last-quarter":
+      return months(year, month - (month % 3) - 3, 3);
     case "this-year":
       return months(year, 0, 12);
+    case "last-year":
+      return months(year - 1, 0, 12);
   }
 }

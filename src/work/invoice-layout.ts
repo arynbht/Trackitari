@@ -1,4 +1,4 @@
-/** Where everything on an invoice goes on paper. Points, with y measured down from the top of the page. */
+/** Where everything on an invoice goes on paper. Other papers are laid out with the same parts. Points, with y measured down from the top of the page. */
 import type { InvoiceSheet, SheetGroup, SheetLine } from "@/data/invoice-sheet";
 import { formatMoney } from "@/domain/money";
 import { formatDate, formatMinutes } from "@/domain/time";
@@ -6,7 +6,7 @@ import { formatDate, formatMinutes } from "@/domain/time";
 export type Paper = { width: number; height: number };
 export type WidthOf = (text: string, size: number, bold: boolean) => number;
 
-type Style = { size: number; bold: boolean; tone: "ink" | "sub" };
+export type Style = { size: number; bold: boolean; tone: "ink" | "sub" };
 export type Placed =
   | ({ kind: "text"; x: number; y: number; text: string } & Style)
   | { kind: "rule"; x: number; y: number; width: number; thickness: number };
@@ -21,35 +21,37 @@ const A4: Paper = { width: 595.28, height: 841.89 };
 
 export const paperFor = (currency: string): Paper => (currency === "USD" || currency === "CAD" ? LETTER : A4);
 
-const BODY: Style = { size: 10.5, bold: false, tone: "ink" };
-const STRONG: Style = { ...BODY, bold: true };
-const QUIET: Style = { ...BODY, tone: "sub" };
+export const BODY: Style = { size: 10.5, bold: false, tone: "ink" };
+export const STRONG: Style = { ...BODY, bold: true };
+export const QUIET: Style = { ...BODY, tone: "sub" };
 const SMALL: Style = { ...QUIET, size: 9 };
-const HEADING: Style = { ...STRONG, size: 12 };
-const BIG: Style = { ...STRONG, size: 19 };
+export const HEADING: Style = { ...STRONG, size: 12 };
+export const BIG: Style = { ...STRONG, size: 19 };
 
 /** A strip across the page that is never split. Its items are placed from its own top. */
-type Row = { height: number; items: Placed[] };
+export type Row = { height: number; items: Placed[] };
 /** Rows that go on the same page, when a page can hold them all. */
-type Block = Row[];
+export type Block = Row[];
 
 type Cell = { text: string; style: Style };
-type Column = { x: number; width: number; alignRight?: boolean; cells: Cell[] };
+export type Column = { x: number; width: number; alignRight?: boolean; cells: Cell[] };
 
-type Pen = {
+export type Pen = {
   widthOf: WidthOf;
   money: (cents: number) => string;
   right: number;
   width: number;
 };
 
+export const penFor = (widthOf: WidthOf, paper: Paper, currency: string): Pen => ({
+  widthOf,
+  money: (cents) => moneyOnPaper(cents, currency),
+  right: paper.width - MARGIN,
+  width: paper.width - MARGIN * 2,
+});
+
 export function layOut(sheet: InvoiceSheet, { widthOf, paper }: { widthOf: WidthOf; paper: Paper }): Page[] {
-  const pen: Pen = {
-    widthOf,
-    money: (cents) => moneyOnPaper(cents, sheet.currency),
-    right: paper.width - MARGIN,
-    width: paper.width - MARGIN * 2,
-  };
+  const pen = penFor(widthOf, paper, sheet.currency);
   const blocks = [
     ...canceledMark(pen, sheet),
     head(pen, sheet),
@@ -58,8 +60,7 @@ export function layOut(sheet: InvoiceSheet, { widthOf, paper }: { widthOf: Width
     note(pen, sheet.note),
     howToPay(pen, sheet),
   ];
-  const pages = flow(blocks, paper.height - MARGIN - FOOTER);
-  return pages.length > 1 ? numbered(pen, pages, sheet.number, paper) : pages;
+  return flow(blocks, { pen, paper, name: `Invoice ${sheet.number}` });
 }
 
 /** The invoice font has no shekel or peso sign, so those two are printed by their codes. */
@@ -99,13 +100,13 @@ function wrapParagraph(paragraph: string, fits: (line: string) => boolean): stri
   return [...lines, line];
 }
 
-const column = (pen: Pen, x: number, width: number, text: string, style: Style): Column => ({
+export const column = (pen: Pen, x: number, width: number, text: string, style: Style): Column => ({
   x,
   width,
   cells: wrap(pen, text, width, style).map((line) => ({ text: line, style })),
 });
 
-const onTheRight = (col: Column): Column => ({ ...col, alignRight: true });
+export const onTheRight = (col: Column): Column => ({ ...col, alignRight: true });
 
 /** An amount ends at the right edge of the page, and is never broken in two. */
 const amountAt = (pen: Pen, width: number, cents: number, style: Style): Column => ({
@@ -121,7 +122,7 @@ const stacked = (first: Column, ...rest: Column[]): Column => ({
 });
 
 /** Columns side by side, as rows that share a baseline. */
-function across(pen: Pen, columns: Column[]): Row[] {
+export function across(pen: Pen, columns: Column[]): Row[] {
   const count = Math.max(0, ...columns.map((col) => col.cells.length));
   return Array.from({ length: count }, (_, i) => {
     const size = Math.max(...columns.map((col) => col.cells[i]?.style.size ?? 0));
@@ -136,9 +137,9 @@ function across(pen: Pen, columns: Column[]): Row[] {
   });
 }
 
-const space = (height: number): Row => ({ height, items: [] });
+export const space = (height: number): Row => ({ height, items: [] });
 
-const rule = (x: number, width: number): Row => ({
+export const rule = (x: number, width: number): Row => ({
   height: 10,
   items: [{ kind: "rule", x, y: 4, width, thickness: 1.5 }],
 });
@@ -283,31 +284,45 @@ function inThrees(pen: Pen, details: [string, string][]): Row[] {
   return rows;
 }
 
-/** Fills pages in order. A block that no page can hold is split between its rows. */
-function flow(blocks: Block[], bottom: number): Page[] {
+type Flow = {
+  pen: Pen;
+  paper: Paper;
+  /** Said at the foot of each page. */ name: string;
+  /** Repeated on every page after the first. */ top?: Block;
+};
+
+/** Fills pages in order, and numbers them when there are more than one. A block that no page can hold is split between its rows. */
+export function flow(blocks: Block[], { pen, paper, name, top = [] }: Flow): Page[] {
+  const bottom = paper.height - MARGIN - FOOTER;
   let page: Page = [];
   const pages = [page];
   let y = MARGIN;
+  let start = y;
+  const place = (row: Row) => {
+    page.push(...row.items.map((item) => ({ ...item, y: y + item.y })));
+    y += row.height;
+  };
   const turnIfOver = (height: number) => {
-    if (y === MARGIN || y + height <= bottom) return;
+    if (y === start || y + height <= bottom) return;
     page = [];
     pages.push(page);
     y = MARGIN;
+    top.forEach(place);
+    start = y;
   };
   for (const block of blocks) {
     turnIfOver(block.reduce((sum, row) => sum + row.height, 0));
     for (const row of block) {
       turnIfOver(row.height);
-      page.push(...row.items.map((item) => ({ ...item, y: y + item.y })));
-      y += row.height;
+      place(row);
     }
   }
-  return pages;
+  return pages.length > 1 ? numbered(pen, pages, name, paper) : pages;
 }
 
-function numbered(pen: Pen, pages: Page[], number: number, paper: Paper): Page[] {
+function numbered(pen: Pen, pages: Page[], name: string, paper: Paper): Page[] {
   return pages.map((page, i) => {
-    const text = `Invoice ${number}, page ${i + 1} of ${pages.length}`;
+    const text = `${name}, page ${i + 1} of ${pages.length}`;
     const x = pen.right - pen.widthOf(text, SMALL.size, SMALL.bold);
     return [...page, { kind: "text", x, y: paper.height - MARGIN - SMALL.size * 0.25, text, ...SMALL }];
   });

@@ -100,7 +100,9 @@ export const SPAN_NAMES: Record<Span, string> = {
   "this-month": "This month",
   "last-month": "Last month",
   "this-quarter": "This quarter",
+  "last-quarter": "Last quarter",
   "this-year": "This year",
+  "last-year": "Last year",
   all: "Every day",
 };
 

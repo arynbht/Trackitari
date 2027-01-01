@@ -23,17 +23,22 @@ export const loadInvoicePage = (id: string) => async (tx: Tx, me: Me, now: Date)
 
 /** Loaded only when a PDF is asked for, so the app doesn't start slower. */
 async function loadDrawing() {
-  const [{ invoicePdf }, regular, bold] = await Promise.all([
-    import("@/work/invoice-pdf"),
+  const [{ invoicePdf }, fonts] = await Promise.all([import("@/work/invoice-pdf"), paperFonts()]);
+  return (sheet: InvoiceSheet) => invoicePdf(sheet, fonts);
+}
+
+/** The two fonts every paper is drawn with. */
+export async function paperFonts() {
+  const [regular, bold] = await Promise.all([
     fontBytes(import("@/ui/fonts/SchibstedGrotesk-Regular.ttf?url")),
     fontBytes(import("@/ui/fonts/SchibstedGrotesk-Bold.ttf?url")),
   ]);
-  return (sheet: InvoiceSheet) => invoicePdf(sheet, { regular, bold });
+  return { regular, bold };
 }
 
 async function fontBytes(font: Promise<{ default: string }>): Promise<Uint8Array> {
   const answer = await fetch((await font).default);
-  if (!answer.ok) throw new Error(`The invoice's font didn't load: ${answer.status}`);
+  if (!answer.ok) throw new Error(`The font for the PDF didn't load: ${answer.status}`);
   return new Uint8Array(await answer.arrayBuffer());
 }
 
