@@ -22,3 +22,7 @@ export function readLength(text: string): number | null {
   if (hours === undefined && minutes === undefined) return null;
   return hoursIn(hours ?? "0") + Number(minutes ?? 0);
 }
+
+/** Minutes as they are typed, and the same again when that is read: 7:20 isn't a round number of hundredths. */
+export const typedHours = (minutes: number) =>
+  minutes % 3 ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}` : String(minutes / 60);

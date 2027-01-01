@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { EstimateLine, EstimateSheet } from "@/data/estimate-sheet";
 import type { Agreed } from "@/data/estimates";
 import { taxOn } from "@/domain/credit";
-import { readLength } from "@/domain/length";
+import { readLength, typedHours } from "@/domain/length";
 import { formatMoney, hourlyAmount, parseMoney } from "@/domain/money";
 import { formatMinutes } from "@/domain/time";
 import { Button } from "@/ui/button";
@@ -15,7 +15,6 @@ import { typedAmount } from "../../clients/project-dialog";
 import { answer } from "./estimate-actions";
 import { priceOf } from "./estimate-words";
 import s from "./estimates.module.css";
-import { typedHours } from "./typed-estimate";
 
 const isRange = (line: EstimateLine) => line.toAmountCents !== null;
 

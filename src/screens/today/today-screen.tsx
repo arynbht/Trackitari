@@ -6,14 +6,16 @@ import type { Tx } from "@/data/db";
 import type { Me } from "@/data/me";
 import { whatWaits } from "@/data/reminders";
 import { setupGuide } from "@/data/setup-guide";
+import { targetOf } from "@/data/target";
 import { openProjects, timerFromAnotherDay } from "@/data/time";
 import { unbilledByClient } from "@/data/unbilled";
-import { dayTotals, type Block } from "@/domain/day";
+import { dayTotals } from "@/domain/day";
 import { formatMoney } from "@/domain/money";
 import { addDays, formatDate, formatMinutes, localDate, minuteOfDay, weekStart } from "@/domain/time";
 import { app, useLoad } from "@/ui/app";
 import { PageTop } from "@/ui/page-top";
 import { Unread } from "@/ui/unread";
+import { WeekTarget } from "../time/week-target";
 import { BudgetAlerts } from "./budget-alerts";
 import { DayView } from "./day-view";
 import { headline } from "./headline";
@@ -43,6 +45,7 @@ async function load(tx: Tx, me: Me, now: Date, asked: string | null) {
     guide: await setupGuide(tx),
     budgets: await budgetAlerts(tx, me, now),
     waiting: await whatWaits(tx, me, now),
+    target: await targetOf(tx, monday),
   };
 }
 
@@ -55,6 +58,7 @@ export function TodayScreen({ params }: { params: URLSearchParams }) {
   const day = days.find((d) => d.date === shown) ?? { date: shown, blocks: [], commits: [] };
   const topRateCents = Math.max(0, ...days.flatMap((d) => d.blocks.map((b) => b.rateCents)));
   const totals = dayTotals(day.blocks);
+  const { minutes, cents } = dayTotals(days.flatMap((d) => d.blocks));
   const when = shown === today ? "today" : `on ${formatDate(shown, "long").split(",")[0]}`;
 
   return (
@@ -87,9 +91,13 @@ export function TodayScreen({ params }: { params: URLSearchParams }) {
         <section>
           <h2 className={styles.heading}>
             <span>{weekStart(today) === monday ? "This week" : `Week of ${formatDate(monday)}`}</span>
-            <WeekTotal blocks={days.flatMap((d) => d.blocks)} currency={currency} />
+            <span>
+              {formatMinutes(minutes)}
+              {cents ? `, ${formatMoney(cents, currency)}` : ""}
+            </span>
           </h2>
           <WeekStrip days={days} shown={shown} today={today} currency={currency} topRateCents={topRateCents} />
+          <WeekTarget {...{ monday, today, minutes, cents, currency }} target={data.target} />
         </section>
         <section>
           <h2 className={styles.heading}>
@@ -105,15 +113,5 @@ export function TodayScreen({ params }: { params: URLSearchParams }) {
         </section>
       </div>
     </main>
-  );
-}
-
-function WeekTotal({ blocks, currency }: { blocks: Block[]; currency: string }) {
-  const { minutes, cents } = dayTotals(blocks);
-  return (
-    <span>
-      {formatMinutes(minutes)}
-      {cents ? `, ${formatMoney(cents, currency)}` : ""}
-    </span>
   );
 }

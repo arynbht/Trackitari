@@ -2,6 +2,8 @@ import { z } from "zod";
 import { saveSettings } from "@/data/settings";
 import { typedRate } from "@/data/typed";
 import { parseDistanceRate } from "@/domain/drive";
+import { readLength } from "@/domain/length";
+import { parseMoney } from "@/domain/money";
 import { action } from "@/ui/app";
 
 const paymentTermsDays = z
@@ -48,8 +50,31 @@ const reminding = z.object({
   remindInvoices: z.boolean(),
   remindMonthEnd: z.boolean(),
   remindNoTime: z.boolean(),
+});
+
+/** An empty box is no target. */
+const wanted = (read: (text: string) => number | null, message: string, most = Infinity) =>
+  z
+    .string()
+    .trim()
+    .transform((text, context) => {
+      if (!text) return null;
+      const amount = read(text);
+      if (amount && amount <= most) return amount;
+      context.addIssue({ code: "custom", message });
+      return z.NEVER;
+    });
+
+const WEEK_MINUTES = 7 * 24 * 60;
+const week = z.object({
+  hours: wanted(readLength, "Enter the hours of a week, such as 30, or leave it empty.", WEEK_MINUTES),
+  money: wanted(parseMoney, "Enter an amount, such as 3000, or leave it empty."),
   workDays: z.string().regex(/^[1-7]*$/),
 });
+
+export const saveWeek = action(week, (tx, _me, { hours, money, workDays }) =>
+  saveSettings(tx, { targetMinutes: hours, targetCents: money, workDays }),
+);
 
 export const saveReminding = action(reminding, (tx, _me, input) => saveSettings(tx, input));
 export const saveYou = action(you, (tx, _me, input) => saveSettings(tx, input));

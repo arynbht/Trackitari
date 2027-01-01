@@ -2,7 +2,7 @@
 import type { EstimateSheet } from "@/data/estimate-sheet";
 import { taxOn } from "@/domain/credit";
 import { parsePercent } from "@/domain/expense";
-import { readLength } from "@/domain/length";
+import { readLength, typedHours } from "@/domain/length";
 import { hourlyAmount, parseMoney, type Ends } from "@/domain/money";
 import { typedAmount } from "../../clients/project-dialog";
 
@@ -136,10 +136,6 @@ export const blankLine = (key: number, kind: Line["kind"], rate = ""): Line => (
   amount: "",
   optional: false,
 });
-
-/** The same minutes again when it is read back: 7:20 isn't a round number of hundredths. */
-export const typedHours = (minutes: number) =>
-  minutes % 3 ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}` : String(minutes / 60);
 
 const typedEnds = (type: (value: number) => string, from: number, to: number | null) =>
   to === null ? type(from) : `${type(from)} to ${type(to)}`;

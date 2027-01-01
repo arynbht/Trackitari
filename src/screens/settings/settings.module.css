@@ -95,7 +95,8 @@
   border: 0;
 }
 
-.checks + .checks {
+.checks + .checks,
+.under {
   margin-top: 14px;
 }
 

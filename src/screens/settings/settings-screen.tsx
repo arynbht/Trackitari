@@ -9,6 +9,7 @@ import { LookPart } from "./look-part";
 import { PaidPart } from "./paid-part";
 import { RemindPart } from "./remind-part";
 import { SettingsForms } from "./settings-forms";
+import { WeekPart } from "./week-part";
 
 /** Intl's list leaves out UTC. */
 const TIME_ZONES = ["UTC", ...Intl.supportedValuesOf("timeZone")];
@@ -23,6 +24,7 @@ export function SettingsScreen() {
       <PageTop here="/settings" title={headline(settings)} />
       <SettingsForms settings={settings} timeZones={TIME_ZONES} currencies={CHOICES} />
       <PaidPart />
+      <WeekPart settings={settings} />
       <RemindPart settings={settings} />
       <Part title="Tools" why="Commits, Claude Code and your calendar can fill in your day.">
         <Link href="/settings/tools">Connect your tools</Link>
