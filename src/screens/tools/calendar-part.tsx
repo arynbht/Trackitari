@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { CalendarRow } from "@/data/tools";
 import { formatDate, localDate } from "@/domain/time";
+import { meetingsSaid } from "@/domain/today-words";
 import { app, useLoad } from "@/ui/app";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
@@ -30,7 +31,7 @@ export function CalendarPart() {
 }
 
 type CalendarsProps = {
-  calendars: CalendarRow[];
+  calendars: (CalendarRow & { /** Meetings today that aren't over. */ left: number })[];
   timezone: string;
   onAdd: () => void;
   onRemove: (calendar: CalendarRow) => void;
@@ -57,7 +58,7 @@ function Calendars({ calendars, timezone, onAdd, onRemove }: CalendarsProps) {
               calendar.problem ? (
                 <span className={s.wrong}>{calendar.problem}</span>
               ) : (
-                lastRead(calendar.readAt, timezone)
+                `${lastRead(calendar.readAt, timezone)}${calendar.readAt ? ` ${meetingsSaid(calendar.left)}` : ""}`
               )
             }
             more="An event with a client’s name in it goes to that client."

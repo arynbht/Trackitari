@@ -92,7 +92,7 @@ function CaptionText({ block }: { block: Placed }) {
     <>
       <b>{block.kind === "running" ? "Running now" : block.clientName}</b>
       <p>{block.note || block.task?.name || block.projectName}</p>
-      <small>{block.billed ? "On an invoice" : block.source}</small>
+      <small>{block.billed ? "Billed" : block.source}</small>
     </>
   );
 }

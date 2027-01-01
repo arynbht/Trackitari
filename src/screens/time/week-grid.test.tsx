@@ -172,8 +172,8 @@ test("what is refused comes back with its reason", async () => {
   expect(typing()).toHaveProperty("value", "5");
 });
 
-test("time that is on an invoice can't be typed over, and says why", async () => {
-  const why = "on an invoice";
+test("billed time can't be typed over, and says why", async () => {
+  const why = "billed";
   const user = show(WEEK.map((day, i) => (i === 0 ? { ...day, blocks: [block({ billed: true })] } : day)));
   cell(`Monday, 3:00, ${why}`).focus();
   await user.keyboard("5");

@@ -12,7 +12,7 @@ import { Section } from "./section";
 const STANDING: Record<Standing, string> = {
   free: "Not billable",
   open: "Not billed yet",
-  billed: "On an invoice",
+  billed: "Billed",
 };
 
 type Props = {

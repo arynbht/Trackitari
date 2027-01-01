@@ -2,6 +2,7 @@ import { CURRENCIES } from "@/domain/money";
 import { saveClient, type ClientInput } from "./clients";
 import type { Tx } from "./db";
 import { saveSettings } from "./settings";
+import { assignFolder } from "./tools";
 
 /** Each currency, then the regions that use it. `Intl` names a computer's region but not its money. */
 const REGIONS = `
@@ -44,12 +45,15 @@ export type Start = {
   timezone: string;
   /** Null when no first client was named. */
   client: Pick<ClientInput, "name" | "color" | "rateCents"> | null;
+  /** The folders, added on the same page, that are for that client. */
+  folderIds: string[];
 };
 
 /** What the first page settles. The client gets a project, so time can be logged at once. */
-export async function startDay(tx: Tx, { client, ...business }: Start): Promise<void> {
+export async function startDay(tx: Tx, { client, folderIds, ...business }: Start, now: Date): Promise<void> {
   await saveSettings(tx, { ...business, started: true });
   if (!client) return;
   const usual = { id: null, email: "", address: "", paymentTermsDays: null, firstProject: "" };
-  await saveClient(tx, { ...usual, ...client });
+  const clientId = await saveClient(tx, { ...usual, ...client });
+  for (const id of folderIds) await assignFolder(tx, business, id, { clientId }, now);
 }

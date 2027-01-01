@@ -14,6 +14,10 @@ import { report } from "@/data/refusal";
 export const NOT_FOR_A_CLIENT = "none";
 export const STOP_READING = "stop";
 
+/** The client being typed on the first page. They have no row yet, so the page keeps which folders are theirs. */
+export type ComingClient = { name: string; folderIds: string[]; onChange: (folderIds: string[]) => void };
+export const COMING = "coming";
+
 export type Choice = { value: string; label: string };
 
 /** What the tools page needs from the data file. */

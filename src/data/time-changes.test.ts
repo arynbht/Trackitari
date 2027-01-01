@@ -150,7 +150,7 @@ describe("time on a numbered invoice", () => {
     const before = await now();
     for (const what of await everyChange()) {
       expect(await refusal(change(what))).toBe(
-        "Nothing was changed. Of these 2, 1 is on an invoice. Leave it out and try again.",
+        "Nothing was changed. Of these 2, 1 is billed already. Leave it out and try again.",
       );
     }
     expect(await now()).toEqual(before);
@@ -159,7 +159,7 @@ describe("time on a numbered invoice", () => {
   test("says what to do when it is the only one chosen", async () => {
     await issueFor(ids);
     expect(await refusal(change({ kind: "delete" }, ids.slice(0, 1)))).toBe(
-      "This time is on an invoice, so it can't change. Cancel the invoice first.",
+      "This time is billed, so it can't change. Cancel its invoice first, or undo its import.",
     );
   });
 });

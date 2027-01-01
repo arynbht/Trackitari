@@ -229,3 +229,25 @@ test("a copy that can't be put back says why and stays in the question", async (
   await press(user, "Go back to Friday");
   expect((await within(dialog).findByRole("alert")).textContent).toBe("That copy is damaged.");
 });
+
+async function showSecond(secondCopyAt: Native["secondCopyAt"]) {
+  const native = await openForTest({ ...holding(ELEVEN), secondCopyAt });
+  await native.store.write((tx) => saveSettings(tx, { secondFolder: "E:\\Backups" }));
+  render(<BackupsScreen />);
+}
+
+test("the second place says how old its newest copy is, and how many days when that is long", async () => {
+  await showSecond(async () => copy(0, 544).at);
+  expect(await screen.findByText("The newest copy there is from today, 9:04 am.")).toBeTruthy();
+  cleanup();
+  await showSecond(async () => copy(5, 520).at);
+  expect(await screen.findByText("The newest copy there is from Friday, 8:40 am, 5 days ago.")).toBeTruthy();
+});
+
+test("a second place with no copy from this computer, or that doesn't answer, says so", async () => {
+  await showSecond(async () => null);
+  expect(await screen.findByText("No copy from this computer is there yet.")).toBeTruthy();
+  cleanup();
+  await showSecond(async () => Promise.reject(new Error("That folder didn't answer.")));
+  expect(await screen.findByText("It couldn’t be looked at. That folder didn't answer.")).toBeTruthy();
+});

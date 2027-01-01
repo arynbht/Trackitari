@@ -114,14 +114,14 @@ export const column = (pen: Pen, x: number, width: number, text: string, style: 
 export const onTheRight = (col: Column): Column => ({ ...col, alignRight: true });
 
 /** An amount ends at the right edge of the page, and is never broken in two. */
-const amountAt = (pen: Pen, width: number, cents: number, style: Style): Column => ({
+export const amountAt = (pen: Pen, width: number, cents: number, style: Style): Column => ({
   x: pen.right - width,
   width,
   alignRight: true,
   cells: [{ text: pen.money(cents), style }],
 });
 
-const stacked = (first: Column, ...rest: Column[]): Column => ({
+export const stacked = (first: Column, ...rest: Column[]): Column => ({
   ...first,
   cells: [first, ...rest].flatMap((col) => col.cells),
 });
@@ -176,7 +176,7 @@ function head(pen: Pen, sheet: InvoiceSheet): Block {
 }
 
 /** Each project's lines. A heading goes with its first line, and a line is kept in one piece. */
-function work(pen: Pen, groups: SheetGroup[]): Block[] {
+export function work(pen: Pen, groups: SheetGroup[]): Block[] {
   const columns = lineColumns(pen, groups);
   return groups.flatMap((group) => {
     const [first = [], ...rest] = group.lines.map((line) => lineRows(pen, columns, line));
@@ -262,7 +262,7 @@ function totals(pen: Pen, sheet: InvoiceSheet): Block {
   ];
 }
 
-const note = (pen: Pen, text: string): Block => {
+export const note = (pen: Pen, text: string): Block => {
   const rows = across(pen, [column(pen, MARGIN, pen.width, text, QUIET)]);
   return rows.length ? [space(14), ...rows] : [];
 };

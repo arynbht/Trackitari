@@ -59,6 +59,8 @@ Some decisions worth a look:
 - **A change saves completely or not at all.** Half a change left by a crash is dropped the next time the
   app starts.
 
+If the app ever can't open, `docs/restore.md` says how to get your data back from a copy.
+
 `CONSTRAINTS.md` has the rules the code follows, and `DESIGN.md` has the look.
 
 ## Checks

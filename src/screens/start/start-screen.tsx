@@ -8,6 +8,7 @@ import { Part, PartForm, wide } from "@/ui/part";
 import { go } from "@/ui/route";
 import { useAction } from "@/ui/use-action";
 import { CalendarPart } from "../tools/calendar-part";
+import type { ComingClient } from "../tools/folder-actions";
 import { FolderPart } from "../tools/folder-part";
 import { SessionPart } from "../tools/session-part";
 import { computer, keepThisClock, startMyDay, type TypedStart } from "./start-actions";
@@ -29,7 +30,7 @@ const COLORS = [
   { value: "sand", label: "Sand" },
 ];
 
-type Field = (name: keyof TypedStart) => {
+type Field = (name: Exclude<keyof TypedStart, "folderIds">) => {
   value: string;
   onChange: (event: { target: { value: string } }) => void;
 };
@@ -43,6 +44,7 @@ export function StartScreen() {
     clientName: "",
     clientRate: "",
     color: "sun",
+    folderIds: [],
   }));
   const { run, busy, error } = useAction();
   useEffect(() => void keepThisClock(null), []);
@@ -70,7 +72,13 @@ export function StartScreen() {
         <You field={field} currency={typed.currency} />
         <FirstClient field={field} usualRate={typed.rate.trim()} />
       </form>
-      <Tools />
+      <Tools
+        coming={{
+          name: typed.clientName.trim() || "Your first client",
+          folderIds: typed.folderIds,
+          onChange: (folderIds) => setTyped((before) => ({ ...before, folderIds })),
+        }}
+      />
       <div className={s.go}>
         <Button type="submit" form={FORM} look="main" disabled={busy}>
           Start my day
@@ -188,14 +196,14 @@ function FirstClient({ field, usualRate }: { field: Field; usualRate: string }) 
 }
 
 /** The same three parts as the Tools page. Each saves for itself, so they sit outside the form. */
-function Tools() {
+function Tools({ coming }: { coming: ComingClient }) {
   return (
     <div className={s.tools}>
       <div className={s.toolsHead}>
         <h2>Tools on this computer</h2>
         <p>They fill in your day, so you type less. Each is off until you turn it on.</p>
       </div>
-      <FolderPart />
+      <FolderPart coming={coming} />
       <SessionPart />
       <CalendarPart />
     </div>

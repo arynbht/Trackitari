@@ -13,7 +13,7 @@ import { PAID_BY } from "@/domain/paid-by";
 import { localDate } from "@/domain/time";
 import { action } from "@/ui/app";
 import { loadInvoice } from "./draft-actions";
-import { loadDrawing, openEmail, saveDrawn } from "./pdf-file";
+import { loadDrawing, openEmail, savePaper, type Draw } from "./pdf-file";
 
 /** The invoice page: the sheet, where its email goes, and the day that was last written. */
 export const loadInvoicePage = (id: string) => async (tx: Tx, me: Me, now: Date) => {
@@ -26,18 +26,15 @@ export const loadInvoicePage = (id: string) => async (tx: Tx, me: Me, now: Date)
 };
 
 /** The number and the drawing are one change, so a file that can't be drawn leaves no number used. */
-const numberAndDraw = action(z.string(), async (tx, me, id, now) => {
-  const draw = await loadDrawing();
-  await issueInvoice(tx, me, id, now);
-  const sheet = (await sheetOf(tx, me, id, now))!;
-  return draw(sheet);
-});
+const numberAndDraw = (draw: Draw<InvoiceSheet>) =>
+  action(z.string(), async (tx, me, id, now) => {
+    await issueInvoice(tx, me, id, now);
+    return draw((await sheetOf(tx, me, id, now))!);
+  });
 
 /** Says where the file went. */
-export async function savePdf(id: string): Promise<Result<string>> {
-  const drawn = await numberAndDraw(id);
-  return drawn.ok ? saveDrawn(drawn.data) : drawn;
-}
+export const savePdf = (id: string): Promise<Result<string>> =>
+  savePaper(loadDrawing, (draw) => numberAndDraw(draw)(id));
 
 const noteWritten = action(z.string(), (tx, _me, id, now) => noteEmailed(tx, id, now));
 

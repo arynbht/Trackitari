@@ -70,7 +70,7 @@ test("the chosen ones are added up and changed together", async () => {
 test("nothing is offered while one of them is billed, except to leave it out", async () => {
   const user = show();
   await user.click(screen.getByRole("checkbox", { name: "Choose all that are shown" }));
-  expect(screen.getByText(/1 of them is on an invoice/)).toBeTruthy();
+  expect(screen.getByText(/1 of them is billed/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Leave it out" }));
   expect(screen.getByText("2 chosen, 2:00, $240")).toBeTruthy();

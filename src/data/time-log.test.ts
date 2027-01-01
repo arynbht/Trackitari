@@ -107,7 +107,7 @@ describe("what has been billed", () => {
     await invoiceFor("50% of the menu", { issued: true });
     const row = await menuHour();
     expect(row).toMatchObject({ state: "billed", block: { billed: true } });
-    expect(logCsv([row], "USD")).toContain("On an invoice");
+    expect(logCsv([row], "USD")).toContain("Billed");
   });
 
   test.each([

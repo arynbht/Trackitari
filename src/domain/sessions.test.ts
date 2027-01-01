@@ -71,6 +71,11 @@ describe("what a stretch is from", () => {
     });
     expect(about(titled("A"))?.label).toBe("1 commit to harbor-booking");
     expect(about([commit(600, { projectId: null, place: "" })])?.label).toBe("1 commit");
+    const two = [commit(600), commit(610), commit(620, { place: "harbor-site" })];
+    expect(about(two)?.label).toBe("2 commits to harbor-booking and 1 to harbor-site");
+    expect(about(two.map((one) => ({ ...one, source: "claude_code" as const })))?.label).toBe(
+      "Claude Code in harbor-booking and harbor-site",
+    );
   });
 
   test("the note is the commit titles without prefixes, merges or repeats", () => {
