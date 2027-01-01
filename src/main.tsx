@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app";
-import { messageFrom } from "./data/refusal";
+import { messageFrom, report } from "./data/refusal";
 import type { Native } from "./native/native";
 import { openApp } from "./ui/app";
 import { chosenLook, wear } from "./ui/look";
@@ -9,8 +9,10 @@ import { CantOpen } from "./ui/cant-open";
 import "./ui/global.css";
 
 /** Tauri puts this on the page of the installed app. Anywhere else, this is the sample. */
+const INSTALLED = "__TAURI_INTERNALS__" in window;
+
 async function native(): Promise<Native> {
-  if ("__TAURI_INTERNALS__" in window) return (await import("./native/installed")).openInstalled();
+  if (INSTALLED) return (await import("./native/installed")).openInstalled();
   return (await import("./native/sample")).openSample();
 }
 
@@ -28,5 +30,7 @@ try {
     </StrictMode>,
   );
 } catch (error) {
-  root.render(<CantOpen reason={messageFrom(error) ?? String(error)} />);
+  report(error);
+  const rescue = INSTALLED ? (await import("./native/installed")).rescue : undefined;
+  root.render(<CantOpen reason={messageFrom(error) ?? "Something in it couldn’t be read."} rescue={rescue} />);
 }

@@ -26,6 +26,7 @@ import { TodayScreen } from "./screens/today/today-screen";
 import { ToolsScreen } from "./screens/tools/tools-screen";
 import { app, changed, useLoad } from "./ui/app";
 import { BarToolsProvider } from "./ui/bar-tools";
+import { Fallen } from "./ui/fallen";
 import footer from "./ui/footer.module.css";
 import { Link } from "./ui/link";
 import { Problem } from "./ui/notice";
@@ -93,7 +94,7 @@ export function App() {
   return (
     <BarToolsProvider tools={tools}>
       <BackupTrouble />
-      {screen?.(route)}
+      <Fallen page={`${route.path}?${route.params}`}>{screen?.(route)}</Fallen>
       <footer className={footer.footer}>
         {data?.name ? <b>{data.name}</b> : null}
         <Link href="/settings">Settings</Link>

@@ -100,4 +100,6 @@ test("the country is read from the computer's language", () => {
   expect(countryOf("en-GB")).toBe("GB");
   expect(countryOf("de")).toBe("DE");
   expect(countryOf("es-419")).toBe("");
+  // What a Linux computer with no language chosen reports.
+  expect(countryOf("C")).toBe("");
 });

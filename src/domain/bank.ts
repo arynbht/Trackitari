@@ -1,3 +1,5 @@
+import { localeOf } from "./locale";
+
 /** What a bank asks for in each country, how it is checked and how it is printed. */
 
 export type Bank = {
@@ -183,6 +185,6 @@ export function payLines(bank: Bank): [name: string, value: string][] {
 
 /** The country in a language setting such as "en-GB" or "de", or empty when it names none. */
 export function countryOf(language: string): string {
-  const region = new Intl.Locale(language).maximize().region ?? "";
+  const region = localeOf(language)?.maximize().region ?? "";
   return /^[A-Z]{2}$/.test(region) ? region : "";
 }

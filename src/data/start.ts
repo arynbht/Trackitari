@@ -1,3 +1,4 @@
+import { localeOf } from "@/domain/locale";
 import { CURRENCIES } from "@/domain/money";
 import { saveClient, type ClientInput } from "./clients";
 import type { Tx } from "./db";
@@ -32,7 +33,7 @@ const CURRENCY_OF = new Map(
 
 /** The money of the region in a locale such as "en-GB", or null when it says none the app can keep. */
 export function regionCurrency(locale: string): string | null {
-  const currency = CURRENCY_OF.get(new Intl.Locale(locale).region ?? "");
+  const currency = CURRENCY_OF.get(localeOf(locale)?.region ?? "");
   return currency && CURRENCIES.includes(currency) ? currency : null;
 }
 

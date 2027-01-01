@@ -1,6 +1,12 @@
 .page {
   display: grid;
+  gap: 28px;
+  max-width: 900px;
+  padding: 14vh var(--gutter) 40px;
+}
+
+.page > [role="alert"]:first-child {
+  display: grid;
   gap: 14px;
   max-width: 60ch;
-  padding: 18vh var(--gutter);
 }

@@ -21,6 +21,9 @@ export type SeenCommit = { hash: string; at: number; title: string };
 /** Claude Code was at work in `folder` at this moment. Never what was said. */
 export type SeenSession = { folder: string; at: number };
 
+/** The ways back when the data itself won't open. */
+export type Rescue = { copies: () => Promise<Backup[]>; goBack: (name: string) => Promise<void> };
+
 /** Everything the screens can't do themselves. The installed app does it in Rust. */
 export interface Native {
   /** True for the made-up business, where nothing is saved and the clock stands still. */

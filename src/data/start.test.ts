@@ -17,7 +17,7 @@ test("the currency is the one this computer's region uses", () => {
 });
 
 test("it is US dollars when the region says nothing or uses a currency the app can't keep", () => {
-  expect(["de", "en", "ja-JP", "ko-KR", "ar-KW", "es-419"].map(usualCurrency)).toEqual(Array(6).fill("USD"));
+  expect(["de", "en", "ja-JP", "ko-KR", "ar-KW", "es-419", "C"].map(usualCurrency)).toEqual(Array(7).fill("USD"));
   expect(regionCurrency("de")).toBeNull();
   expect(regionCurrency("ja-JP")).toBeNull();
   expect(regionCurrency("en-US")).toBe("USD");

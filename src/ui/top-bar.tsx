@@ -9,8 +9,9 @@ const PLACES = [
   { href: "/money", label: "Money" },
 ] as const;
 
-/** Settings is in the footer, and Reports open from Time and Money, so they have no place in the bar. */
-export type Place = (typeof PLACES)[number]["href"] | "/settings";
+/** Settings is in the footer, and Reports open from Time and Money, so they have no place in the bar.
+ * Empty is nowhere: a page that couldn't be shown. */
+export type Place = (typeof PLACES)[number]["href"] | "/settings" | "";
 
 /** The app's one navigation, with the tools the app's layout gives it. Render it inside a `.field`. */
 export function TopBar({ here }: { here: Place }) {

@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { storeOn } from "@/data/db";
-import type { Backup, FoundFolder, Native } from "./native";
+import type { Backup, FoundFolder, Native, Rescue } from "./native";
 
 /** Rust sends its errors as sentences. Make them errors, so every caller handles one kind. */
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
@@ -21,6 +21,15 @@ const inMilliseconds = <T extends { at: number }>(rows: T[]): T[] => rows.map((r
 const on = <T>(event: string, work: (said: T) => void) => {
   const stop = listen<T>(event, ({ payload }) => work(payload));
   return () => void stop.then((off) => off());
+};
+
+/** Puts a copy in the place of data that won't open, then starts again on it. */
+export const rescue: Rescue = {
+  copies: async () => inMilliseconds(await call<Backup[]>("rescue_list")),
+  async goBack(name) {
+    await call("rescue", { name });
+    window.location.reload();
+  },
 };
 
 /** The installed app, once it has let go of anything the last window left half done. */
@@ -51,7 +60,11 @@ export async function openInstalled(): Promise<Native> {
     sessions: async (since) => inMilliseconds(await call("sessions_read", { since: inSeconds(since) })),
     calendar: (address) => call("calendar_read", { address }),
     saveFile: (name, bytes) => call("file_save", { name, bytes: [...bytes] }),
-    openLink: (address) => openUrl(address),
+    openLink: (address) =>
+      openUrl(address).catch(() => {
+        // Not what went wrong: it quotes the address, and an email's has the client and the whole message in it.
+        throw new Error("Nothing on this computer opened that link.");
+      }),
     onBackupFailed: (work) => on<string>("backup-failed", work),
     onTick: (work) => on("tick", work),
   };
