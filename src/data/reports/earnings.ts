@@ -192,7 +192,7 @@ async function hoursLogged(tx: Tx, { from, to }: Period, kept: Kept[]): Promise<
     .innerJoin(clients, eq(clients.id, projects.clientId))
     .where(and(isNotNull(timeEntries.minutes), between(timeEntries.workDate, from, to)));
   return rows.map(({ id, date, minutes, billable, fixed, billed, billedBefore, cents, ...work }) => {
-    const before = billedBefore && !fixed ? cents : 0;
+    const before = billedBefore && billable && !fixed ? cents : 0;
     const open = billable && !fixed && !billed ? cents : 0;
     return {
       ...NOTHING,
@@ -206,12 +206,18 @@ async function hoursLogged(tx: Tx, { from, to }: Period, kept: Kept[]): Promise<
   });
 }
 
-/** Whether hours billed before they were brought in are among these days, so a report can say how they count. */
+/** Whether billable hours billed before they were brought in are among these days, so a report can say how they count. */
 export async function hasBilledBefore(tx: Tx, { from, to }: Period): Promise<boolean> {
   const [one] = await tx
     .select({ id: timeEntries.id })
     .from(timeEntries)
-    .where(and(eq(timeEntries.billedElsewhere, true), between(timeEntries.workDate, from, to)))
+    .where(
+      and(
+        eq(timeEntries.billedElsewhere, true),
+        eq(timeEntries.billable, true),
+        between(timeEntries.workDate, from, to),
+      ),
+    )
     .limit(1);
   return one !== undefined;
 }

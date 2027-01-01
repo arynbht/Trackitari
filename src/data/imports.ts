@@ -137,18 +137,17 @@ export async function importHours(
   return { rows: fresh.length, minutes: fresh.reduce((sum, row) => sum + row.minutes, 0) };
 }
 
-/** After the rows are in, because the database prices an entry as it arrives and then locks billed time. */
+/**
+ * After the rows are in, because the database prices an entry as it arrives and then locks billed time.
+ * Time that isn't billable is marked too: behind a fixed price it would be to bill once the price is gone.
+ */
 async function markBilled(tx: Tx, importId: string, keys: string[]) {
   for (let at = 0; at < keys.length; at += ROWS_AT_ONCE) {
     await tx
       .update(timeEntries)
       .set({ billedElsewhere: true })
       .where(
-        and(
-          eq(timeEntries.importId, importId),
-          eq(timeEntries.billable, true),
-          inArray(timeEntries.importRow, keys.slice(at, at + ROWS_AT_ONCE)),
-        ),
+        and(eq(timeEntries.importId, importId), inArray(timeEntries.importRow, keys.slice(at, at + ROWS_AT_ONCE))),
       );
   }
 }

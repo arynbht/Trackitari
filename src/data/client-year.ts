@@ -13,8 +13,8 @@ export async function monthsOf(tx: Tx, clientId: string, today: string): Promise
   // What was billed before it was imported isn't owed here.
   const paidFor = sql`(${timeEntries.billedElsewhere} or ${timeEntries.id} in (select l.time_entry_id from invoice_lines l
     join invoice_totals t on t.invoice_id = l.invoice_id where t.balance_cents <= 0))`;
-  const state = sql<TimeState>`case when ${isBilled} and ${paidFor} then 'paid' when ${isBilled} then 'sent'
-    when ${canBill} then 'open' else 'free' end`;
+  const state = sql<TimeState>`case when not ${timeEntries.billable} then 'free' when ${isBilled} and ${paidFor} then 'paid'
+    when ${isBilled} then 'sent' when ${canBill} then 'open' else 'free' end`;
   const rateCents = sql<number>`case when ${timeEntries.billable} then ${timeEntries.rateCents} else 0 end`;
   return tx
     .select({ month, state, rateCents, minutes: sql<number>`sum(${timeEntries.minutes})`, cents: earned })

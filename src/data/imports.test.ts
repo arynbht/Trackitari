@@ -7,7 +7,11 @@ import { draftInvoice } from "./drafts";
 import { importClients } from "./import-clients";
 import { importHours, listImports, previewImport, undoImport, type ImportRow } from "./imports";
 import { issueInvoice } from "./invoices";
+import { saveProject } from "./projects";
+import { earnedReport } from "./reports/earned";
+import { earnedAsked } from "./reports/grouping";
 import { business, clients, contacts, invoiceLines, projects, timeEntries } from "./schema";
+import { changeMany } from "./time-changes";
 import { unbilledByClient } from "./unbilled";
 
 const NOW = new Date("2026-12-09T15:00:00Z");
@@ -134,8 +138,31 @@ describe("hours billed before they came here", () => {
     expect((await entries()).map((entry) => [entry.billable, entry.billedElsewhere])).toEqual([
       [true, false],
       [true, true],
-      [false, false],
+      [false, true],
     ]);
+  });
+
+  it("stay billed behind a fixed price, whatever becomes of the price or the project they are on", async () => {
+    const { run, clientId, projectId: hourly, bringIn, entries } = await importing();
+    const logo = { id: null, clientId, name: "Logo", billable: false, rateCents: null, budgetMinutes: null };
+    const projectId = await run((tx) => saveProject(tx, { ...logo, fixedCents: 50_000 }));
+    await bringIn(rowsOf("2026-10-01,Harbor,Logo,Sketches,2,,Yes,Yes"));
+    const old = only(await entries());
+    const moved = run((tx) => changeMany(tx, [old.id], { kind: "project", projectId: hourly }));
+    expect(await toldWhy(moved)).toMatch(/billed/);
+    await run((tx) => saveProject(tx, { ...logo, id: projectId, billable: true, fixedCents: null }));
+    expect(only(await entries())).toMatchObject({ billable: false, billedElsewhere: true });
+    expect(await run((tx) => unbilledByClient(tx))).toEqual([]);
+  });
+
+  it("aren't money in the client's year or the reports when they weren't billable", async () => {
+    const { run, clientId, bringIn } = await importing();
+    await bringIn(rowsOf("2026-10-06,Harbor,Website,Chat,1,,No,Yes"));
+    expect(await run((tx) => monthsOf(tx, clientId, "2026-12-09"))).toMatchObject([{ state: "free", cents: 0 }]);
+    const asked = earnedAsked({ from: "2026-10-01", to: "2026-10-31" }, "2026-12-09");
+    const report = await run((tx) => earnedReport(tx, ME, asked));
+    expect(report.rows).toMatchObject([{ minutes: 60, earnedCents: 0, billedCents: 0 }]);
+    expect(report.sheet.about.join(" ")).not.toContain("billed before you brought them in");
   });
 
   it("count as paid in the client's year", async () => {
