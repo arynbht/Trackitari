@@ -10,3 +10,4 @@ most three under "Skills" (a redesign, four); the builder and the reviewer get t
 - ux/flows-and-states: empty, loading, error and done states
 - security/security-and-hardening: input, sign-in, secrets, limits
 - accessibility/accessibility-engineering: keyboard, names, contrast, WCAG
+- cloud/backups-and-restore: a backup that is proved to restore

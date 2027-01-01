@@ -1,0 +1,1388 @@
+{
+  "date": "2027-01-01",
+  "budget": {
+    "linesPerRun": 1500,
+    "cardsPerRun": 5,
+    "minutesPerDay": 45
+  },
+  "riskPaths": {
+    "auth": [
+      "**/auth/**",
+      "**/oauth/**",
+      "**/auth.*",
+      "**/auth-*",
+      "**/auth_*",
+      "**/*.auth.*",
+      "**/*-auth.*",
+      "**/*_auth.*",
+      "**/oauth.*"
+    ],
+    "personalData": [
+      "**/pii/**",
+      "**/personal-data/**",
+      "**/privacy/**"
+    ],
+    "migrations": [
+      "**/migrations/**",
+      "**/migrate/**",
+      "**/*.sql"
+    ],
+    "contracts": [
+      "**/contracts/**",
+      "**/*.proto",
+      "**/openapi.*",
+      "**/*.graphql"
+    ],
+    "ciAgentConfig": [
+      ".github/**",
+      ".claude/**",
+      "**/CLAUDE.md",
+      "**/AGENTS.md",
+      "operatari.json"
+    ],
+    "dependencies": [
+      "**/package.json",
+      "**/pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "pnpm-workspace.yaml",
+      "**/.npmrc",
+      "**/requirements*.txt",
+      "**/pyproject.toml",
+      "**/poetry.lock",
+      "**/uv.lock",
+      "**/go.mod",
+      "**/go.sum",
+      "**/Cargo.toml",
+      "**/Cargo.lock",
+      "**/Gemfile",
+      "**/Gemfile.lock"
+    ]
+  },
+  "cards": [
+    {
+      "id": "T-0101",
+      "title": "feat(money): draft an invoice from hours not billed yet",
+      "why": "Nothing can be billed from the app. A draft is where a bill starts: every finished hour a client still owes for, priced as it was logged.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/data/drafts.ts",
+        "src/data/drafts.test.ts"
+      ],
+      "creates": [
+        "src/data/drafts.ts",
+        "src/data/drafts.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`draftInvoice(tx, me, clientId, { emptyIsFine })` returns the id of the client's one draft, the open one or a new one, with a line for every finished, billable hour that is on no invoice and not yet on the draft: heading the project's name, the day, the note, the charged minutes, the rate and `hourlyAmount` of them, in order of project, day and start. With nothing to bill and no lines it refuses `There is nothing to bill Harbor for yet.`, unless `emptyIsFine`. Its days to pay are the client's, or else the business's; its currency is `me.currency`.",
+          "check": "`pnpm vitest run src/data/drafts.test.ts`"
+        },
+        {
+          "text": "`pricesToBill(tx, clientId?)` lists fixed prices on no invoice that isn't canceled, archived projects included, and `billPrice(tx, me, projectId)` puts one on the client's draft as a line that says `Fixed price`. A price already on a draft isn't listed.",
+          "check": "`pnpm vitest run src/data/drafts.test.ts`"
+        },
+        {
+          "text": "`saveLine(tx, invoiceId, { id?, description, amountCents? })` adds the person's own line after the last one (an amount is needed, and may be below zero) or changes one; on an hourly line only the words change. `removeLine(tx, invoiceId, lineId)` takes a line off, and its hours can be billed again.",
+          "check": "`pnpm vitest run src/data/drafts.test.ts`"
+        },
+        {
+          "text": "`updateDraft(tx, id, { termsDays, discountCents, taxBasisPoints, note })` saves them and refuses a discount larger than the lines; `deleteDraft(tx, id)` leaves the hours not billed. Both refuse an invoice that has its number with the database's own sentence.",
+          "check": "`pnpm vitest run src/data/drafts.test.ts`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "Giving an invoice its number, payments and the list of invoices: T-0103.",
+        "Any screen.",
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "Functions take `tx` first and `me` when they need the person's time zone or currency. Something a person can fix is a `Refusal` with one plain sentence. Rules that must hold are triggers in `migrations/0002_money_and_tools.sql`: read it first, use its views (`invoice_totals`, `billed_time`, `billed_prices`), and never repeat a rule it already keeps.",
+        "Tests use `atWork()` and `toldWhy()` from `test/at-work.ts` on a real SQLite in memory.",
+        "Port from nothing: the old app's version needed a server. `src/data/invoice-rules.test.ts` shows how lines are written."
+      ],
+      "stopAndAsk": [],
+      "lines": 300,
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`testing/test-driven-development`: a failing test first"
+      ]
+    },
+    {
+      "id": "T-0102",
+      "title": "feat(money): say how you get paid, for any country",
+      "why": "An invoice has to say how to pay, and what a bank asks for differs by country. Nothing in the app holds it yet.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/domain/bank.ts",
+        "src/domain/bank.test.ts",
+        "src/data/bank.ts",
+        "src/data/bank.test.ts",
+        "src/screens/settings/paid-part.tsx",
+        "src/screens/settings/paid-part.test.tsx",
+        "src/screens/settings/paid-actions.ts",
+        "src/screens/settings/settings-screen.tsx"
+      ],
+      "creates": [
+        "src/domain/bank.ts",
+        "src/domain/bank.test.ts",
+        "src/data/bank.ts",
+        "src/data/bank.test.ts",
+        "src/screens/settings/paid-part.tsx",
+        "src/screens/settings/paid-part.test.tsx",
+        "src/screens/settings/paid-actions.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`bankFields(country)` gives the label, hint and check of the bank code, the account number and whether there is an account type: US routing number of 9 digits, GB sort code of 6 and account of 8, CA transit and institution, AU BSB of 6, IN IFSC of 11, an IBAN with its check digits (mod 97) and an optional BIC in countries that use IBAN, and for any other country `Bank code or BIC` and `Account number or IBAN`, both free text. Spaces and dashes typed in a number are ignored.",
+          "check": "`pnpm vitest run src/domain/bank.test.ts`"
+        },
+        {
+          "text": "`payLines(bank)` gives what is printed, as `[name, value][]` in the order of `design/next/invoice.png` without the reference: only what was filled in, digits grouped to read easily, and an empty list when there is no account number.",
+          "check": "`pnpm vitest run src/domain/bank.test.ts`"
+        },
+        {
+          "text": "`loadBank(tx)` and `saveBank(tx, input)` keep it. A number that can't be right for that country is refused in one sentence that says what it should look like.",
+          "check": "`pnpm vitest run src/data/bank.test.ts`"
+        },
+        {
+          "text": "Settings has the part `How you get paid` as in `design/next/paid.png`: changing the country changes the fields, and it saves. `See it on an invoice` links to the newest invoice and is left out when there is none. A field `Next invoice number` saves `business.nextInvoice`, and refuses a number at or below one already used.",
+          "check": "`pnpm vitest run src/screens/settings/paid-part.test.tsx`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "Look at the drawing named in the criteria (a picture in `design/next/`, its code in `design/next/draw.tsx` and `draw.module.css`) and build that, with the real parts: `PageTop`, `Part`, `PartRows`, `PartRow`, `PartActs`, `PartForm` from `src/ui`, `Button`, `TextField`, `SelectField`, `Dialog`, `Problem`, `Empty`. Tokens from `src/ui/global.css` only, never a hex value. It must read at 390px wide with 44px targets, and by day and by night.",
+        "The screen's test starts with `// @vitest-environment happy-dom`, calls `await openForTest()` from `@test/open` and renders the real screen on the sample (`src/sample/**`), with `cleanup` in `afterEach`. Mock nothing but what `openForTest` takes.",
+        "Country names come from `Intl.DisplayNames`, not a typed list. The country starts as the one in the computer's language setting when nothing is saved.",
+        "Never write an account number to the console or into an error."
+      ],
+      "stopAndAsk": [],
+      "lines": 300,
+      "ui": true,
+      "disciplines": [
+        "security"
+      ],
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`security/security-and-hardening`: input, sign-in, secrets, limits",
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first"
+      ]
+    },
+    {
+      "id": "T-0103",
+      "title": "feat(money): number an invoice, take payments, cancel it",
+      "why": "A draft becomes an invoice when it gets its number. From then on the app has to know what is owed, what is late and what was paid.",
+      "priority": "must",
+      "dependsOn": [
+        "T-0101",
+        "T-0102"
+      ],
+      "files": [
+        "src/data/invoices.ts",
+        "src/data/invoices.test.ts",
+        "src/data/invoice-sheet.ts",
+        "src/domain/invoice-state.ts",
+        "src/domain/invoice-state.test.ts"
+      ],
+      "creates": [
+        "src/data/invoices.ts",
+        "src/data/invoices.test.ts",
+        "src/data/invoice-sheet.ts",
+        "src/domain/invoice-state.ts",
+        "src/domain/invoice-state.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`stateOf({ issuedAt, voidedAt, dueDate, balanceCents }, today)` is `draft`, `due`, `late`, `paid` or `canceled`: late only after the due day, and paid once nothing is left.",
+          "check": "`pnpm vitest run src/domain/invoice-state.test.ts`"
+        },
+        {
+          "text": "`listInvoices(tx, today, clientId?)` gives each invoice's id, number, client (id, name, colour), dates, total, paid, balance, currency, state and whether it was emailed: drafts first, then the newest number first.",
+          "check": "`pnpm vitest run src/data/invoices.test.ts`"
+        },
+        {
+          "text": "`sheetOf(tx, me, id, now)` in `src/data/invoice-sheet.ts` returns everything on the paper, or null for an id that isn't there: from, to, number, dates, lines grouped by project with the person's own lines last, subtotal, discount, tax, total, payments, balance, `payTo` and `payNote`. An issued one reads its own copy, whatever has changed since. A draft reads what is true now and shows the next number, today and the due day it would get.",
+          "check": "`pnpm vitest run src/data/invoices.test.ts`"
+        },
+        {
+          "text": "`issueInvoice(tx, me, id, now)` copies the business, the client and `payLines(bank)` onto it, gives it `business.nextInvoice`, moves that on by one, dates it today in `me.timezone` and returns the number. It refuses without a business or person's name: `Say who the invoice is from in Settings first.` Doing it twice changes nothing and returns the same number.",
+          "check": "`pnpm vitest run src/data/invoices.test.ts`"
+        },
+        {
+          "text": "`addPayment(tx, me, id, { amountCents, receivedOn, note }, now)` refuses a day in the future and more than is left; `removePayment`, `cancelInvoice` and `noteEmailed` do what they say, and canceled hours can go on a new draft.",
+          "check": "`pnpm vitest run src/data/invoices.test.ts`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "Any screen and the PDF.",
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "Functions take `tx` first and `me` when they need the person's time zone or currency. Something a person can fix is a `Refusal` with one plain sentence. Rules that must hold are triggers in `migrations/0002_money_and_tools.sql`: read it first, use its views (`invoice_totals`, `billed_time`, `billed_prices`), and never repeat a rule it already keeps.",
+        "Tests use `atWork()` and `toldWhy()` from `test/at-work.ts` on a real SQLite in memory.",
+        "Export the type of the sheet as `InvoiceSheet` from `src/data/invoice-sheet.ts`: the screen (T-0105) and the PDF (T-0107) both draw it.",
+        "`from.name` is the business's name, or the person's when it is empty."
+      ],
+      "stopAndAsk": [],
+      "lines": 300,
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`security/security-and-hardening`: input, sign-in, secrets, limits",
+        "`testing/test-driven-development`: a failing test first"
+      ]
+    },
+    {
+      "id": "T-0104",
+      "title": "feat(money): a page that says what you are owed",
+      "why": "The Money page only lists hours. It has to answer who owes me, how much of it is late, and what I can bill today.",
+      "priority": "must",
+      "dependsOn": [
+        "T-0103"
+      ],
+      "files": [
+        "src/screens/money/money-screen.tsx",
+        "src/screens/money/money.module.css",
+        "src/screens/money/due-picture.tsx",
+        "src/screens/money/due-picture.module.css",
+        "src/screens/money/invoice-rows.tsx",
+        "src/screens/money/money-words.ts",
+        "src/screens/money/money-words.test.ts",
+        "src/screens/money/money-actions.ts",
+        "src/screens/money/money-screen.test.tsx"
+      ],
+      "creates": [
+        "src/screens/money/money.module.css",
+        "src/screens/money/due-picture.tsx",
+        "src/screens/money/due-picture.module.css",
+        "src/screens/money/invoice-rows.tsx",
+        "src/screens/money/money-words.ts",
+        "src/screens/money/money-words.test.ts",
+        "src/screens/money/money-actions.ts",
+        "src/screens/money/money-screen.test.tsx"
+      ],
+      "criteria": [
+        {
+          "text": "The headline says what is owed and, in yellow, how much of that is late; with nothing owed, `Nobody owes you anything right now.` On the sample it is `You are owed $2,507.50,` and `and $940 of it is late.`",
+          "check": "`pnpm vitest run src/screens/money/money-screen.test.tsx`"
+        },
+        {
+          "text": "Every unpaid invoice stands on the day it is due on a line of days, as tall as what is left to pay, in its client's colour, and links to `#/money/<id>`. Late ones say how many days. The places come from `dueLine` in `src/domain/due.ts`.",
+          "check": "`pnpm vitest run src/screens/money/money-screen.test.tsx`"
+        },
+        {
+          "text": "`Ready to bill` has a row for each client with hours to bill (hours, amount, and a bar in the client's colour) and for each fixed price, each with `Draft invoice`, which makes the draft and opens it. A client who has a draft says `Open the draft`.",
+          "check": "`pnpm vitest run src/screens/money/money-screen.test.tsx`"
+        },
+        {
+          "text": "`Invoices` lists all of them as rows: number or `Draft`, client, where it stands in a few words (`Due Jan 14`, `9 days late`, `Paid Dec 3`, `Canceled`, `Not sent yet`) and the amount. Each opens its invoice. With none, one sentence and the next step.",
+          "check": "`pnpm vitest run src/screens/money/money-screen.test.tsx`"
+        },
+        {
+          "text": "The wording for every state is in `src/screens/money/money-words.ts`.",
+          "check": "`pnpm vitest run src/screens/money/money-words.test.ts`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "The invoice's own page: T-0105.",
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "Look at the drawing named in the criteria (a picture in `design/next/`, its code in `design/next/draw.tsx` and `draw.module.css`) and build that, with the real parts: `PageTop`, `Part`, `PartRows`, `PartRow`, `PartActs`, `PartForm` from `src/ui`, `Button`, `TextField`, `SelectField`, `Dialog`, `Problem`, `Empty`. Tokens from `src/ui/global.css` only, never a hex value. It must read at 390px wide with 44px targets, and by day and by night.",
+        "The screen's test starts with `// @vitest-environment happy-dom`, calls `await openForTest()` from `@test/open` and renders the real screen on the sample (`src/sample/**`), with `cleanup` in `afterEach`. Mock nothing but what `openForTest` takes.",
+        "The page is connected already in `src/app.tsx` and `src/ui/top-bar.tsx`. Keep the exported name and props of the screen you replace.",
+        "Opening an address from code is `go` in `src/ui/route.ts` if it is there; read that file first."
+      ],
+      "stopAndAsk": [],
+      "lines": 380,
+      "ui": true,
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first",
+        "`docs/native-writing`: words people will read"
+      ]
+    },
+    {
+      "id": "T-0105",
+      "title": "feat(money): the invoice on paper, and its lines",
+      "why": "Before it goes out, a person has to read the invoice exactly as the client will and fix a line that isn't right.",
+      "priority": "must",
+      "dependsOn": [
+        "T-0103"
+      ],
+      "files": [
+        "src/screens/money/invoice-screen.tsx",
+        "src/screens/money/invoice-screen.test.tsx",
+        "src/screens/money/invoice-sheet.tsx",
+        "src/screens/money/invoice-sheet.module.css",
+        "src/screens/money/draft-dialogs.tsx",
+        "src/screens/money/draft-actions.ts"
+      ],
+      "creates": [
+        "src/screens/money/invoice-screen.test.tsx",
+        "src/screens/money/invoice-sheet.tsx",
+        "src/screens/money/invoice-sheet.module.css",
+        "src/screens/money/draft-dialogs.tsx",
+        "src/screens/money/draft-actions.ts"
+      ],
+      "criteria": [
+        {
+          "text": "The page shows the sheet of `design/next/invoice.png`: from, to, number and dates, each project's lines with its sum, total, and `How to pay` with the reference `Invoice <number>`. It stays white paper at night. Discount, tax, payments and what is left to pay are shown only when there are any.",
+          "check": "`pnpm vitest run src/screens/money/invoice-screen.test.tsx`"
+        },
+        {
+          "text": "The headline is `$2,370 to Harbor Dental,` with `ready to send.` for a draft, and for the rest when it is due, how late it is, when it was paid, or that it was canceled.",
+          "check": "`pnpm vitest run src/screens/money/invoice-screen.test.tsx`"
+        },
+        {
+          "text": "With no bank details, `How to pay` on a draft says so in one sentence and links to Settings, and nothing is printed for it on an issued one.",
+          "check": "`pnpm vitest run src/screens/money/invoice-screen.test.tsx`"
+        },
+        {
+          "text": "`Change the lines`, on a draft only, turns each line into one that can be reworded or taken off, adds a line of the person's own, and opens a window for the days to pay, discount, tax and a note. `Delete this draft` asks once more, then goes back to Money.",
+          "check": "`pnpm vitest run src/screens/money/invoice-screen.test.tsx`"
+        },
+        {
+          "text": "An id that isn't there says so with a way back to Money.",
+          "check": "`pnpm vitest run src/screens/money/invoice-screen.test.tsx`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "Saving the PDF, the email and payments: T-0106.",
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "Look at the drawing named in the criteria (a picture in `design/next/`, its code in `design/next/draw.tsx` and `draw.module.css`) and build that, with the real parts: `PageTop`, `Part`, `PartRows`, `PartRow`, `PartActs`, `PartForm` from `src/ui`, `Button`, `TextField`, `SelectField`, `Dialog`, `Problem`, `Empty`. Tokens from `src/ui/global.css` only, never a hex value. It must read at 390px wide with 44px targets, and by day and by night.",
+        "The screen's test starts with `// @vitest-environment happy-dom`, calls `await openForTest()` from `@test/open` and renders the real screen on the sample (`src/sample/**`), with `cleanup` in `afterEach`. Mock nothing but what `openForTest` takes.",
+        "The page is connected already in `src/app.tsx` and `src/ui/top-bar.tsx`. Keep the exported name and props of the screen you replace.",
+        "`InvoiceScreen` leaves a place beside the sheet, under it on a phone as in `design/next/phones.png`, for the steps that T-0106 builds in `src/screens/money/invoice-steps.tsx`. Until then only `Change the lines` is there."
+      ],
+      "stopAndAsk": [],
+      "lines": 380,
+      "ui": true,
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`security/security-and-hardening`: input, sign-in, secrets, limits",
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first"
+      ]
+    },
+    {
+      "id": "T-0107",
+      "title": "feat(money): draw the invoice as a PDF",
+      "why": "The client gets a file. It has to say what the screen says, print on paper and open anywhere.",
+      "priority": "must",
+      "dependsOn": [
+        "T-0103"
+      ],
+      "files": [
+        "src/work/invoice-pdf.ts",
+        "src/work/invoice-pdf.test.ts",
+        "src/work/invoice-layout.ts",
+        "src/work/invoice-layout.test.ts"
+      ],
+      "creates": [
+        "src/work/invoice-pdf.ts",
+        "src/work/invoice-pdf.test.ts",
+        "src/work/invoice-layout.ts",
+        "src/work/invoice-layout.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`layOut(sheet, { widthOf, paper })` in `src/work/invoice-layout.ts` returns pages of placed texts and rules with no PDF in sight: everything `InvoiceSheet` holds, in the order of `design/next/invoice.png`. Amounts end at the same right edge, and nothing is placed outside the margins.",
+          "check": "`pnpm vitest run src/work/invoice-layout.test.ts`"
+        },
+        {
+          "text": "Long words wrap inside their column. An invoice of 120 lines runs over as many pages as it needs, never cuts a line or a heading off from its first line, keeps `How to pay` whole on one page, and says `Invoice 1042, page 2 of 4` on each.",
+          "check": "`pnpm vitest run src/work/invoice-layout.test.ts`"
+        },
+        {
+          "text": "`invoicePdf(sheet, { regular, bold })` returns the bytes of a PDF with those pages, titled `Invoice 1042`, with the fonts inside it. Paper is US Letter for US dollars and Canadian dollars, and A4 for the rest.",
+          "check": "`pnpm vitest run src/work/invoice-pdf.test.ts`"
+        },
+        {
+          "text": "A letter the font can't draw is refused in a sentence that names it, before any file is made; `Łukasz`, `Zoë` and `€` are fine.",
+          "check": "`pnpm vitest run src/work/invoice-pdf.test.ts`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "The button that saves it: T-0106.",
+        "A reader of PDFs for the tests: that would be a new package.",
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "`pdf-lib` and `@pdf-lib/fontkit` are installed. The fonts are `src/ui/fonts/SchibstedGrotesk-Regular.ttf` and `SchibstedGrotesk-Bold.ttf`; a test reads them with `readFileSync`, and the caller passes their bytes in.",
+        "Embed the fonts with `features: { liga: false, clig: false, calt: false }` and `subset: true`, and check in the test that the saved file loads again with `PDFDocument.load`.",
+        "`src/work` may use `src/domain` and `src/data`, never `src/ui` or a screen."
+      ],
+      "stopAndAsk": [],
+      "lines": 360,
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`testing/test-driven-development`: a failing test first"
+      ]
+    },
+    {
+      "id": "T-0106",
+      "title": "feat(money): save the PDF, write the email, mark it paid",
+      "why": "These are the three steps the drawing promises: one file, one email from the person's own mail app, and one click when the money is in the bank.",
+      "priority": "must",
+      "dependsOn": [
+        "T-0105",
+        "T-0107"
+      ],
+      "files": [
+        "src/screens/money/invoice-steps.tsx",
+        "src/screens/money/invoice-steps.test.tsx",
+        "src/screens/money/invoice-steps.module.css",
+        "src/screens/money/invoice-actions.ts",
+        "src/screens/money/payment-dialog.tsx",
+        "src/screens/money/invoice-screen.tsx",
+        "src/domain/invoice-email.ts",
+        "src/domain/invoice-email.test.ts"
+      ],
+      "creates": [
+        "src/screens/money/invoice-steps.tsx",
+        "src/screens/money/invoice-steps.test.tsx",
+        "src/screens/money/invoice-steps.module.css",
+        "src/screens/money/invoice-actions.ts",
+        "src/screens/money/payment-dialog.tsx",
+        "src/domain/invoice-email.ts",
+        "src/domain/invoice-email.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "The steps of `design/next/invoice.png` stand beside the sheet. `Save the PDF` gives a draft its number and then saves `Invoice 1042 Harbor Dental.pdf`, and says where it went. If the file can't be drawn, the draft keeps no number. Pressing it again saves the same invoice again with the same number.",
+          "check": "`pnpm vitest run src/screens/money/invoice-steps.test.tsx`"
+        },
+        {
+          "text": "`invoiceEmail(sheet, email)` gives a `mailto:` address with the client's email, a subject with the number and the business, and a few plain sentences with the amount, the due day and the reference, never the account number. Names with `&`, `?`, `%`, quotes and line breaks arrive as they are.",
+          "check": "`pnpm vitest run src/domain/invoice-email.test.ts`"
+        },
+        {
+          "text": "`Write the email` is there once the invoice has its number, opens that address, remembers when, and reminds the person to add the PDF. A client without an email still gets the email, with nobody in `To`, and the page says so.",
+          "check": "`pnpm vitest run src/screens/money/invoice-steps.test.tsx`"
+        },
+        {
+          "text": "`Mark it paid` asks for the day and the amount, filled in with today and what is left. A part payment leaves the rest owed. Each payment has `Take it off`.",
+          "check": "`pnpm vitest run src/screens/money/invoice-steps.test.tsx`"
+        },
+        {
+          "text": "`Cancel this invoice` asks once more, says its hours can be billed again and its number stays used, and is not offered while there is a payment on it.",
+          "check": "`pnpm vitest run src/screens/money/invoice-steps.test.tsx`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "Look at the drawing named in the criteria (a picture in `design/next/`, its code in `design/next/draw.tsx` and `draw.module.css`) and build that, with the real parts: `PageTop`, `Part`, `PartRows`, `PartRow`, `PartActs`, `PartForm` from `src/ui`, `Button`, `TextField`, `SelectField`, `Dialog`, `Problem`, `Empty`. Tokens from `src/ui/global.css` only, never a hex value. It must read at 390px wide with 44px targets, and by day and by night.",
+        "The screen's test starts with `// @vitest-environment happy-dom`, calls `await openForTest()` from `@test/open` and renders the real screen on the sample (`src/sample/**`), with `cleanup` in `afterEach`. Mock nothing but what `openForTest` takes.",
+        "The page is connected already in `src/app.tsx` and `src/ui/top-bar.tsx`. Keep the exported name and props of the screen you replace.",
+        "Draw the PDF from `sheetOf` inside the same change that gives the number, so a failure undoes both; load `src/work/invoice-pdf.ts` and the font files with a dynamic `import()` and `?url`, so the app doesn't start slower.",
+        "`app().saveFile(name, bytes)` saves into Downloads and returns where; `app().openLink(address)` opens the email."
+      ],
+      "stopAndAsk": [],
+      "lines": 380,
+      "ui": true,
+      "disciplines": [
+        "security"
+      ],
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`security/security-and-hardening`: input, sign-in, secrets, limits",
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first"
+      ]
+    },
+    {
+      "id": "T-0108",
+      "title": "feat(time): the time log knows what was billed",
+      "why": "Once an invoice has its number its hours can't change, but the log still calls them not billed and lets someone try.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/domain/log-state.ts",
+        "src/domain/log-view.ts",
+        "src/domain/log-view.test.ts",
+        "src/domain/locked.ts",
+        "src/domain/locked.test.ts",
+        "src/data/time-log.ts",
+        "src/data/time-log.test.ts",
+        "src/data/time-changes.ts",
+        "src/data/time-changes.test.ts",
+        "src/screens/time/log/log-tabs.tsx"
+      ],
+      "creates": [],
+      "criteria": [
+        {
+          "text": "`LogState` gains `billed`, called `On an invoice`. In `logRows`, `block.billed` and `state` come from `isBilled` in `src/data/unbilled.ts`: hours on an issued invoice are billed, hours on a draft or a canceled one are not. The CSV says the same, because it uses the state.",
+          "check": "`pnpm vitest run src/data/time-log.test.ts`"
+        },
+        {
+          "text": "The log can be narrowed to billed and to not billed, with the counts on the filter, and both survive in the address and in a saved view.",
+          "check": "`pnpm vitest run src/domain/log-view.test.ts src/data/time-log.test.ts`"
+        },
+        {
+          "text": "The words for time that can't change no longer mention drafts, which don't lock anything: `This time is on an invoice, so it can't change. Cancel the invoice first.`",
+          "check": "`pnpm vitest run src/domain/locked.test.ts`"
+        },
+        {
+          "text": "Changing many entries refuses all of them with `lockedBecause` when any is on an issued invoice, and says how many.",
+          "check": "`pnpm vitest run src/data/time-changes.test.ts`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "Today, the client page and the project page: T-0109.",
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "Functions take `tx` first and `me` when they need the person's time zone or currency. Something a person can fix is a `Refusal` with one plain sentence. Rules that must hold are triggers in `migrations/0002_money_and_tools.sql`: read it first, use its views (`invoice_totals`, `billed_time`, `billed_prices`), and never repeat a rule it already keeps.",
+        "Tests use `atWork()` and `toldWhy()` from `test/at-work.ts` on a real SQLite in memory.",
+        "The filter's choices are named in `NAMES` in `src/screens/time/log/log-tabs.tsx`. Add the two words there: `Billed` and `Not billed`."
+      ],
+      "stopAndAsk": [],
+      "lines": 220,
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first"
+      ]
+    },
+    {
+      "id": "T-0109",
+      "title": "feat(clients): show what was billed on Today, clients and projects",
+      "why": "The client's year, the project's money and the day still draw every hour as waiting for a bill.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/data/days.ts",
+        "src/data/latest-time.ts",
+        "src/data/client-year.ts",
+        "src/data/project-page.ts",
+        "src/data/project-page.test.ts",
+        "src/data/clients.test.ts",
+        "src/screens/clients/latest.tsx",
+        "src/screens/clients/year-sky.tsx"
+      ],
+      "creates": [],
+      "criteria": [
+        {
+          "text": "`daysOf` and `latestTime` set `block.billed` from `isBilled`, and `Standing` in `latest-time.ts` gains `billed`, which the client and project pages call `On an invoice`.",
+          "check": "`pnpm vitest run src/data/project-page.test.ts`"
+        },
+        {
+          "text": "`monthsOf` says `paid` for hours on an invoice with nothing left to pay, `sent` for hours on any other issued invoice, and `open` or `free` as now. The year's picture names all four.",
+          "check": "`pnpm vitest run src/data/clients.test.ts`"
+        },
+        {
+          "text": "`moneyOf` leaves billed hours out of what can go on a bill, and a fixed price that is on an issued invoice counts as 0.",
+          "check": "`pnpm vitest run src/data/project-page.test.ts`"
+        },
+        {
+          "text": "The sample's numbers on Today, Clients and a client's page are as they were: none of its open hours are on an invoice.",
+          "check": "`pnpm test`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "The time log: T-0108.",
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "Functions take `tx` first and `me` when they need the person's time zone or currency. Something a person can fix is a `Refusal` with one plain sentence. Rules that must hold are triggers in `migrations/0002_money_and_tools.sql`: read it first, use its views (`invoice_totals`, `billed_time`, `billed_prices`), and never repeat a rule it already keeps.",
+        "Tests use `atWork()` and `toldWhy()` from `test/at-work.ts` on a real SQLite in memory."
+      ],
+      "stopAndAsk": [],
+      "lines": 200,
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`security/client-confidentiality`: what may be stored or sent to an AI",
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first"
+      ]
+    },
+    {
+      "id": "T-0110",
+      "title": "feat(tools): read when you committed in a folder",
+      "why": "Commits are the best record of a working day and nobody types them. `src-tauri/src/folders.rs` only says it can't read them yet.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src-tauri/src/folders.rs"
+      ],
+      "creates": [],
+      "criteria": [
+        {
+          "text": "`git_is_here` says whether `git` runs. `look(path)` gives the folder's name, whether it is in a git project, and when the person's last commit was. A folder without git is still a folder, and a path that isn't there is a sentence.",
+          "check": "`pnpm test:rust`"
+        },
+        {
+          "text": "`commits(path, since)` gives the hash, time and first line of the message of every commit on any local branch since then whose author is the person: the `user.email` git uses in that folder. The oldest comes first and merges are left out. With no `user.email` set, it says so in a sentence.",
+          "check": "`pnpm test:rust`"
+        },
+        {
+          "text": "It never reads code and never runs anything the folder asks for: no hooks, pager, signing program, external diff or file watcher, whatever that folder's git settings say. A test sets such a program in the folder's own settings and shows it didn't run.",
+          "check": "`pnpm test:rust`"
+        },
+        {
+          "text": "A message with quotes, tabs, line breaks or other alphabets arrives whole, cut at 500 letters. A git that hangs is stopped after 20 seconds. No window flashes on Windows (`CREATE_NO_WINDOW`).",
+          "check": "`pnpm test:rust`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "`pnpm test:rust` needs the built screens: run `pnpm build` once in the worktree first. Run Rust only through `pnpm test:rust`; `clippy` denies `unwrap` outside tests.",
+        "Keep the names and types of what `src-tauri/src/lib.rs` calls. Errors are sentences a person can read that end in a full stop. No new crate.",
+        "Call the `git` program with `std::process::Command` and separate arguments, never through a shell, with `GIT_OPTIONAL_LOCKS=0` and `GIT_TERMINAL_PROMPT=0`. Separate fields with a NUL byte. `at` is the author's date in seconds.",
+        "Tests make a small git project in `tempfile::tempdir()` with its own name and email."
+      ],
+      "stopAndAsk": [],
+      "lines": 260,
+      "disciplines": [
+        "security"
+      ],
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`security/security-and-hardening`: input, sign-in, secrets, limits"
+      ]
+    },
+    {
+      "id": "T-0111",
+      "title": "feat(tools): read when Claude Code was at work",
+      "why": "A Claude Code session is hours of work that often ends without a commit. `src-tauri/src/sessions.rs` only says it can't read them yet.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src-tauri/src/sessions.rs"
+      ],
+      "creates": [],
+      "criteria": [
+        {
+          "text": "`read(sessions, since)` looks at every `.jsonl` file below the folder that changed since then and gives the folder (`cwd`) and time of each line that has both, in seconds, at most one for each folder in every five minutes, the oldest first.",
+          "check": "`pnpm test:rust`"
+        },
+        {
+          "text": "Nothing else in a line is kept, returned or put in an error: a test with words in a message shows none of them come back.",
+          "check": "`pnpm test:rust`"
+        },
+        {
+          "text": "A broken or half-written line is passed over, and so is a file that can't be read. Files are read line by line, never whole, and a line over 50 MB is skipped. A folder that isn't there gives an empty list.",
+          "check": "`pnpm test:rust`"
+        },
+        {
+          "text": "Times with a zone or with `Z`, and before or after a clock change, come out right.",
+          "check": "`pnpm test:rust`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "`pnpm test:rust` needs the built screens: run `pnpm build` once in the worktree first. Run Rust only through `pnpm test:rust`; `clippy` denies `unwrap` outside tests.",
+        "Keep the names and types of what `src-tauri/src/lib.rs` calls. Errors are sentences a person can read that end in a full stop. No new crate.",
+        "Times are ISO 8601, such as `2026-12-09T13:47:05.123Z`. There is no date crate: write the few lines it takes, and test a leap day and the end of a year.",
+        "Read only `timestamp` and `cwd`, with a struct that names just those two, so nothing else is ever in memory as a value."
+      ],
+      "stopAndAsk": [],
+      "lines": 240,
+      "disciplines": [
+        "security"
+      ],
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`security/security-and-hardening`: input, sign-in, secrets, limits"
+      ]
+    },
+    {
+      "id": "T-0112",
+      "title": "feat(tools): fetch a calendar safely",
+      "why": "Meetings are work too. `src-tauri/src/calendar.rs` only says it can't read them yet, and the address is a secret.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src-tauri/src/calendar.rs"
+      ],
+      "creates": [],
+      "criteria": [
+        {
+          "text": "`read(address)` takes `https:` and `webcal:` addresses of `calendar.google.com`, `outlook.live.com`, `outlook.office.com`, `outlook.office365.com` and names ending in `.icloud.com`. Anything else is refused: another site, a port, a name and password in it, or a name that only looks like one of these.",
+          "check": "`pnpm test:rust`"
+        },
+        {
+          "text": "It follows no redirect except to another address that passes the same check, at most three, waits at most 20 seconds in all, and stops past 5 MB.",
+          "check": "`pnpm test:rust`"
+        },
+        {
+          "text": "An answer that isn't a calendar (it doesn't start with `BEGIN:VCALENDAR`) and a refusal from the service each get a sentence that says what to do, such as copying the secret address again.",
+          "check": "`pnpm test:rust`"
+        },
+        {
+          "text": "No error holds the address or any part of it, also when the connection fails: a test looks for it.",
+          "check": "`pnpm test:rust`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "`pnpm test:rust` needs the built screens: run `pnpm build` once in the worktree first. Run Rust only through `pnpm test:rust`; `clippy` denies `unwrap` outside tests.",
+        "Keep the names and types of what `src-tauri/src/lib.rs` calls. Errors are sentences a person can read that end in a full stop. No new crate.",
+        "`reqwest` is installed without its `json` or `stream` features. `tauri::Url` parses addresses. Put the checks in functions that need no network, and give the following of redirects its fetcher as an argument, so the tests need no network either."
+      ],
+      "stopAndAsk": [],
+      "lines": 260,
+      "disciplines": [
+        "security"
+      ],
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`security/security-and-hardening`: input, sign-in, secrets, limits"
+      ]
+    },
+    {
+      "id": "T-0113",
+      "title": "feat(backups): a second place, and going back to a copy",
+      "why": "Every copy is on the computer it protects, and there is no way back to one from inside the app.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src-tauri/src/backup.rs",
+        "src-tauri/src/db.rs"
+      ],
+      "creates": [],
+      "criteria": [
+        {
+          "text": "When `business.second_folder` is set, each copy `daily` and `now` make is also saved there in a folder `Trackitari`, whole and checked, with the same limit on how many are kept. If that fails, the copy on this computer still counts and the answer is a sentence that names the second place.",
+          "check": "`pnpm test:rust`"
+        },
+        {
+          "text": "`restore(db, data, name)` first makes a copy named `restore-<seconds>.db` of what is there now, then puts the data back as it was in the chosen copy, and brings it up to date when an older version made it. The app goes on with the same open file.",
+          "check": "`pnpm test:rust`"
+        },
+        {
+          "text": "After going back, `next_invoice` is never lower than it was, because those numbers may be printed, and `second_folder` stays as it was.",
+          "check": "`pnpm test:rust`"
+        },
+        {
+          "text": "A name that isn't in the list of copies, a path, a damaged copy or one from a newer version is refused in a sentence, and the data is as it was before.",
+          "check": "`pnpm test:rust`"
+        },
+        {
+          "text": "The five newest `restore-` and the ten newest `asked-` copies are kept.",
+          "check": "`pnpm test:rust`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "`pnpm test:rust` needs the built screens: run `pnpm build` once in the worktree first. Run Rust only through `pnpm test:rust`; `clippy` denies `unwrap` outside tests.",
+        "Keep the names and types of what `src-tauri/src/lib.rs` calls. Errors are sentences a person can read that end in a full stop. No new crate.",
+        "rusqlite's `backup` feature is on: copy the pages into the open connection with it, and never swap the file under it. Move the migration loop of `Db::open` into a function both use."
+      ],
+      "stopAndAsk": [],
+      "lines": 300,
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`cloud/backups-and-restore`: a backup that is proved to restore"
+      ]
+    },
+    {
+      "id": "T-0114",
+      "title": "feat(today): turn commits, sessions and meetings into suggestions",
+      "why": "Today can show a stretch that is missing and add it with one click, but nothing makes those stretches.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/data/suggest.ts",
+        "src/data/suggest.test.ts"
+      ],
+      "creates": [
+        "src/data/suggest.ts",
+        "src/data/suggest.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`suggestDay(tx, me, date, now)` replaces the day's undecided suggestions with what `activity` says: meetings that are over first, at their own times, then commits and sessions grouped by `sessionsFrom` with a gap of 90 minutes and a lead of 30. Minutes already logged, or accepted or dismissed before, are never suggested again.",
+          "check": "`pnpm vitest run src/data/suggest.test.ts`"
+        },
+        {
+          "text": "A suggestion that is still right keeps its id, so a page that is open can still accept it. Meetings at the same time give one suggestion, the first.",
+          "check": "`pnpm vitest run src/data/suggest.test.ts`"
+        },
+        {
+          "text": "The label says where it came from: `3 commits to harbor-booking` with the folder's name, `Claude Code in harbor-booking`, `From your calendar`. The note is the commits' titles, each once.",
+          "check": "`pnpm vitest run src/data/suggest.test.ts`"
+        },
+        {
+          "text": "Something from a folder with no project gives a suggestion with no project, and something from a folder that is not for a client gives none.",
+          "check": "`pnpm vitest run src/data/suggest.test.ts`"
+        },
+        {
+          "text": "`suggestDays(tx, me, moments, now)` does it once for each day something happened on. Work past midnight and the days the clocks change work out.",
+          "check": "`pnpm vitest run src/data/suggest.test.ts`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "Reading the tools: T-0115 and T-0116.",
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "Functions take `tx` first and `me` when they need the person's time zone or currency. Something a person can fix is a `Refusal` with one plain sentence. Rules that must hold are triggers in `migrations/0002_money_and_tools.sql`: read it first, use its views (`invoice_totals`, `billed_time`, `billed_prices`), and never repeat a rule it already keeps.",
+        "Tests use `atWork()` and `toldWhy()` from `test/at-work.ts` on a real SQLite in memory.",
+        "`sessionsFrom` is in `src/domain/sessions.ts` and `daysOf` in `src/data/days.ts`. `activity.folder_id` joins to `folders`."
+      ],
+      "stopAndAsk": [],
+      "lines": 300,
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`testing/test-driven-development`: a failing test first"
+      ]
+    },
+    {
+      "id": "T-0115",
+      "title": "feat(tools): keep folders and calendars, and what they showed",
+      "why": "The app needs to remember which folder is for whom, and to keep what it saw once, however often it looks.",
+      "priority": "must",
+      "dependsOn": [
+        "T-0114"
+      ],
+      "files": [
+        "src/data/tools.ts",
+        "src/data/tools.test.ts",
+        "src/data/seen.ts",
+        "src/data/seen.test.ts"
+      ],
+      "creates": [
+        "src/data/tools.ts",
+        "src/data/tools.test.ts",
+        "src/data/seen.ts",
+        "src/data/seen.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`addFolder`, `assignFolder(tx, me, id, to, now)` and `removeFolder` keep the folders. `to` is a project, a client, `none` (not for a client) or nothing yet. A client with one open project means that project; with none, a project named after the folder is made. Assigning moves what was seen there, and the days it touched are suggested again. Time already added stays, also when the folder is removed.",
+          "check": "`pnpm vitest run src/data/tools.test.ts`"
+        },
+        {
+          "text": "`addCalendar(tx, { name, address })` takes `https:` or `webcal:` and refuses what isn't a whole address; `removeCalendar` also takes away its meetings and the suggestions nobody decided on. `toolsList(tx, me, now)` gives both lists for the page, with commits waiting for a client, and never a calendar's address.",
+          "check": "`pnpm vitest run src/data/tools.test.ts`"
+        },
+        {
+          "text": "`keepCommits(tx, me, folderId, commits, now)` and `keepSessions(tx, me, marks, now)` save each once. A session goes to the folder it ran in or the nearest one above it, with either kind of slash and whatever the capitals on Windows; one in no known folder is left out.",
+          "check": "`pnpm vitest run src/data/seen.test.ts`"
+        },
+        {
+          "text": "`keepMeetings(tx, me, calendarId, meetings, window, now)` keeps only those that name a client (`projectNamed` in `src/domain/calendar.ts`), updates ones that moved and removes ones that went away inside the window. All three suggest the days that changed again.",
+          "check": "`pnpm vitest run src/data/seen.test.ts`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "Functions take `tx` first and `me` when they need the person's time zone or currency. Something a person can fix is a `Refusal` with one plain sentence. Rules that must hold are triggers in `migrations/0002_money_and_tools.sql`: read it first, use its views (`invoice_totals`, `billed_time`, `billed_prices`), and never repeat a rule it already keeps.",
+        "Tests use `atWork()` and `toldWhy()` from `test/at-work.ts` on a real SQLite in memory.",
+        "`external_id` is the commit's hash; for a session `<folder id>/<seconds>`; for a meeting `<calendar id>/<its id>`. The same commit in two folders is kept for the first.",
+        "Something that is nobody's client's is nobody's business: a meeting that names no client is never saved."
+      ],
+      "stopAndAsk": [],
+      "lines": 380,
+      "disciplines": [
+        "security"
+      ],
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`security/security-and-hardening`: input, sign-in, secrets, limits",
+        "`testing/test-driven-development`: a failing test first"
+      ]
+    },
+    {
+      "id": "T-0116",
+      "title": "feat(tools): read the tools while the app runs",
+      "why": "Nothing reads the folders, the sessions or the calendars yet. This joins them up, a few minutes apart, without getting in the way.",
+      "priority": "must",
+      "dependsOn": [
+        "T-0115"
+      ],
+      "files": [
+        "src/work/fill-day.ts",
+        "src/work/fill-day.test.ts",
+        "src/work/read-calendar.ts",
+        "src/work/calendar-worker.ts",
+        "src/app.tsx"
+      ],
+      "creates": [
+        "src/work/fill-day.ts",
+        "src/work/fill-day.test.ts",
+        "src/work/read-calendar.ts",
+        "src/work/calendar-worker.ts"
+      ],
+      "criteria": [
+        {
+          "text": "`fillDay(native, readMeetings)` reads every folder that has commits to offer, Claude Code when it is on, and each calendar, from two weeks back (a calendar also a week ahead), and keeps what it finds. Only one runs at a time: a second call while one runs waits for the first and does no work twice.",
+          "check": "`pnpm vitest run src/work/fill-day.test.ts`"
+        },
+        {
+          "text": "One that fails doesn't stop the rest. Its `problem` says why in a sentence, and is cleared the next time it works; `read_at` says when it last worked. No problem or log holds a calendar's address.",
+          "check": "`pnpm vitest run src/work/fill-day.test.ts`"
+        },
+        {
+          "text": "What takes long (git, files, the network, reading a calendar) happens outside `store.write`, so the screens are never held up.",
+          "check": "`pnpm vitest run src/work/fill-day.test.ts`"
+        },
+        {
+          "text": "`readMeetings` runs `meetingsIn` in a worker that is stopped after ten seconds, so a calendar with a rule that never matches can't freeze the window.",
+          "check": "`pnpm build`"
+        },
+        {
+          "text": "The app runs it as it starts, on every `onTick`, and not in the sample; screens read again only when something new was kept.",
+          "check": "`pnpm vitest run src/work/fill-day.test.ts src/app.test.tsx`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`src-tauri/**`: the commands exist, and other cards fill them in.",
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "`src/work` can't import `src/ui` (lint): take the native side as an argument and return whether anything changed; `src/app.tsx` calls `changed()`.",
+        "Make the worker with `new Worker(new URL(\"./calendar-worker.ts\", import.meta.url), { type: \"module\" })`. The tests pass their own `readMeetings`, because happy-dom has no workers.",
+        "`openForTest` in `@test/open` gives a `Native` to test on."
+      ],
+      "stopAndAsk": [],
+      "lines": 260,
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first"
+      ]
+    },
+    {
+      "id": "T-0117",
+      "title": "feat(tools): connect your project folders",
+      "why": "Each person connects what is on their own computer, and says whose work each folder is. Nothing may assume whose it is.",
+      "priority": "must",
+      "dependsOn": [
+        "T-0116"
+      ],
+      "files": [
+        "src/screens/tools/tools-screen.tsx",
+        "src/screens/tools/tools-screen.test.tsx",
+        "src/screens/tools/folder-part.tsx",
+        "src/screens/tools/folder-rows.tsx",
+        "src/screens/tools/tools.module.css",
+        "src/screens/tools/folder-actions.ts"
+      ],
+      "creates": [
+        "src/screens/tools/tools-screen.test.tsx",
+        "src/screens/tools/folder-rows.tsx",
+        "src/screens/tools/tools.module.css",
+        "src/screens/tools/folder-actions.ts"
+      ],
+      "criteria": [
+        {
+          "text": "The page is `design/next/tools.png`. Its headline says how many tools fill in the day, and in yellow how many folders have no client yet. With none on, it says so and what the first step is.",
+          "check": "`pnpm vitest run src/screens/tools/tools-screen.test.tsx`"
+        },
+        {
+          "text": "A folder's row says its name, its last commit, its path, what went wrong when it couldn't be read, and how many commits wait for a client. Its list offers every client (and their projects, when they have more than one), `Not for a client` and `Stop reading this folder`.",
+          "check": "`pnpm vitest run src/screens/tools/tools-screen.test.tsx`"
+        },
+        {
+          "text": "`Add folders` opens the computer's own window for many at once. One that is there already isn't added twice, and the day fills in at once.",
+          "check": "`pnpm vitest run src/screens/tools/tools-screen.test.tsx`"
+        },
+        {
+          "text": "When git isn't on this computer, the part says so, with a link to git-scm.com.",
+          "check": "`pnpm vitest run src/screens/tools/tools-screen.test.tsx`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "Look at the drawing named in the criteria (a picture in `design/next/`, its code in `design/next/draw.tsx` and `draw.module.css`) and build that, with the real parts: `PageTop`, `Part`, `PartRows`, `PartRow`, `PartActs`, `PartForm` from `src/ui`, `Button`, `TextField`, `SelectField`, `Dialog`, `Problem`, `Empty`. Tokens from `src/ui/global.css` only, never a hex value. It must read at 390px wide with 44px targets, and by day and by night.",
+        "The screen's test starts with `// @vitest-environment happy-dom`, calls `await openForTest()` from `@test/open` and renders the real screen on the sample (`src/sample/**`), with `cleanup` in `afterEach`. Mock nothing but what `openForTest` takes.",
+        "The page is connected already in `src/app.tsx` and `src/ui/top-bar.tsx`. Keep the exported name and props of the screen you replace.",
+        "`FolderPart` takes no props it can't get by itself, because the first start (T-0119) shows it too.",
+        "After a folder is added, run `fillDay` from `src/work/fill-day.ts`.",
+        "`session-part.tsx` and `calendar-part.tsx` beside it are T-0120's. Leave them on the page as they are."
+      ],
+      "stopAndAsk": [],
+      "lines": 300,
+      "ui": true,
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first",
+        "`docs/native-writing`: words people will read"
+      ]
+    },
+    {
+      "id": "T-0120",
+      "title": "feat(tools): connect Claude Code and a calendar",
+      "why": "Hours with Claude Code and meetings are work that nobody writes down. Each person turns on what they use.",
+      "priority": "must",
+      "dependsOn": [
+        "T-0116"
+      ],
+      "files": [
+        "src/screens/tools/session-part.tsx",
+        "src/screens/tools/session-part.test.tsx",
+        "src/screens/tools/calendar-part.tsx",
+        "src/screens/tools/calendar-part.test.tsx",
+        "src/screens/tools/connect-actions.ts",
+        "src/screens/tools/connect.module.css"
+      ],
+      "creates": [
+        "src/screens/tools/session-part.test.tsx",
+        "src/screens/tools/calendar-part.test.tsx",
+        "src/screens/tools/connect-actions.ts",
+        "src/screens/tools/connect.module.css"
+      ],
+      "criteria": [
+        {
+          "text": "Claude Code is turned on and off here, as in `design/next/tools.png`, with the sentence that only times and folders are read. When it isn't on this computer, the row says so instead of offering a button.",
+          "check": "`pnpm vitest run src/screens/tools/session-part.test.tsx`"
+        },
+        {
+          "text": "`Add a calendar` asks for a name and the address, with one line each on where Google, Outlook and Apple show it, and tries to read it before it is kept. What can't be read is said in the window, and what was typed stays.",
+          "check": "`pnpm vitest run src/screens/tools/calendar-part.test.tsx`"
+        },
+        {
+          "text": "A calendar's row says when it was last read, or what went wrong. `Remove` asks once more. The address is never shown again, in the row or in a message.",
+          "check": "`pnpm vitest run src/screens/tools/calendar-part.test.tsx`"
+        },
+        {
+          "text": "Turning one on fills in the day at once.",
+          "check": "`pnpm vitest run src/screens/tools/session-part.test.tsx src/screens/tools/calendar-part.test.tsx`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "Look at the drawing named in the criteria (a picture in `design/next/`, its code in `design/next/draw.tsx` and `draw.module.css`) and build that, with the real parts: `PageTop`, `Part`, `PartRows`, `PartRow`, `PartActs`, `PartForm` from `src/ui`, `Button`, `TextField`, `SelectField`, `Dialog`, `Problem`, `Empty`. Tokens from `src/ui/global.css` only, never a hex value. It must read at 390px wide with 44px targets, and by day and by night.",
+        "The screen's test starts with `// @vitest-environment happy-dom`, calls `await openForTest()` from `@test/open` and renders the real screen on the sample (`src/sample/**`), with `cleanup` in `afterEach`. Mock nothing but what `openForTest` takes.",
+        "The page is connected already in `src/app.tsx` and `src/ui/top-bar.tsx`. Keep the exported name and props of the screen you replace.",
+        "`SessionPart` and `CalendarPart` take no props they can't get by themselves, because the first start (T-0119) shows them too.",
+        "After one is turned on, run `fillDay` from `src/work/fill-day.ts`.",
+        "`tools-screen.tsx` and `folder-part.tsx` are T-0117's. Use a style from `src/ui/part.module.css`; add no style file unless one is needed, and then name it `connect.module.css`."
+      ],
+      "stopAndAsk": [],
+      "lines": 280,
+      "ui": true,
+      "disciplines": [
+        "security"
+      ],
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`security/security-and-hardening`: input, sign-in, secrets, limits",
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first"
+      ]
+    },
+    {
+      "id": "T-0118",
+      "title": "feat(backups): a page for the copies, and the way back",
+      "why": "Someone with years of work in this app has to be able to see that it is copied, keep copies somewhere else, and go back to one.",
+      "priority": "must",
+      "dependsOn": [],
+      "files": [
+        "src/screens/backups/backups-screen.tsx",
+        "src/screens/backups/backups-screen.test.tsx",
+        "src/screens/backups/backups.module.css",
+        "src/screens/backups/backups-actions.ts",
+        "src/domain/copies.ts",
+        "src/domain/copies.test.ts"
+      ],
+      "creates": [
+        "src/screens/backups/backups-screen.test.tsx",
+        "src/screens/backups/backups.module.css",
+        "src/screens/backups/backups-actions.ts",
+        "src/domain/copies.ts",
+        "src/domain/copies.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "The page is `design/next/backups.png`. The headline says when the last copy was made; in yellow, that all of them are on this computer until there is a second place. With none yet, or none for three days, it says that plainly.",
+          "check": "`pnpm vitest run src/screens/backups/backups-screen.test.tsx`"
+        },
+        {
+          "text": "The picture has one bar for each of the last 14 days, as tall as the number of entries in that day's last copy, and an empty outline for a day without one. `dayBars(copies, today, timezone)` in `src/domain/copies.ts` works it out.",
+          "check": "`pnpm vitest run src/domain/copies.test.ts`"
+        },
+        {
+          "text": "`Choose a folder` saves `business.secondFolder`, makes a copy at once and says where it went or why it didn't. It can be changed and turned off.",
+          "check": "`pnpm vitest run src/screens/backups/backups-screen.test.tsx`"
+        },
+        {
+          "text": "The four newest copies are listed with when, how many entries and clients, and why each was made when it wasn't the daily one; `Show all 11` lists the rest. `Make a copy now` and `Open the folder` work.",
+          "check": "`pnpm vitest run src/screens/backups/backups-screen.test.tsx`"
+        },
+        {
+          "text": "`Go back to this` asks as in `design/next/restore.png`: how many entries and clients will be gone or come back, and that what is here now is copied first. Afterwards every page reads again and the page says which copy it went back to.",
+          "check": "`pnpm vitest run src/screens/backups/backups-screen.test.tsx`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "Look at the drawing named in the criteria (a picture in `design/next/`, its code in `design/next/draw.tsx` and `draw.module.css`) and build that, with the real parts: `PageTop`, `Part`, `PartRows`, `PartRow`, `PartActs`, `PartForm` from `src/ui`, `Button`, `TextField`, `SelectField`, `Dialog`, `Problem`, `Empty`. Tokens from `src/ui/global.css` only, never a hex value. It must read at 390px wide with 44px targets, and by day and by night.",
+        "The screen's test starts with `// @vitest-environment happy-dom`, calls `await openForTest()` from `@test/open` and renders the real screen on the sample (`src/sample/**`), with `cleanup` in `afterEach`. Mock nothing but what `openForTest` takes.",
+        "The page is connected already in `src/app.tsx` and `src/ui/top-bar.tsx`. Keep the exported name and props of the screen you replace.",
+        "`app().backups()`, `backupNow()`, `restore(name)`, `openBackups()` and `chooseFolders(title, false)` are in `src/native/native.ts`. They aren't in the data file, so read them again after each change; `changed()` from `src/ui/app.ts` makes the pages read again after going back."
+      ],
+      "stopAndAsk": [],
+      "lines": 400,
+      "ui": true,
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`ui/impeccable`: layout, type and craft",
+        "`cloud/backups-and-restore`: a backup that is proved to restore",
+        "`testing/test-driven-development`: a failing test first"
+      ]
+    },
+    {
+      "id": "T-0119",
+      "title": "feat(start): the first page someone sees",
+      "why": "Whoever installs this starts from nothing. The first page has to get them to their day in a minute, with their own name, client and tools.",
+      "priority": "must",
+      "dependsOn": [
+        "T-0117",
+        "T-0120",
+        "T-0102"
+      ],
+      "files": [
+        "src/screens/start/start-screen.tsx",
+        "src/screens/start/start-screen.test.tsx",
+        "src/screens/start/start.module.css",
+        "src/screens/start/start-actions.ts",
+        "src/data/start.ts",
+        "src/data/start.test.ts",
+        "src/data/setup-guide.ts",
+        "src/app.test.tsx"
+      ],
+      "creates": [
+        "src/screens/start/start-screen.test.tsx",
+        "src/screens/start/start.module.css",
+        "src/screens/start/start-actions.ts",
+        "src/data/start.ts",
+        "src/data/start.test.ts"
+      ],
+      "criteria": [
+        {
+          "text": "The page is `design/next/start.png`. The headline and the block follow what is typed: the rate, the client's name and colour. Before a rate is typed the line in yellow is `Say what an hour costs.`",
+          "check": "`pnpm vitest run src/screens/start/start-screen.test.tsx`"
+        },
+        {
+          "text": "The currency and the time zone start as this computer's own (`Intl`), from `usualCurrency(locale)` in `src/data/start.ts`, and US dollars when the region says nothing or uses a currency the app can't keep.",
+          "check": "`pnpm vitest run src/data/start.test.ts`"
+        },
+        {
+          "text": "`Start my day` saves the business, the rate, the currency, the time zone and the first client with a project called `General`, marks the app as started, and opens Today. Everything can be left empty. What can't be right is said beside the button and nothing is lost.",
+          "check": "`pnpm vitest run src/screens/start/start-screen.test.tsx`"
+        },
+        {
+          "text": "The three tools are `FolderPart`, `SessionPart` and `CalendarPart` of the Tools page, and work before anything else is saved.",
+          "check": "`pnpm vitest run src/screens/start/start-screen.test.tsx`"
+        },
+        {
+          "text": "The guide on Today gains `Say how you get paid` (done when there are bank details) and `Connect a tool` (done when a folder, Claude Code or a calendar is on), and never asks for what the first page already settled.",
+          "check": "`pnpm vitest run src/app.test.tsx`"
+        }
+      ],
+      "assumptions": [],
+      "outOfScope": [
+        "`migrations/**`, `src/data/schema.ts`, `src/native/**`, `src/sample/**`, `package.json`, `src-tauri/Cargo.toml`: use them, do not change them."
+      ],
+      "constraints": [
+        "Look at the drawing named in the criteria (a picture in `design/next/`, its code in `design/next/draw.tsx` and `draw.module.css`) and build that, with the real parts: `PageTop`, `Part`, `PartRows`, `PartRow`, `PartActs`, `PartForm` from `src/ui`, `Button`, `TextField`, `SelectField`, `Dialog`, `Problem`, `Empty`. Tokens from `src/ui/global.css` only, never a hex value. It must read at 390px wide with 44px targets, and by day and by night.",
+        "The screen's test starts with `// @vitest-environment happy-dom`, calls `await openForTest()` from `@test/open` and renders the real screen on the sample (`src/sample/**`), with `cleanup` in `afterEach`. Mock nothing but what `openForTest` takes.",
+        "There is no navigation on this page. `src/app.tsx` shows `StartScreen` while `business.started` is false; keep its name.",
+        "Text someone typed stays when a tool is added and the page reads again."
+      ],
+      "stopAndAsk": [],
+      "lines": 380,
+      "ui": true,
+      "skipSkills": [
+        "cloud/hosting-changes",
+        "data/safe-migrations",
+        "product/public-pages",
+        "product/seo-audit",
+        "development/debugging-and-error-recovery"
+      ],
+      "skills": [
+        "`ui/impeccable`: layout, type and craft",
+        "`testing/test-driven-development`: a failing test first",
+        "`docs/native-writing`: words people will read"
+      ]
+    }
+  ],
+  "questions": [],
+  "pushback": [
+    {
+      "about": "Reading Claude Code sessions as working time",
+      "problem": "The time a session ran isn't the time a person worked: one left running overnight looks like work.",
+      "evidence": "The files hold times of messages, not of a person. They are made by another program, and their shape can change without notice.",
+      "cost": "Some suggestions will be too long or wrong.",
+      "instead": "Only ever suggest, never log by itself, and count moments no more than 90 minutes apart as one stretch. Every suggestion can be dropped with one click."
+    },
+    {
+      "about": "Attaching the PDF to the email",
+      "problem": "No app can open someone's own email with a file already attached, in a way that works for every mail program.",
+      "evidence": "A `mailto:` link has no field for files.",
+      "cost": "One drag of the file for each invoice.",
+      "instead": "Save the PDF, say where it is, and open the email with the words written, as drawn."
+    },
+    {
+      "about": "Only Google, Outlook and Apple calendars",
+      "problem": "Someone who uses Fastmail or Proton can't connect theirs.",
+      "evidence": "The list of services is fixed, so a pasted address can't send the app to somewhere on the person's own network.",
+      "cost": "Those people type their meetings.",
+      "instead": "Start with the three that were drawn and add a service when someone needs it."
+    }
+  ]
+}
