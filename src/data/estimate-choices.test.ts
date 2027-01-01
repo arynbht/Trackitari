@@ -1,9 +1,11 @@
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { atWork, ME, only, toldWhy } from "@test/at-work";
+import { depositLeftOn } from "./deposits";
+import { taxNotOn } from "./draft-tax";
 import { billPrice, deleteDraft, draftInvoice, updateDraft } from "./drafts";
 import { estimateSheetOf } from "./estimate-sheet";
-import { billDeposit, startProject, type Bills } from "./estimate-start";
+import { billDeposit, startProject, takeDepositOff, type Bills } from "./estimate-start";
 import {
   answerEstimate,
   issueEstimate,
@@ -183,7 +185,9 @@ describe("what the database holds about an estimate", () => {
     expect(await run((tx) => tx.select().from(estimateAgreed))).toEqual([]);
     await yes(id);
     await start(id, "price");
-    await expect(yes(id, { Design: 700 })).rejects.toThrow();
+    expect(await toldWhy(yes(id, { Design: 700 }))).toBe(
+      "This estimate has a project or a deposit already, so the yes stays.",
+    );
   });
 });
 
@@ -227,6 +231,76 @@ describe("the tax of an estimate on the invoice made from it", () => {
     const terms = { termsDays: 30, discountCents: 0, taxBasisPoints: 825, note: "" };
     await run((tx) => updateDraft(tx, open, terms));
     expect(await deposit()).toBe(open);
+  });
+});
+
+describe("the tax of agreed work on a draft that is there already", () => {
+  const begun = async () => {
+    const work = await estimating();
+    const id = await work.number();
+    await work.yes(id);
+    return { ...work, id, projectId: await work.start(id, "hours") };
+  };
+  const untaxed = { termsDays: 30, discountCents: 0, taxBasisPoints: 0, note: "" };
+
+  it("isn't put on other work, and the draft says so", async () => {
+    const { run, log, draft, billed, projectId } = await estimatingWithOther();
+    const open = await draft();
+    await log(2, { projectId });
+    expect(await draft()).toBe(open);
+    expect((await billed(open)).tax).toBe(0);
+    expect(await run((tx) => taxNotOn(tx, open))).toEqual({ number: 101, taxBasisPoints: 825 });
+  });
+
+  const estimatingWithOther = async () => {
+    const work = await estimating();
+    await work.log(1);
+    await work.draft();
+    const id = await work.number();
+    await work.yes(id);
+    return { ...work, projectId: await work.start(id, "hours") };
+  };
+
+  it("doesn't come back with more hours once the person took it off", async () => {
+    const { run, log, draft, billed, projectId } = await begun();
+    await log(2, { projectId });
+    const open = await draft();
+    expect((await billed(open)).tax).toBe(825);
+    expect(await run((tx) => taxNotOn(tx, open))).toBeNull();
+    await run((tx) => updateDraft(tx, open, untaxed));
+    await log(1, { projectId });
+    expect((await billed(await draft())).tax).toBe(0);
+    expect(await run((tx) => taxNotOn(tx, open))).toMatchObject({ number: 101 });
+  });
+});
+
+describe("two versions that both got a yes", () => {
+  const both = async () => {
+    const work = await estimating();
+    const { run, number, yes } = work;
+    const old = await number();
+    await yes(old);
+    const id = await run((tx) => newVersion(tx, ME, old, NOW));
+    await run((tx) => issueEstimate(tx, ME, id, NOW));
+    await yes(id);
+    return { ...work, old, id };
+  };
+
+  it("start one project, so the same work isn't billed twice", async () => {
+    const { old, id, start } = await both();
+    await start(old, "hours");
+    expect(await toldWhy(start(id, "price"))).toBe(
+      "Estimate 101 is another version of this one and has its project already. Change the price or the budget of that project instead.",
+    );
+  });
+
+  it("bill one deposit, and the price it comes off is on the same version", async () => {
+    const { run, old, id, start } = await both();
+    await run((tx) => billDeposit(tx, ME, id, 50_000, NOW));
+    const why = "Estimate 102 is another version of this one and has a deposit already. Go on from that one.";
+    expect(await toldWhy(run((tx) => billDeposit(tx, ME, old, 40_000, NOW)))).toBe(why);
+    expect(await toldWhy(start(old, "price"))).toBe(why);
+    await start(id, "price");
   });
 });
 
@@ -283,6 +357,20 @@ describe("fixed amounts agreed beside hours", () => {
     });
     const wrong = run((tx) => tx.insert(invoiceLines).values({ ...again, invoiceId: other }));
     expect(await toldWhy(wrong)).toMatch(/agreed with this client/);
+  });
+
+  it("have the draft say that their deposit is still to come off", async () => {
+    const { run, number, yes, start, draft } = await estimating();
+    const id = await number();
+    await yes(id);
+    const deposit = await run((tx) => billDeposit(tx, ME, id, 50_000, NOW));
+    await run((tx) => issueInvoice(tx, ME, deposit, NOW));
+    await start(id, "hours");
+    const open = await draft();
+    const left = () => run((tx) => depositLeftOn(tx, open));
+    expect(await left()).toEqual({ printedNumber: "1042", credited: "none", estimate: 101 });
+    await run((tx) => takeDepositOff(tx, ME, id, NOW));
+    expect(await left()).toBeNull();
   });
 
   it("leave the draft when the project goes, or gets a price that has them in it", async () => {

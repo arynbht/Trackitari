@@ -136,9 +136,9 @@ export async function answerEstimate(
   now: Date,
   agreed: Agreed = {},
 ): Promise<void> {
-  const { issuedAt, projectId, depositLineId } = await theEstimate(tx, id);
+  const { issuedAt, answer: before, projectId, depositLineId } = await theEstimate(tx, id);
   if (!issuedAt) throw new Refusal("Save its PDF first, so that it has a number to say yes to.");
-  if (answer !== "accepted" && (projectId || depositLineId)) {
+  if (before === "accepted" && (projectId || depositLineId)) {
     throw new Refusal("This estimate has a project or a deposit already, so the yes stays.");
   }
   // The database only lets what was agreed change while there is no yes.

@@ -7,8 +7,9 @@ import { eq } from "drizzle-orm";
 import { afterEach, expect, test, vi } from "vitest";
 import { creditInvoice } from "@/data/credits";
 import type { Tx } from "@/data/db";
-import { billPrice, draftInvoice } from "@/data/drafts";
+import { billPrice, draftInvoice, updateDraft } from "@/data/drafts";
 import { billDeposit, startProject } from "@/data/estimate-start";
+import { answerEstimate, issueEstimate, saveEstimate } from "@/data/estimates";
 import { issueInvoice } from "@/data/invoices";
 import { meOf, type Me } from "@/data/me";
 import { business, clients, estimates, invoices, payments } from "@/data/schema";
@@ -254,6 +255,33 @@ test("a draft says when the deposit has to be taken off by hand", async () => {
     }),
   );
   expect(page()).toContain("The deposit on invoice 1042 has a credit, so it isn’t taken off here.");
+});
+
+test("a draft by the hour says that the deposit and the tax that were agreed aren't on it", async () => {
+  await show((native) =>
+    native.store.write(async (tx) => {
+      const me = await meOf(tx);
+      const [old] = await tx.select().from(estimates).where(eq(estimates.title, "New website"));
+      const lines = [
+        { description: "Design", minutes: 600, rateCents: 10_000 },
+        { description: "Photos", amountCents: 20_000 },
+      ];
+      const typed = { id: null, clientId: old!.clientId, title: "Shop", validUntil: null, note: "", lines };
+      const id = await saveEstimate(tx, me, { ...typed, taxBasisPoints: 825 }, SAMPLE_NOW);
+      await issueEstimate(tx, me, id, SAMPLE_NOW);
+      await answerEstimate(tx, id, "accepted", SAMPLE_NOW);
+      const deposit = await billDeposit(tx, me, id, 50_000, SAMPLE_NOW);
+      await issueInvoice(tx, me, deposit, SAMPLE_NOW);
+      await startProject(tx, me, id, { name: "Shop", bills: "hours" }, SAMPLE_NOW);
+      const draft = await draftInvoice(tx, me, old!.clientId);
+      await updateDraft(tx, draft, { termsDays: 14, discountCents: 0, taxBasisPoints: 0, note: "" });
+      return draft;
+    }),
+  );
+  expect(page()).toMatch(
+    /The deposit on invoice \d+ isn’t taken off yet\. If this is the last bill for estimate \d+, open that estimate/,
+  );
+  expect(page()).toMatch(/Estimate \d+ was agreed with tax at 8\.25%, and this draft has another tax or none\./);
 });
 
 test("a paid invoice can still be saved and emailed", async () => {

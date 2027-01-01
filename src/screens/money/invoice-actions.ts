@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { giveBack, removeGivenBack } from "@/data/credits";
 import type { Tx } from "@/data/db";
-import { depositLeftOn, depositsTakenOff } from "@/data/deposits";
+import { depositLeftOn, depositsTakenOff, type DepositLeft } from "@/data/deposits";
+import { taxNotOn, type Estimated } from "@/data/draft-tax";
 import { addPayment, cancelInvoice, issueInvoice, noteEmailed, removePayment } from "@/data/invoices";
 import { sheetOf, type InvoiceSheet } from "@/data/invoice-sheet";
 import type { Me } from "@/data/me";
@@ -23,19 +24,25 @@ export const loadInvoicePage = (id: string) => async (tx: Tx, me: Me, now: Date)
   const emailedAt = page.sheet?.emailedAt;
   const writtenOn = emailedAt ? localDate(emailedAt, me.timezone) : null;
   const [remind = null] = await invoicesToRemind(tx, me, now, id);
-  return { ...page, email: client?.email ?? "", writtenOn, remind, deposit: await depositOf(tx, id, page.sheet) };
+  return { ...page, email: client?.email ?? "", writtenOn, remind, beside: await besideOf(tx, id, page.sheet) };
 };
 
-export type DepositOnPage = {
-  /** The number of a deposit's invoice, when that deposit has to come off this draft by hand. */
-  byHand: string | null;
+export type Beside = {
+  /** A deposit that has to come off this draft by hand, if it is to come off here. */
+  depositLeft: DepositLeft | null;
+  /** An estimate this draft bills with another tax than was agreed. */
+  otherTax: Estimated | null;
   /** Whether a draft takes off a deposit this invoice bills. */
   offDraft: boolean;
 };
 
-async function depositOf(tx: Tx, id: string, sheet: InvoiceSheet | null): Promise<DepositOnPage> {
-  if (sheet?.state === "draft") return { byHand: await depositLeftOn(tx, id), offDraft: false };
-  return { byHand: null, offDraft: (await depositsTakenOff(tx, id)).some(({ by }) => by === null) };
+/** What was agreed or billed elsewhere and matters here. */
+async function besideOf(tx: Tx, id: string, sheet: InvoiceSheet | null): Promise<Beside> {
+  if (sheet?.state === "draft") {
+    return { depositLeft: await depositLeftOn(tx, id), otherTax: await taxNotOn(tx, id), offDraft: false };
+  }
+  const offDraft = (await depositsTakenOff(tx, id)).some(({ by }) => by === null);
+  return { depositLeft: null, otherTax: null, offDraft };
 }
 
 /** The number and the drawing are one change, so a file that can't be drawn leaves no number used. */

@@ -320,8 +320,7 @@ async function addLines(tx: Tx, invoiceId: string, lines: NewLine[]): Promise<st
     .select({ position: max(invoiceLines.position) })
     .from(invoiceLines)
     .where(eq(invoiceLines.invoiceId, invoiceId));
-  const before = last?.position ?? 0;
-  let position = before;
+  let position = last?.position ?? 0;
   const added: string[] = [];
   for (const line of lines) {
     position += 1;
@@ -332,6 +331,6 @@ async function addLines(tx: Tx, invoiceId: string, lines: NewLine[]): Promise<st
     if (!row) throw new Error("The line was not saved");
     added.push(row.id);
   }
-  await bringTax(tx, invoiceId, before);
+  if (!last?.position) await bringTax(tx, invoiceId);
   return added;
 }

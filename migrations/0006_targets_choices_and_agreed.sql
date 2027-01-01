@@ -54,12 +54,14 @@ create table estimate_agreed (
   line_id text primary key not null references estimate_lines (id) on delete cascade,
   minutes integer check (minutes > 0),
   amount_cents integer not null check (amount_cents >= 0),
-  -- Its project was made when fixed amounts still went on an invoice by hand, so it may be billed already.
+  -- Its project billed hours when fixed amounts still went on an invoice by hand, so it may be billed already.
   by_hand integer not null default 0 check (by_hand in (0, 1))
 ) strict;
 insert into estimate_agreed (line_id, minutes, amount_cents, by_hand)
-select l.id, l.minutes, l.amount_cents, e.project_id is not null
-from estimate_lines l join estimates e on e.id = l.estimate_id where e.answer = 'accepted';
+select l.id, l.minutes, l.amount_cents, p.id is not null
+from estimate_lines l join estimates e on e.id = l.estimate_id
+left join projects p on p.id = e.project_id and p.fixed_cents is null
+where e.answer = 'accepted';
 
 create trigger agreed_before_the_yes before insert on estimate_agreed
 when not exists (
