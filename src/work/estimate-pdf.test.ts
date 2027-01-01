@@ -32,6 +32,7 @@ const SHEET: EstimateSheet = {
   totalCents: 32_000,
   note: "Two rounds of changes are included.",
   emailedAt: null,
+  answeredAt: null,
   project: null,
   deposit: null,
   depositOff: null,

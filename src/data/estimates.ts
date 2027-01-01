@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { estimateState, type EstimateState } from "@/domain/estimate-state";
 import { hourlyAmount } from "@/domain/money";
 import { localDate } from "@/domain/time";
@@ -204,3 +204,11 @@ export async function listEstimates(tx: Tx, today: string): Promise<EstimateRow[
     started: estimate.projectId !== null,
   }));
 }
+
+/** Who an estimate can be for. One that is for an archived client keeps them. */
+export const clientsToEstimate = (tx: Tx, keep: string | null) =>
+  tx
+    .select({ id: clients.id, name: clients.name, email: clients.email, rateCents: clients.rateCents })
+    .from(clients)
+    .where(or(isNull(clients.archivedAt), eq(clients.id, keep ?? "")))
+    .orderBy(asc(clients.name));

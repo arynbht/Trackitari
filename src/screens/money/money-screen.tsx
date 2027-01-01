@@ -10,6 +10,7 @@ import { go } from "@/ui/route";
 import { Unread } from "@/ui/unread";
 import { useAction } from "@/ui/use-action";
 import { DuePicture } from "./due-picture";
+import { EstimatesPart } from "./estimates/estimates-part";
 import { InvoiceRows } from "./invoice-rows";
 import { draftHours, draftPrice, loadMoney, owedIn } from "./money-actions";
 import { draftLabel, headline, hoursToBill, LOG_TIME, noInvoices, NOTHING_TO_BILL, priceToBill } from "./money-words";
@@ -48,6 +49,7 @@ export function MoneyScreen() {
           </Empty>
         )}
       </Part>
+      <EstimatesPart />
     </main>
   );
 }

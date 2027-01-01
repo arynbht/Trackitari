@@ -35,6 +35,7 @@ export type EstimateSheet = {
   totalCents: number;
   note: string;
   emailedAt: Date | null;
+  answeredAt: Date | null;
   project: { id: string; name: string } | null;
   deposit: BilledLine | null;
   depositOff: BilledLine | null;
@@ -65,6 +66,7 @@ export async function estimateSheetOf(tx: Tx, me: Me, id: string, now: Date): Pr
     totalCents: lines.reduce((sum, line) => sum + line.amountCents, 0),
     note: estimate.note,
     emailedAt: estimate.emailedAt,
+    answeredAt: estimate.answeredAt,
     project: await projectOf(tx, estimate.projectId),
     deposit: await billedLine(tx, estimate.depositLineId),
     depositOff: await billedLine(tx, estimate.depositOffLineId),
@@ -121,6 +123,6 @@ async function billedLine(tx: Tx, lineId: string | null): Promise<BilledLine | n
     .innerJoin(invoices, eq(invoices.id, invoiceLines.invoiceId))
     .where(eq(invoiceLines.id, lineId));
   if (!found || found.voidedAt) return null;
-  const { voidedAt: _, ...line } = found;
-  return line;
+  const { cents, invoiceId, number } = found;
+  return { cents, invoiceId, number };
 }

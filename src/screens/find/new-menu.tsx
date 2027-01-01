@@ -6,6 +6,7 @@ import styles from "./find.module.css";
 const PAGES = [
   ["Client", "/clients?new=client"],
   ["Project", "/clients?new=project"],
+  ["Estimate", "/money/estimates/new"],
 ] as const;
 
 /** Starts anything from any page. */

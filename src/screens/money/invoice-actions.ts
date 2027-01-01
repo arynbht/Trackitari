@@ -10,6 +10,7 @@ import { parseMoney } from "@/domain/money";
 import { localDate } from "@/domain/time";
 import { action, app } from "@/ui/app";
 import { loadInvoice } from "./draft-actions";
+import { loadInvoiceDrawing, savePaper, type DrawInvoice } from "./save-paper";
 import { report } from "@/data/refusal";
 
 /** The invoice page: the sheet, where its email goes, and the day that was last written. */
@@ -21,49 +22,17 @@ export const loadInvoicePage = (id: string) => async (tx: Tx, me: Me, now: Date)
   return { ...page, email: client?.email ?? "", writtenOn };
 };
 
-/** Loaded only when a PDF is asked for, so the app doesn't start slower. */
-async function loadDrawing() {
-  const [{ invoicePdf }, regular, bold] = await Promise.all([
-    import("@/work/invoice-pdf"),
-    fontBytes(import("@/ui/fonts/SchibstedGrotesk-Regular.ttf?url")),
-    fontBytes(import("@/ui/fonts/SchibstedGrotesk-Bold.ttf?url")),
-  ]);
-  return (sheet: InvoiceSheet) => invoicePdf(sheet, { regular, bold });
-}
-
-async function fontBytes(font: Promise<{ default: string }>): Promise<Uint8Array> {
-  const answer = await fetch((await font).default);
-  if (!answer.ok) throw new Error(`The invoice's font didn't load: ${answer.status}`);
-  return new Uint8Array(await answer.arrayBuffer());
-}
-
 /** The number and the drawing are one change, so a file that can't be drawn leaves no number used. */
-const numberAndDraw = action(z.string(), async (tx, me, id, now) => {
-  const draw = await loadDrawing();
-  await issueInvoice(tx, me, id, now);
-  const sheet = (await sheetOf(tx, me, id, now))!;
-  return { number: sheet.number, clientName: sheet.to.name, bytes: await draw(sheet) };
-});
-
-/** A whole client name can be longer than a file name may be. */
-const fileName = (number: number, clientName: string) =>
-  `Invoice ${number} ${[...clientName].slice(0, 60).join("")}.pdf`;
+const numberAndDraw = (draw: DrawInvoice) =>
+  action(z.string(), async (tx, me, id, now) => {
+    await issueInvoice(tx, me, id, now);
+    const sheet = (await sheetOf(tx, me, id, now))!;
+    return { name: `Invoice ${sheet.number}`, clientName: sheet.to.name, bytes: await draw(sheet) };
+  });
 
 /** Says where the file went. */
-export async function savePdf(id: string): Promise<Result<string>> {
-  const drawn = await numberAndDraw(id);
-  if (!drawn.ok) return drawn;
-  const { number, clientName, bytes } = drawn.data;
-  try {
-    return { ok: true, data: await app().saveFile(fileName(number, clientName), bytes) };
-  } catch (error) {
-    report(error);
-    return {
-      ok: false,
-      error: `Invoice ${number} has its number, but the PDF didn't save. Press Save the PDF to try again.`,
-    };
-  }
-}
+export const savePdf = (id: string): Promise<Result<string>> =>
+  savePaper(loadInvoiceDrawing, (draw) => numberAndDraw(draw)(id));
 
 const noteWritten = action(z.string(), (tx, _me, id, now) => noteEmailed(tx, id, now));
 
