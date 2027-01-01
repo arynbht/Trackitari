@@ -56,3 +56,8 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2026-12-31 Two people changing money at once is judged by reading: the test database has one connection. · seen on the money review
 - 2026-12-31 Whether Supabase itself asks for the second step before a password, email or device change has to be tried on the real project. · seen on the security review
 - 2026-12-31 Time kept while offline stays readable in the browser's storage until it is sent. · seen on the security review
+- 2027-01-01 [tool] `pnpm check` stops at `pnpm deadcode` on files this card doesn't touch: `pdf-lib` and `@pdf-lib/fontkit` unused, five unused exports in `src/ui/part.tsx`. · seen on T-0101
+- 2027-01-01 `acceptSuggestion` (`src/data/time.ts`) prefixes "From " to the label, so an accepted meeting reads "From From your calendar". · seen on T-0114
+- 2027-01-01 `acceptSuggestion` goes through the clock time, so a suggestion in the second 1:00 to 2:00 on the night the clocks go back is logged an hour early. · seen on T-0114
+- 2027-01-01 `sessionsFrom` labels a stretch with its first event's folder, so one project with two folders can name one and count commits from both. · seen on T-0114
+- 2027-01-01 `leftOf` in `src/domain/sessions.ts` is not exported, so `freeOf` in `src/data/suggest.ts` repeats its cutting. · seen on T-0114
