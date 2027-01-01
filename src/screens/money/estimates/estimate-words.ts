@@ -1,7 +1,16 @@
+import type { EstimateLine, EstimateSheet } from "@/data/estimate-sheet";
 import type { EstimateRow } from "@/data/estimates";
 import type { EstimateState } from "@/domain/estimate-state";
-import { formatMoney } from "@/domain/money";
-import { formatDate } from "@/domain/time";
+import { formatMoney, formatRange, type Ends } from "@/domain/money";
+import { formatDate, formatMinutes } from "@/domain/time";
+
+/** What an estimate comes to: what was agreed once there is a yes, and before that what was asked. */
+export const worthOf = ({
+  totalCents,
+  totalToCents,
+  agreed,
+}: Pick<EstimateSheet, "totalCents" | "totalToCents" | "agreed">): Ends =>
+  agreed ? { from: agreed.totalCents, to: agreed.totalCents } : { from: totalCents, to: totalToCents };
 
 const waitingIn = (estimates: EstimateRow[]) => estimates.filter((estimate) => estimate.state === "waiting");
 
@@ -14,9 +23,21 @@ export function headline(estimates: EstimateRow[]): string {
   if (waiting.some((estimate) => estimate.currency !== first.currency)) {
     return `${waiting.length} estimates are waiting for a yes.`;
   }
-  const cents = waiting.reduce((sum, estimate) => sum + estimate.totalCents, 0);
-  return `${formatMoney(cents, first.currency)} is waiting for a yes.`;
+  const from = waiting.reduce((sum, estimate) => sum + estimate.totalCents, 0);
+  const to = waiting.reduce((sum, estimate) => sum + estimate.totalToCents, 0);
+  return `${formatRange({ from, to }, first.currency)} is waiting for a yes.`;
 }
+
+/** "10:00 to 14:00 at $100". Empty for a fixed amount. */
+export function hoursOf({ minutes, toMinutes, rateCents }: EstimateLine, currency: string): string {
+  if (minutes === null) return "";
+  const hours =
+    toMinutes === null ? formatMinutes(minutes) : `${formatMinutes(minutes)} to ${formatMinutes(toMinutes)}`;
+  return `${hours} at ${formatMoney(rateCents ?? 0, currency)}`;
+}
+
+export const priceOf = ({ amountCents, toAmountCents }: EstimateLine, currency: string): string =>
+  formatRange({ from: amountCents, to: toAmountCents ?? amountCents }, currency);
 
 export function standing({ state, issueDate, validUntil, started }: EstimateRow): string {
   switch (state) {

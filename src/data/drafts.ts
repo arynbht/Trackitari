@@ -1,6 +1,9 @@
 import { and, asc, eq, isNotNull, isNull, lt, max, ne, notInArray, sql } from "drizzle-orm";
 import { hourlyAmount } from "@/domain/money";
+import { agreedLines } from "./agreed-lines";
 import type { Tx } from "./db";
+import { keepingDiscount, refuseTooLargeDiscount } from "./draft-discount";
+import { bringTax, taxAs, type Estimated } from "./draft-tax";
 import { depositToTakeOff } from "./deposits";
 import type { Me } from "./me";
 import { Refusal } from "./refusal";
@@ -12,7 +15,6 @@ import {
   expenses,
   invoiceLines,
   invoices,
-  invoiceTotals,
   projects,
   repeatsToBill,
   timeEntries,
@@ -39,6 +41,7 @@ export async function draftInvoice(
   const client = await billedClient(tx, clientId);
   const work = [
     ...(await hourLines(tx, clientId)),
+    ...(await agreedLines(tx, clientId)),
     ...(await spentLines(tx, clientId)),
     ...(await canceledRepeats(tx, clientId)),
   ];
@@ -83,6 +86,9 @@ export async function billPrice(tx: Tx, me: Me, projectId: string): Promise<stri
   if (!project?.cents) throw new Refusal("That project has no price to bill.");
   const price = { heading: project.name, description: "Fixed price", amountCents: project.cents, priceOf: projectId };
   const deposit = await depositToTakeOff(tx, me, projectId);
+  const [estimate] = await tx.select().from(estimates).where(eq(estimates.projectId, projectId));
+  const draft = await draftInMyMoney(tx, me, await billedClient(tx, project.clientId));
+  if (estimate) await taxAs(tx, draft, estimate);
   const invoiceId = await addToDraft(tx, me, project.clientId, [price]);
   if (deposit) {
     const depositOffLineId = await saveLine(tx, invoiceId, deposit.line);
@@ -125,9 +131,11 @@ export async function billWords(
   me: Me,
   clientId: string,
   line: { description: string; amountCents: number },
+  estimate: Estimated,
 ): Promise<{ invoiceId: string; lineId: string }> {
   const client = await billedClient(tx, clientId);
   const invoiceId = (await openDraft(tx, clientId))?.id ?? (await newDraft(tx, me, client));
+  await taxAs(tx, invoiceId, estimate);
   return { invoiceId, lineId: await saveLine(tx, invoiceId, line) };
 }
 
@@ -139,7 +147,7 @@ export async function saveLine(
 ): Promise<string> {
   if (!id) {
     if (amountCents === undefined) throw new Refusal("Enter an amount for this line.");
-    const [added] = await addLines(tx, invoiceId, [{ description, amountCents }]);
+    const [added] = await keepingDiscount(tx, invoiceId, () => addLines(tx, invoiceId, [{ description, amountCents }]));
     if (!added) throw new Error("The line was not saved");
     return added;
   }
@@ -147,18 +155,22 @@ export async function saveLine(
   const [line] = await tx.select({ minutes: invoiceLines.minutes }).from(invoiceLines).where(isThisLine);
   if (!line) throw new Refusal("That line isn't there.");
   const hourly = line.minutes !== null;
-  await tx
-    .update(invoiceLines)
-    .set({ description, amountCents: hourly ? undefined : amountCents })
-    .where(isThisLine);
+  await keepingDiscount(tx, invoiceId, () =>
+    tx
+      .update(invoiceLines)
+      .set({ description, amountCents: hourly ? undefined : amountCents })
+      .where(isThisLine),
+  );
   return id;
 }
 
 export async function removeLine(tx: Tx, invoiceId: string, lineId: string): Promise<void> {
-  const removed = await tx
-    .delete(invoiceLines)
-    .where(and(eq(invoiceLines.id, lineId), eq(invoiceLines.invoiceId, invoiceId)))
-    .returning({ id: invoiceLines.id });
+  const removed = await keepingDiscount(tx, invoiceId, () =>
+    tx
+      .delete(invoiceLines)
+      .where(and(eq(invoiceLines.id, lineId), eq(invoiceLines.invoiceId, invoiceId)))
+      .returning({ id: invoiceLines.id }),
+  );
   if (!removed.length) throw new Refusal("That line isn't there.");
 }
 
@@ -179,7 +191,7 @@ export async function updateDraft(
     .returning({ id: invoices.id });
   if (!changed.length) throw new Refusal("That draft isn't there.");
   // Checked after saving, so a numbered invoice is refused by the database first.
-  await refuseTooLargeDiscount(tx, id, discountCents);
+  await refuseTooLargeDiscount(tx, id, discountCents, "The discount is more than the lines add up to.");
 }
 
 export async function deleteDraft(tx: Tx, id: string): Promise<void> {
@@ -221,7 +233,11 @@ async function newDraft(tx: Tx, me: Me, client: BilledClient): Promise<string> {
 /** What is on a draft or a numbered invoice. A canceled invoice lets go of its work. */
 export const onInvoices = (
   tx: Tx,
-  work: typeof invoiceLines.timeEntryId | typeof invoiceLines.priceOf | typeof invoiceLines.expenseId,
+  work:
+    | typeof invoiceLines.timeEntryId
+    | typeof invoiceLines.priceOf
+    | typeof invoiceLines.expenseId
+    | typeof invoiceLines.estimateLineId,
 ) =>
   tx
     .select({ id: work })
@@ -304,7 +320,8 @@ async function addLines(tx: Tx, invoiceId: string, lines: NewLine[]): Promise<st
     .select({ position: max(invoiceLines.position) })
     .from(invoiceLines)
     .where(eq(invoiceLines.invoiceId, invoiceId));
-  let position = last?.position ?? 0;
+  const before = last?.position ?? 0;
+  let position = before;
   const added: string[] = [];
   for (const line of lines) {
     position += 1;
@@ -315,16 +332,6 @@ async function addLines(tx: Tx, invoiceId: string, lines: NewLine[]): Promise<st
     if (!row) throw new Error("The line was not saved");
     added.push(row.id);
   }
+  await bringTax(tx, invoiceId, before);
   return added;
-}
-
-async function refuseTooLargeDiscount(tx: Tx, invoiceId: string, discountCents: number) {
-  const [totals] = await tx
-    .select({ subtotalCents: invoiceTotals.subtotalCents })
-    .from(invoiceTotals)
-    .where(eq(invoiceTotals.invoiceId, invoiceId));
-  // Lines of less than nothing leave no room for a discount, and none is fine.
-  if (totals && discountCents > Math.max(0, totals.subtotalCents)) {
-    throw new Refusal("The discount is more than the lines add up to.");
-  }
 }

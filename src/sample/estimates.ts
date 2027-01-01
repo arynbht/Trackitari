@@ -31,6 +31,7 @@ const MADE: Made[] = [
     lines: [
       { description: "Order form that works on a phone", minutes: 14 * 60, rateCents: 9400 },
       { description: "Photos of each cake", amountCents: 35_000 },
+      { description: "Spanish version", optional: true, amountCents: 40_000, toAmountCents: 60_000 },
     ],
   },
   {
@@ -40,7 +41,14 @@ const MADE: Made[] = [
     title: "Sign up for school trips",
     validUntil: null,
     note: "",
-    lines: [{ description: "Form for parents, with a list for the office", minutes: 18 * 60, rateCents: 10_500 }],
+    lines: [
+      {
+        description: "Form for parents, with a list for the office",
+        minutes: 18 * 60,
+        toMinutes: 24 * 60,
+        rateCents: 10_500,
+      },
+    ],
   },
 ];
 

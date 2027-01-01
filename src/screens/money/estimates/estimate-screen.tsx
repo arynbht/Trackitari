@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { formatMoney } from "@/domain/money";
+import { formatRange } from "@/domain/money";
 import { useLoad } from "@/ui/app";
 import { Link } from "@/ui/link";
 import { Empty, Problem } from "@/ui/notice";
@@ -10,9 +10,9 @@ import { DraftForm } from "./draft-form";
 import { loadEstimatePage, type EstimatePage } from "./estimate-actions";
 import { EstimatePaper } from "./estimate-paper";
 import { EstimateSteps } from "./estimate-steps";
-import { sentence } from "./estimate-words";
+import { sentence, worthOf } from "./estimate-words";
 import s from "./estimates.module.css";
-import { fieldsOf, totalOf } from "./typed-estimate";
+import { fieldsOf, sumsOf } from "./typed-estimate";
 
 /** What the last press of a button came to. It outlives the form, which goes when the estimate gets its number. */
 type Outcome = { id: string; saved?: string | true; problem?: string };
@@ -52,7 +52,7 @@ function NotThere() {
 function Draft(shared: Shared) {
   const { sheet, clients, currency, usualRate } = shared.page;
   const [fields, setFields] = useState(() => fieldsOf(sheet, usualRate));
-  const total = formatMoney(totalOf(fields.lines), currency);
+  const total = formatRange(sumsOf(fields).total, currency);
   const client = clients.find((one) => one.id === fields.clientId)?.name;
   return (
     <main>
@@ -80,8 +80,8 @@ function Draft(shared: Shared) {
 type NumberedProps = Shared & { sheet: NonNullable<EstimatePage["sheet"]>; problem: string | null };
 
 function Numbered({ sheet, problem, ...shared }: NumberedProps) {
-  const { state, to, validUntil, totalCents, currency } = sheet;
-  const total = formatMoney(totalCents, currency);
+  const { state, to, validUntil, currency } = sheet;
+  const total = formatRange(worthOf(sheet), currency);
   return (
     <main>
       <PageTop here="/money" title={sentence({ state, total, client: to.name, validUntil })} />

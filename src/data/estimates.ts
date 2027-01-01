@@ -1,15 +1,17 @@
-import { and, asc, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, or } from "drizzle-orm";
 import { estimateState, type EstimateState } from "@/domain/estimate-state";
 import { hourlyAmount } from "@/domain/money";
 import { localDate } from "@/domain/time";
 import type { Tx } from "./db";
 import type { Me } from "./me";
 import { Refusal } from "./refusal";
-import { business, clients, estimateLines, estimates } from "./schema";
+import { business, clients, estimateAgreed, estimateLines, estimates, estimateTotals } from "./schema";
 import { loadSettings } from "./settings";
 
-export type EstimateLineInput = { description: string } & (
-  { minutes: number; rateCents: number } | { amountCents: number }
+/** `to` is the high end of a range. Without one the line is what it is. */
+export type EstimateLineInput = { description: string; optional?: boolean } & (
+  | { minutes: number; toMinutes?: number | null; rateCents: number }
+  | { amountCents: number; toAmountCents?: number | null }
 );
 
 export type EstimateInput = {
@@ -20,6 +22,7 @@ export type EstimateInput = {
   /** The last day it holds. Null for no last day. */
   validUntil: string | null;
   note: string;
+  taxBasisPoints?: number;
   lines: EstimateLineInput[];
 };
 
@@ -66,10 +69,15 @@ async function changeEstimate(tx: Tx, id: string, details: Details): Promise<str
 }
 
 function priced(line: EstimateLineInput) {
-  const { description } = line;
-  if (!("minutes" in line)) return { description, minutes: null, rateCents: null, amountCents: line.amountCents };
-  const { minutes, rateCents } = line;
-  return { description, minutes, rateCents, amountCents: hourlyAmount(minutes, rateCents) };
+  const { description, optional = false } = line;
+  if (!("minutes" in line)) {
+    const { amountCents, toAmountCents = null } = line;
+    return { description, optional, minutes: null, toMinutes: null, rateCents: null, amountCents, toAmountCents };
+  }
+  const { minutes, toMinutes = null, rateCents } = line;
+  const toAmountCents = toMinutes === null ? null : hourlyAmount(toMinutes, rateCents);
+  const amountCents = hourlyAmount(minutes, rateCents);
+  return { description, optional, minutes, toMinutes, rateCents, amountCents, toAmountCents };
 }
 
 export async function deleteEstimate(tx: Tx, id: string): Promise<void> {
@@ -114,12 +122,29 @@ export async function noteEstimateEmailed(tx: Tx, id: string, now: Date): Promis
   await tx.update(estimates).set({ emailedAt: now }).where(eq(estimates.id, id));
 }
 
+/**
+ * What was agreed on a yes, by line: the minutes of hours, or the cents of a fixed amount. An optional line that
+ * isn't here was left, and any other that isn't is at its low end.
+ */
+export type Agreed = Record<string, number>;
+
 /** What the client said. Null takes back an answer written down by mistake, while nothing has come of it. */
-export async function answerEstimate(tx: Tx, id: string, answer: Estimate["answer"], now: Date): Promise<void> {
+export async function answerEstimate(
+  tx: Tx,
+  id: string,
+  answer: Estimate["answer"],
+  now: Date,
+  agreed: Agreed = {},
+): Promise<void> {
   const { issuedAt, projectId, depositLineId } = await theEstimate(tx, id);
   if (!issuedAt) throw new Refusal("Save its PDF first, so that it has a number to say yes to.");
   if (answer !== "accepted" && (projectId || depositLineId)) {
     throw new Refusal("This estimate has a project or a deposit already, so the yes stays.");
+  }
+  // The database only lets what was agreed change while there is no yes.
+  if (answer === "accepted") {
+    await tx.update(estimates).set({ answer: null, answeredAt: null }).where(eq(estimates.id, id));
+    await writeAgreed(tx, id, agreed);
   }
   await tx
     .update(estimates)
@@ -127,9 +152,21 @@ export async function answerEstimate(tx: Tx, id: string, answer: Estimate["answe
     .where(eq(estimates.id, id));
 }
 
+async function writeAgreed(tx: Tx, id: string, agreed: Agreed): Promise<void> {
+  const counted = (await linesOf(tx, id)).filter((line) => !line.optional || agreed[line.id] !== undefined);
+  for (const { id: lineId, minutes, rateCents, amountCents } of counted) {
+    const said = agreed[lineId] ?? minutes ?? amountCents;
+    const on =
+      minutes === null
+        ? { minutes, amountCents: said }
+        : { minutes: said, amountCents: hourlyAmount(said, rateCents ?? 0) };
+    await tx.insert(estimateAgreed).values({ lineId, ...on });
+  }
+}
+
 /** A draft with the same lines, to change and send in its place. Asked again, it is the same draft. */
 export async function newVersion(tx: Tx, me: Me, id: string, now: Date): Promise<string> {
-  const { issuedAt, clientId, title, validUntil, note } = await theEstimate(tx, id);
+  const { issuedAt, clientId, title, validUntil, note, taxBasisPoints } = await theEstimate(tx, id);
   if (!issuedAt) throw new Refusal("This estimate is still a draft, so change it here.");
   const [open] = await tx
     .select({ id: estimates.id })
@@ -137,7 +174,7 @@ export async function newVersion(tx: Tx, me: Me, id: string, now: Date): Promise
     .where(and(eq(estimates.versionOf, id), isNull(estimates.issuedAt)));
   if (open) return open.id;
   const stillHolds = validUntil && validUntil >= localDate(now, me.timezone) ? validUntil : null;
-  const made = await addEstimate(tx, me, { clientId, title, validUntil: stillHolds, note }, now);
+  const made = await addEstimate(tx, me, { clientId, title, validUntil: stillHolds, note, taxBasisPoints }, now);
   await tx.update(estimates).set({ versionOf: id }).where(eq(estimates.id, made));
   const lines = await linesOf(tx, id);
   await tx.insert(estimateLines).values(lines.map(({ id: _old, ...line }) => ({ ...line, estimateId: made })));
@@ -150,9 +187,12 @@ export const linesOf = (tx: Tx, estimateId: string) =>
       id: estimateLines.id,
       position: estimateLines.position,
       description: estimateLines.description,
+      optional: estimateLines.optional,
       minutes: estimateLines.minutes,
+      toMinutes: estimateLines.toMinutes,
       rateCents: estimateLines.rateCents,
       amountCents: estimateLines.amountCents,
+      toAmountCents: estimateLines.toAmountCents,
     })
     .from(estimateLines)
     .where(eq(estimateLines.estimateId, estimateId))
@@ -167,7 +207,10 @@ export type EstimateRow = {
   validUntil: string | null;
   issueDate: string | null;
   currency: string;
+  /** What was agreed once there is a yes, and before that the low end of what was asked. */
   totalCents: number;
+  /** The high end, or the same again when there is no range left. */
+  totalToCents: number;
   state: EstimateState;
   started: boolean;
 };
@@ -178,10 +221,12 @@ export async function listEstimates(tx: Tx, today: string): Promise<EstimateRow[
     .select({
       estimate: estimates,
       client: { id: clients.id, name: clients.name, color: clients.color },
-      totalCents: sql<number>`(select coalesce(sum(l.amount_cents), 0) from estimate_lines l where l.estimate_id = ${estimates.id})`,
+      asked: { from: estimateTotals.totalCents, to: estimateTotals.totalToCents },
+      agreedCents: estimateTotals.agreedTotalCents,
     })
     .from(estimates)
     .innerJoin(clients, eq(clients.id, estimates.clientId))
+    .innerJoin(estimateTotals, eq(estimateTotals.estimateId, estimates.id))
     .orderBy(desc(estimates.createdAt), desc(estimates.number));
   const replaced = new Set(
     (
@@ -191,7 +236,7 @@ export async function listEstimates(tx: Tx, today: string): Promise<EstimateRow[
         .where(and(isNotNull(estimates.versionOf), isNotNull(estimates.issuedAt)))
     ).map((row) => row.old),
   );
-  return rows.map(({ estimate, client, totalCents }) => ({
+  return rows.map(({ estimate, client, asked, agreedCents }) => ({
     id: estimate.id,
     number: estimate.number,
     client,
@@ -199,7 +244,8 @@ export async function listEstimates(tx: Tx, today: string): Promise<EstimateRow[
     validUntil: estimate.validUntil,
     issueDate: estimate.issueDate,
     currency: estimate.currency,
-    totalCents,
+    totalCents: agreedCents ?? asked.from,
+    totalToCents: agreedCents ?? asked.to,
     state: estimateState({ ...estimate, replaced: replaced.has(estimate.id) }, today),
     started: estimate.projectId !== null,
   }));

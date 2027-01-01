@@ -6,7 +6,7 @@ import { sumOf, type Row, type Sheet } from "@/domain/sheet";
 import { localDate } from "@/domain/time";
 import type { Tx } from "../db";
 import type { Me } from "../me";
-import { clients, projects, repeatsToBill, timeEntries } from "../schema";
+import { agreedToBill, clients, projects, repeatsToBill, timeEntries } from "../schema";
 import { canBill, entryCents } from "../unbilled";
 import { openExpenses } from "./expenses-in";
 
@@ -50,6 +50,15 @@ async function openPrices(tx: Tx, me: Me): Promise<Open[]> {
   }));
 }
 
+/** Fixed amounts agreed beside hours, as old as the yes. */
+const openAgreed = async (tx: Tx, me: Me): Promise<Open[]> => {
+  const rows = await tx
+    .select({ at: agreedToBill.answeredAt, ...client, cents: agreedToBill.amountCents })
+    .from(agreedToBill)
+    .innerJoin(clients, eq(clients.id, agreedToBill.clientId));
+  return rows.map(({ at, ...row }) => ({ ...row, minutes: 0, date: localDate(at, me.timezone) }));
+};
+
 /** What clients still have to pay back, as old as the day it was spent. */
 const openSpent = async (tx: Tx): Promise<Open[]> =>
   (await openExpenses(tx, null)).flatMap(({ client, date, chargeCents }) =>
@@ -72,6 +81,7 @@ export async function openWorkReport(tx: Tx, me: Me, today: string) {
   const open = [
     ...(await openHours(tx)),
     ...(await openPrices(tx, me)),
+    ...(await openAgreed(tx, me)),
     ...(await openSpent(tx)),
     ...(await openRepeats(tx)),
   ].filter((row) => row.cents || row.minutes);
@@ -94,6 +104,7 @@ export async function openWorkReport(tx: Tx, me: Me, today: string) {
     about: [
       "Finished work, and expenses the client pays back, that are on no numbered invoice, by the day of each. What is on a draft is still here.",
       "A fixed price is as old as the last day you worked for it, and its hours aren't counted as well.",
+      "A fixed amount agreed beside hours is as old as the day the client said yes.",
       "A repeating bill is here when its invoice was canceled, until it is on a draft again.",
     ],
     file: `Not billed ${today}`,

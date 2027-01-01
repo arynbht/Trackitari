@@ -19,6 +19,13 @@ export function formatMoney(cents: number, currency = "USD"): string {
   }).format(cents / 100);
 }
 
+/** The low and the high end of a price. They are the same when it isn't a range. */
+export type Ends = { from: number; to: number };
+
+/** "$1,200 to $1,600", or only "$1,200". */
+export const formatRange = ({ from, to }: Ends, currency: string): string =>
+  from === to ? formatMoney(from, currency) : `${formatMoney(from, currency)} to ${formatMoney(to, currency)}`;
+
 /** What some minutes at an hourly rate come to. The database checks the same sum. */
 export function hourlyAmount(minutes: number, rateCents: number): number {
   return Math.round((minutes * rateCents) / 60);

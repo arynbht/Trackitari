@@ -10,6 +10,7 @@ import { issueInvoice } from "@/data/invoices";
 import { meOf } from "@/data/me";
 import { estimates, invoiceLines, projects } from "@/data/schema";
 import { saveSettings } from "@/data/settings";
+import { unbilledByClient } from "@/data/unbilled";
 import type { Native } from "@/native/native";
 import { useRoute } from "@/ui/route";
 import { EstimateScreen } from "./estimate-screen";
@@ -58,7 +59,7 @@ test("the list says what is waiting for a yes, and where each estimate stands", 
   const rows = screen.getAllByRole("listitem").map((row) => row.textContent);
   expect(rows).toEqual([
     "Marsh Bakery $1,666, Cake orders on the phone",
-    "Fernwood SchoolSign up for school tripsNot sent yet$1,890",
+    "Fernwood SchoolSign up for school tripsNot sent yet$1,890 to $2,520",
     "Marsh Bakery102, Cake orders on the phoneWaiting since Dec 4$1,666",
     "Calloway Architects101, New websiteAccepted$2,750",
   ]);
@@ -137,11 +138,59 @@ test("the email opens in their own program", async () => {
 test("a yes is written down, can be taken back, and a no too", async () => {
   const { user } = await show(WAITING);
   await user.click(await screen.findByRole("button", { name: "Mark accepted" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Mark accepted" }));
   await screen.findByRole("button", { name: "Make a project" });
   expect(headline()).toBe("Marsh Bakery said yes to $1,666.");
+  expect(screen.getByText("They left Spanish version.")).toBeTruthy();
   await user.click(button("Take that back"));
   await user.click(await screen.findByRole("button", { name: "Mark turned down" }));
   expect(await screen.findByText("You marked it turned down on Dec 9, 2026.")).toBeTruthy();
+});
+
+test("a yes says which optional part they took and where a range ended up, and bills that", async () => {
+  const { native, user } = await show(WAITING);
+  await user.click(await screen.findByRole("button", { name: "Mark accepted" }));
+  const dialog = within(screen.getByRole("dialog"));
+  await user.click(dialog.getByRole("checkbox", { name: /Spanish version/ }));
+  const amount = dialog.getByLabelText("Amount agreed for Spanish version");
+  expect(amount).toHaveProperty("value", "400");
+  await user.clear(amount);
+  await user.type(amount, "700");
+  await user.click(dialog.getByRole("button", { name: "Mark accepted" }));
+  expect(dialog.getByText("Enter something between $400 and $600.")).toBeTruthy();
+  await user.clear(amount);
+  await user.type(amount, "500");
+  await user.click(dialog.getByRole("button", { name: "Mark accepted" }));
+  await user.click(await screen.findByRole("button", { name: "Make a project" }));
+  expect(headline()).toBe("Marsh Bakery said yes to $2,166.");
+  const form = within(screen.getByRole("dialog"));
+  expect(form.getByText(/Its fixed price is \$2,166/)).toBeTruthy();
+  await user.selectOptions(form.getByLabelText("You bill"), "hours");
+  expect(form.getByText(/The \$850 that isn’t hours is billed once, beside them\./)).toBeTruthy();
+  await user.click(form.getByRole("button", { name: "Make the project" }));
+  await waitFor(() => expect(window.location.hash).toMatch(/^#\/projects\//));
+  const toBill = await native.store.read(unbilledByClient);
+  expect(toBill.find((row) => row.clientName === "Marsh Bakery")).toMatchObject({ agreed: 2 });
+});
+
+test("a new estimate takes tax, a range and an optional line", async () => {
+  const { user } = await show("new");
+  await user.selectOptions(await screen.findByLabelText("Client"), "Harbor Dental");
+  await user.type(screen.getByLabelText("Title"), "Phone app");
+  await user.type(screen.getByLabelText("Description"), "First version");
+  await user.type(screen.getByLabelText("Hours"), "10 to 14");
+  await user.type(screen.getByLabelText("Tax, percent"), "10");
+  await user.click(button("Add a fixed amount"));
+  await user.type(screen.getAllByLabelText("Description")[1]!, "Store fees");
+  await user.type(screen.getByLabelText("Amount"), "99");
+  await user.click(screen.getAllByRole("checkbox", { name: "Optional" })[1]!);
+  expect(headline()).toBe("$1,320 to $1,848 for Harbor Dental, not sent yet.");
+  await user.click(button("Save the PDF"));
+  await user.click(button("Number it and save the PDF"));
+  const paper = (await screen.findByRole("article", { name: "Estimate 103" })).textContent;
+  for (const part of ["10:00 to 14:00 at $120", "Tax at 10%$120 to $168", "Total$1,320 to $1,848", "OptionalNot in"]) {
+    expect(paper).toContain(part);
+  }
 });
 
 test("a yes becomes a project by the hour, with what it means said first", async () => {
@@ -196,7 +245,7 @@ test("a new version is a draft with the same lines", async () => {
   const { user } = await show(WAITING);
   await user.click(await screen.findByRole("button", { name: "Make a new version" }));
   expect(await screen.findByLabelText("Title")).toHaveProperty("value", WAITING);
-  expect(screen.getAllByLabelText("Description")).toHaveLength(2);
+  expect(screen.getAllByLabelText("Description")).toHaveLength(3);
 });
 
 test("a draft can be deleted, and a missing one says so", async () => {

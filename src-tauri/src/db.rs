@@ -15,6 +15,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0003_expenses_and_files.sql"),
     include_str!("../../migrations/0004_credits_and_repeats.sql"),
     include_str!("../../migrations/0005_estimates_and_imports.sql"),
+    include_str!("../../migrations/0006_targets_choices_and_agreed.sql"),
 ];
 
 /// The version of the data this app keeps.

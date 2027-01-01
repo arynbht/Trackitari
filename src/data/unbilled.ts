@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Tx } from "./db";
-import { clients, expenseLines, expenses, projects, repeatsToBill, timeEntries } from "./schema";
+import { agreedToBill, clients, expenseLines, expenses, projects, repeatsToBill, timeEntries } from "./schema";
 
 export type Unbilled = {
   clientId: string;
@@ -11,6 +11,8 @@ export type Unbilled = {
   expenses: number;
   /** How many times a repeating bill was due whose invoice was canceled. */
   repeats: number;
+  /** How many fixed amounts were agreed beside the hours. */
+  agreed: number;
   /** What all of it comes to. */
   cents: number;
 };
@@ -34,13 +36,20 @@ export const canBillExpense = sql`(${expenses.billable} and ${expenses.id} not i
 
 /** What hasn't been billed, by client, the largest first. */
 export async function unbilledByClient(tx: Tx): Promise<Unbilled[]> {
-  const parts = [...(await unbilledHours(tx)), ...(await unbilledExpenses(tx)), ...(await unbilledRepeats(tx))];
+  const parts = [
+    ...(await unbilledHours(tx)),
+    ...(await unbilledAgreed(tx)),
+    ...(await unbilledExpenses(tx)),
+    ...(await unbilledRepeats(tx)),
+  ];
   const rows = new Map<string, Unbilled>();
-  for (const { clientId, clientName, color, minutes = 0, expenses = 0, repeats = 0, cents } of parts) {
-    const row = rows.get(clientId) ?? { clientId, clientName, color, minutes: 0, expenses: 0, repeats: 0, cents: 0 };
+  for (const { clientId, clientName, color, minutes = 0, expenses = 0, repeats = 0, agreed = 0, cents } of parts) {
+    const none = { minutes: 0, expenses: 0, repeats: 0, agreed: 0, cents: 0 };
+    const row = rows.get(clientId) ?? { clientId, clientName, color, ...none };
     row.minutes += minutes;
     row.expenses += expenses;
     row.repeats += repeats;
+    row.agreed += agreed;
     row.cents += cents;
     rows.set(clientId, row);
   }
@@ -60,6 +69,14 @@ async function unbilledHours(tx: Tx): Promise<Part[]> {
     .innerJoin(projects, eq(projects.id, timeEntries.projectId))
     .innerJoin(clients, eq(clients.id, projects.clientId))
     .where(canBill)
+    .groupBy(clients.id);
+}
+
+async function unbilledAgreed(tx: Tx): Promise<Part[]> {
+  return tx
+    .select({ ...client, agreed: sql<number>`count(*)`, cents: sql<number>`sum(${agreedToBill.amountCents})` })
+    .from(agreedToBill)
+    .innerJoin(clients, eq(clients.id, agreedToBill.clientId))
     .groupBy(clients.id);
 }
 
@@ -85,13 +102,22 @@ async function unbilledRepeats(tx: Tx): Promise<Part[]> {
     .groupBy(clients.id);
 }
 
-/** What is still to be paid back for each project, of one client or of all. */
-export async function unbilledExpensesByProject(tx: Tx, clientId?: string): Promise<Map<string, number>> {
-  const rows = await tx
+/** What there is to bill for each project besides hours and a price, of one client or of all: expenses and fixed amounts. */
+export async function unbilledBesideHours(tx: Tx, clientId?: string): Promise<Map<string, number>> {
+  const agreed = await tx
+    .select({ projectId: agreedToBill.projectId, cents: sql<number>`sum(${agreedToBill.amountCents})` })
+    .from(agreedToBill)
+    .where(clientId ? eq(agreedToBill.clientId, clientId) : undefined)
+    .groupBy(agreedToBill.projectId);
+  const sums = new Map(agreed.map(({ projectId, cents }) => [projectId, cents]));
+  const spent = await tx
     .select({ projectId: expenses.projectId, cents: sql<number>`sum(${expenseLines.chargeCents})` })
     .from(expenses)
     .innerJoin(expenseLines, eq(expenseLines.expenseId, expenses.id))
     .where(and(clientId ? eq(expenses.clientId, clientId) : undefined, canBillExpense))
     .groupBy(expenses.projectId);
-  return new Map(rows.flatMap(({ projectId, cents }) => (projectId ? [[projectId, cents] as const] : [])));
+  for (const { projectId, cents } of spent) {
+    if (projectId) sums.set(projectId, (sums.get(projectId) ?? 0) + cents);
+  }
+  return sums;
 }

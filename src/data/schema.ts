@@ -37,7 +37,13 @@ export const business = sqliteTable("business", {
   workDays: text("work_days").notNull().default("12345"),
   dayOff: text("day_off"),
   nextEstimate: integer("next_estimate").notNull().default(101),
+  /** What they want to work, and to earn, in a week. Null for no target. */
+  targetMinutes: integer("target_minutes"),
+  targetCents: integer("target_cents"),
 });
+
+/** The working days they said they were off. `business.dayOff` only has the last, and adds itself here. */
+export const daysOff = sqliteTable("days_off", { day: text().primaryKey().notNull() });
 
 /** How a client pays by bank transfer. What the codes are called depends on the country. */
 export const bank = sqliteTable("bank", {

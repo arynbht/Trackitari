@@ -113,12 +113,12 @@ export const column = (pen: Pen, x: number, width: number, text: string, style: 
 
 export const onTheRight = (col: Column): Column => ({ ...col, alignRight: true });
 
-/** An amount ends at the right edge of the page, and is never broken in two. */
-export const amountAt = (pen: Pen, width: number, cents: number, style: Style): Column => ({
+/** An amount ends at the right edge of the page, and is never broken in two. A range comes as words. */
+export const amountAt = (pen: Pen, width: number, amount: number | string, style: Style): Column => ({
   x: pen.right - width,
   width,
   alignRight: true,
-  cells: [{ text: pen.money(cents), style }],
+  cells: [{ text: typeof amount === "string" ? amount : pen.money(amount), style }],
 });
 
 export const stacked = (first: Column, ...rest: Column[]): Column => ({
@@ -175,8 +175,12 @@ function head(pen: Pen, sheet: InvoiceSheet): Block {
   return [...rows, space(16)];
 }
 
+/** A line, with its own words for its hours and its amount when it is a range. */
+export type PaperLine = SheetLine & { detail?: string; amount?: string };
+type PaperGroup = Omit<SheetGroup, "lines"> & { lines: PaperLine[] };
+
 /** Each project's lines. A heading goes with its first line, and a line is kept in one piece. */
-export function work(pen: Pen, groups: SheetGroup[]): Block[] {
+export function work(pen: Pen, groups: PaperGroup[]): Block[] {
   const columns = lineColumns(pen, groups);
   return groups.flatMap((group) => {
     const [first = [], ...rest] = group.lines.map((line) => lineRows(pen, columns, line));
@@ -186,13 +190,13 @@ export function work(pen: Pen, groups: SheetGroup[]): Block[] {
 
 type LineColumns = { date: number; wordsX: number; words: number; detail: number; amount: number };
 
-const detailOf = (pen: Pen, { minutes, rateCents }: SheetLine) =>
-  minutes === null || rateCents === null ? "" : `${formatMinutes(minutes)} at ${pen.money(rateCents)}`;
+const detailOf = (pen: Pen, { detail, minutes, rateCents }: PaperLine) =>
+  detail ?? (minutes === null || rateCents === null ? "" : `${formatMinutes(minutes)} at ${pen.money(rateCents)}`);
 
 const dateOf = ({ workDate }: SheetLine) => (workDate ? formatDate(workDate) : "");
 
 /** Each column is as wide as its widest entry, and the words get what is left. */
-function lineColumns(pen: Pen, groups: SheetGroup[]): LineColumns {
+function lineColumns(pen: Pen, groups: PaperGroup[]): LineColumns {
   const lines = groups.flatMap((group) => group.lines);
   const widest = (texts: string[], { size, bold }: Style) =>
     texts.reduce((most, text) => Math.max(most, pen.widthOf(text, size, bold)), 0);
@@ -203,7 +207,7 @@ function lineColumns(pen: Pen, groups: SheetGroup[]): LineColumns {
   );
   const amount = Math.max(
     widest(
-      lines.map((line) => pen.money(line.amountCents)),
+      lines.map((line) => line.amount ?? pen.money(line.amountCents)),
       BODY,
     ),
     widest(
@@ -215,7 +219,7 @@ function lineColumns(pen: Pen, groups: SheetGroup[]): LineColumns {
   return { date, wordsX, detail, amount, words: pen.right - wordsX - detail - amount - GAP * 2 };
 }
 
-function headingRows(pen: Pen, { amount }: LineColumns, { heading, amountCents }: SheetGroup): Row[] {
+function headingRows(pen: Pen, { amount }: LineColumns, { heading, amountCents }: PaperGroup): Row[] {
   if (!heading) return [];
   const rows = across(pen, [
     column(pen, MARGIN, pen.width - amount - GAP, heading, STRONG),
@@ -224,12 +228,12 @@ function headingRows(pen: Pen, { amount }: LineColumns, { heading, amountCents }
   return [...rows, space(4)];
 }
 
-function lineRows(pen: Pen, { date, wordsX, words, detail, amount }: LineColumns, line: SheetLine): Row[] {
+function lineRows(pen: Pen, { date, wordsX, words, detail, amount }: LineColumns, line: PaperLine): Row[] {
   const rows = across(pen, [
     column(pen, MARGIN, date, dateOf(line), QUIET),
     column(pen, wordsX, words, line.description, BODY),
     onTheRight(column(pen, wordsX + words + GAP, detail, detailOf(pen, line), QUIET)),
-    amountAt(pen, amount, line.amountCents, BODY),
+    amountAt(pen, amount, line.amount ?? line.amountCents, BODY),
   ]);
   return [...rows, space(5)];
 }

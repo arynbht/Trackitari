@@ -1,5 +1,5 @@
 import type { EstimateRow } from "@/data/estimates";
-import { formatMoney } from "@/domain/money";
+import { formatRange } from "@/domain/money";
 import { useLoad } from "@/ui/app";
 import { Button } from "@/ui/button";
 import { Link } from "@/ui/link";
@@ -54,10 +54,10 @@ function WaitingPicture({ waiting }: { waiting: EstimateRow[] }) {
   if (!waiting.length) return null;
   return (
     <ol className={s.picture} aria-label="Waiting for a yes">
-      {waiting.map(({ id, client, title, totalCents, currency }) => (
-        <li key={id} style={{ flexGrow: totalCents }}>
+      {waiting.map(({ id, client, title, totalCents, totalToCents, currency }) => (
+        <li key={id} style={{ flexGrow: (totalCents + totalToCents) / 2 }}>
           <Link href={`/money/estimates/${id}`} style={{ background: `var(--${client.color})` }}>
-            <span>{client.name}</span> <b>{formatMoney(totalCents, currency)}</b>
+            <span>{client.name}</span> <b>{formatRange({ from: totalCents, to: totalToCents }, currency)}</b>
             <span className="visually-hidden">, {title}</span>
           </Link>
         </li>
@@ -67,14 +67,14 @@ function WaitingPicture({ waiting }: { waiting: EstimateRow[] }) {
 }
 
 function Row({ estimate }: { estimate: EstimateRow }) {
-  const { id, number, client, title, totalCents, currency } = estimate;
+  const { id, number, client, title, totalCents, totalToCents, currency } = estimate;
   return (
     <Link href={`/money/estimates/${id}`} className={s.row}>
       <i style={{ background: `var(--${client.color})` }} />
       <span className={s.client}>{client.name}</span>
       <span className={s.title}>{number ? `${number}, ${title}` : title}</span>
       <span className={s.standing}>{standing(estimate)}</span>
-      <b>{formatMoney(totalCents, currency)}</b>
+      <b>{formatRange({ from: totalCents, to: totalToCents }, currency)}</b>
     </Link>
   );
 }

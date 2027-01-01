@@ -19,7 +19,10 @@ import s from "./estimates.module.css";
 
 const toInvoice = (id: string) => go(`/money/${id}`);
 
-export function ProjectStep({ sheet }: { sheet: EstimateSheet }) {
+type Agreed = NonNullable<EstimateSheet["agreed"]>;
+type YesProps = { sheet: EstimateSheet; agreed: Agreed };
+
+export function ProjectStep({ sheet, agreed }: YesProps) {
   const [asking, setAsking] = useState(false);
   const { project } = sheet;
   return (
@@ -38,24 +41,25 @@ export function ProjectStep({ sheet }: { sheet: EstimateSheet }) {
         </>
       )}
       <Dialog open={asking} onClose={() => setAsking(false)} title="Make a project">
-        <ProjectForm sheet={sheet} />
+        <ProjectForm sheet={sheet} agreed={agreed} />
       </Dialog>
     </li>
   );
 }
 
 /** What the choice means for this estimate, in numbers. */
-function meaning(bills: Bills, { lines, totalMinutes, totalCents, currency }: EstimateSheet): string {
+function meaning(bills: Bills, { netCents, minutes, lines }: Agreed, { taxBasisPoints, currency }: EstimateSheet) {
+  const tax = taxBasisPoints ? ` The tax of ${taxBasisPoints / 100}% goes on the invoice.` : "";
   if (bills === "price") {
-    return `Its fixed price is ${formatMoney(totalCents, currency)}. You bill that once, whatever time it takes.`;
+    return `Its fixed price is ${formatMoney(netCents, currency)}. You bill that once, whatever time it takes.${tax}`;
   }
-  const budget = `Its budget is ${formatMinutes(totalMinutes)} hours.`;
+  const budget = `Its budget is ${formatMinutes(minutes)} hours.`;
   const fixed = lines.reduce((sum, line) => sum + (line.minutes === null ? line.amountCents : 0), 0);
-  if (!fixed) return budget;
-  return `${budget} The ${formatMoney(fixed, currency)} that isn’t hours has to go on an invoice by hand.`;
+  if (!fixed) return budget + tax;
+  return `${budget} The ${formatMoney(fixed, currency)} that isn’t hours is billed once, beside them.${tax}`;
 }
 
-function ProjectForm({ sheet }: { sheet: EstimateSheet }) {
+function ProjectForm({ sheet, agreed }: YesProps) {
   const { id } = sheet;
   const [name, setName] = useState(sheet.title);
   const [bills, setBills] = useState<Bills>("price");
@@ -73,7 +77,7 @@ function ProjectForm({ sheet }: { sheet: EstimateSheet }) {
     >
       <PartForm>
         <TextField label="Name" maxLength={160} value={name} onChange={(event) => setName(event.target.value)} />
-        {sheet.totalMinutes ? (
+        {agreed.minutes ? (
           <SelectField
             label="You bill"
             value={bills}
@@ -83,7 +87,7 @@ function ProjectForm({ sheet }: { sheet: EstimateSheet }) {
             <option value="hours">The hours it takes</option>
           </SelectField>
         ) : null}
-        <p className={wide}>{meaning(bills, sheet)}</p>
+        <p className={wide}>{meaning(bills, agreed, sheet)}</p>
       </PartForm>
       <Problem>{error}</Problem>
       <PartActs>
@@ -98,7 +102,7 @@ function ProjectForm({ sheet }: { sheet: EstimateSheet }) {
 const onWhich = ({ printedNumber }: BilledLine) =>
   printedNumber ? `on invoice ${printedNumber}` : "on a draft invoice";
 
-export function DepositStep({ sheet }: { sheet: EstimateSheet }) {
+export function DepositStep({ sheet, agreed }: YesProps) {
   const [asking, setAsking] = useState(false);
   const { deposit, currency } = sheet;
   return (
@@ -118,14 +122,15 @@ export function DepositStep({ sheet }: { sheet: EstimateSheet }) {
         </>
       )}
       <Dialog open={asking} onClose={() => setAsking(false)} title="Bill a deposit">
-        <DepositForm sheet={sheet} />
+        <DepositForm sheet={sheet} agreed={agreed} />
       </Dialog>
     </li>
   );
 }
 
-function DepositForm({ sheet: { id, totalCents, to } }: { sheet: EstimateSheet }) {
-  const [amount, setAmount] = useState(typedAmount(Math.round(totalCents / 2)));
+function DepositForm({ sheet: { id, taxBasisPoints, to }, agreed }: YesProps) {
+  const [amount, setAmount] = useState(typedAmount(Math.round(agreed.netCents / 2)));
+  const tax = taxBasisPoints ? ` with tax at ${taxBasisPoints / 100}%` : "";
   const { run, busy, error } = useAction();
   return (
     <form
@@ -136,10 +141,10 @@ function DepositForm({ sheet: { id, totalCents, to } }: { sheet: EstimateSheet }
       }}
     >
       <TextField
-        label="Amount"
+        label={taxBasisPoints ? "Amount before tax" : "Amount"}
         inputMode="decimal"
         value={amount}
-        hint={`It goes on a draft invoice to ${to.name}, for you to look at first.`}
+        hint={`It goes on a draft invoice to ${to.name}${tax}, for you to look at first.`}
         onChange={(event) => setAmount(event.target.value)}
       />
       <Problem>{error}</Problem>
