@@ -397,6 +397,19 @@ pub fn restore(db: &Db, data: &Path, name: &str) -> Answer<()> {
     Ok(())
 }
 
+/// Whether the app gave a file this name: a kind and then numbers, as in `update-5-1760000000.db`, and
+/// `.tmp` after it while it is half-made.
+fn is_a_copy(name: &str) -> bool {
+    let whole = name.strip_suffix(".tmp").unwrap_or(name);
+    let Some((kind, numbers)) = whole.strip_suffix(".db").and_then(|n| n.split_once('-')) else {
+        return false;
+    };
+    ["day", "asked", "restore", "update"].contains(&kind)
+        && numbers
+            .split('-')
+            .all(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
 /// Removes every copy in a folder, whole or half-made, then the folder if nothing else is in it. A copy
 /// may be finishing at this moment, so it looks again until there is none.
 fn remove_copies(folder: &Path) -> std::io::Result<()> {
@@ -409,7 +422,7 @@ fn remove_copies(folder: &Path) -> std::io::Result<()> {
         for file in fs::read_dir(folder)? {
             let file = file?;
             let name = file.file_name().to_string_lossy().into_owned();
-            if !name.ends_with(".db") && !name.ends_with(".db.tmp") {
+            if !is_a_copy(&name) {
                 continue;
             }
             left = true;
@@ -432,11 +445,11 @@ fn empty(here: &mut Connection) -> Answer<()> {
     let mut fresh = Connection::open_in_memory().map_err(not_erased)?;
     db::bring_up_to_date(&mut fresh).map_err(not_erased)?;
     pour(&fresh, here)
-        .map_err(|_| "Your data is busy, so nothing was erased. Try again in a moment.".to_owned())
+        .map_err(|_| "Your data is busy, so it is still here. Try again in a moment.".to_owned())
 }
 
 fn not_erased(e: rusqlite::Error) -> String {
-    format!("Nothing was erased: {e}.")
+    format!("Your data is still here: {e}.")
 }
 
 /// What was erased may still stand in the file beside the data until this is done.
@@ -464,10 +477,10 @@ pub fn erase(db: &Db, data: &Path, second_too: bool) -> Answer<Option<String>> {
         return Err("Something is still being saved. Try again in a moment.".into());
     }
     // First, because where it is is written in the data.
-    if let Some(chosen) = second {
+    if let Some(chosen) = &second {
         let missing = (!chosen.is_dir()).then(|| std::io::Error::other("the folder isn't there"));
         missing
-            .map_or_else(|| remove_copies(&folder_in(&chosen)), Err)
+            .map_or_else(|| remove_copies(&folder_in(chosen)), Err)
             .map_err(|e| {
                 format!(
                     "The copies in {} couldn't all be removed, so your data is still here: {e}.",
@@ -488,6 +501,19 @@ pub fn erase(db: &Db, data: &Path, second_too: bool) -> Answer<Option<String>> {
         left.push(format!(
             "Some copies are still in {}: {e}. Delete them yourself.",
             copies.display()
+        ));
+    } else if files_in(&copies).is_ok_and(|files| !files.is_empty()) {
+        left.push(format!(
+            "There are files in {} that Trackitari didn't make, so they are still there.",
+            copies.display()
+        ));
+    }
+    if let Some(older) = second.map(|chosen| chosen.join("Trackitari"))
+        && files_in(&older).is_ok_and(|files| files.iter().any(|file| is_a_copy(&file.name)))
+    {
+        left.push(format!(
+            "Copies from an older version are still in {}. They may be from another computer, so look before you delete them.",
+            older.display()
         ));
     }
     Ok((!left.is_empty()).then(|| left.join(" ")))
@@ -1035,5 +1061,41 @@ mod tests {
             run(&db, "select count(*) from clients"),
             vec![vec![json!(0)]]
         );
+    }
+
+    #[test]
+    fn erasing_leaves_files_it_did_not_make_and_says_so() {
+        let folder = tempfile::tempdir().unwrap();
+        let second = tempfile::tempdir().unwrap();
+        let (data, db) = business(folder.path());
+        choose_second(&db, second.path());
+        now(&data).unwrap();
+        before_update(&data, 5).unwrap();
+        let (here, there) = (folder_for(&data), folder_in(second.path()));
+        for place in [&here, &there] {
+            fs::write(place.join("recipes.db"), "mine").unwrap();
+            fs::write(place.join("day-trip 2026.db"), "mine").unwrap();
+        }
+        let said = erased(&db, &data, true).unwrap();
+        assert!(said.contains("Trackitari didn't make"), "{said}");
+        for place in [&here, &there] {
+            assert!(place.join("recipes.db").exists());
+            assert!(place.join("day-trip 2026.db").exists());
+            assert_eq!(fs::read_dir(place).unwrap().count(), 2);
+        }
+    }
+
+    #[test]
+    fn erasing_says_when_copies_of_an_older_version_are_still_in_the_second_place() {
+        let folder = tempfile::tempdir().unwrap();
+        let second = tempfile::tempdir().unwrap();
+        let (data, db) = business(folder.path());
+        choose_second(&db, second.path());
+        now(&data).unwrap();
+        let old = second.path().join("Trackitari").join("day-1760000000.db");
+        fs::write(&old, "from before each computer had its own folder").unwrap();
+        let said = erased(&db, &data, true).unwrap();
+        assert!(said.contains("older version"), "{said}");
+        assert!(old.exists());
     }
 }
