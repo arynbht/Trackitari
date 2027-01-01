@@ -61,3 +61,6 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2027-01-01 `acceptSuggestion` goes through the clock time, so a suggestion in the second 1:00 to 2:00 on the night the clocks go back is logged an hour early. · seen on T-0114
 - 2027-01-01 `sessionsFrom` labels a stretch with its first event's folder, so one project with two folders can name one and count commits from both. · seen on T-0114
 - 2027-01-01 `leftOf` in `src/domain/sessions.ts` is not exported, so `freeOf` in `src/data/suggest.ts` repeats its cutting. · seen on T-0114
+- 2027-01-01 The older Settings parts and Look use their own column widths (220px/520px), so they don't line up with the parts from `src/ui` (260px/620px). · seen on T-0102
+- 2027-01-01 Whatever issues an invoice must move `business.next_invoice` past the number it used, or Save under "How you get paid" is refused until the number is raised. · seen on T-0102
+- 2027-01-01 `action()` logs unknown errors whole, and Drizzle's errors quote the values being written, so other private values (such as calendar addresses) may reach the console. · seen on T-0102
