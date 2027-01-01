@@ -86,6 +86,36 @@ export function pictureOf(blocks: Block[], now: number | null = null): DayPictur
   return { from, to: loose.length ? to + ROOM : to, hours, blocks: [...timed, ...placedLoose], looseFrom };
 }
 
+/** How much of the picture's width an hour's name takes, and the time now with its clock. */
+const NAME = 0.05;
+const CLOCK = 0.065;
+
+/**
+ * The hours with room for their name: clear of the next one, of the line that shows the time it is now
+ * with its clock, and of "No set time". A long day has less room for each.
+ */
+export function namedHours({ from, to, hours, looseFrom }: DayPicture, now: number | null): number[] {
+  const width = to - from;
+  const name = width * NAME;
+  const every = name > 60 ? 2 : 1;
+  return hours.filter(
+    (hour) =>
+      (hour / 60) % every === 0 &&
+      (now === null || hour + name <= now || hour >= now + width * CLOCK) &&
+      (looseFrom === null || hour + name <= looseFrom),
+  );
+}
+
+/** Each day's blocks for a small picture, all on one scale that has room for the longest day. */
+export function picturesOf(days: Block[][]): { from: number; to: number; days: Placed[][] } {
+  const pictures = days.map((blocks) => pictureOf(blocks));
+  return {
+    from: Math.min(FIRST, ...pictures.map(({ from }) => from)),
+    to: Math.max(LAST, ...pictures.map(({ to }) => to)),
+    days: pictures.map(({ blocks }) => blocks),
+  };
+}
+
 /** The first logged block that shares a minute with this stretch, if any. */
 export function overlapWith(blocks: Block[], start: number, minutes: number, except?: string): Block | null {
   return (

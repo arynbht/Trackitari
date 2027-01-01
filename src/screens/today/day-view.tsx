@@ -1,5 +1,5 @@
 import { useRef, useState, type CSSProperties } from "react";
-import { EVEN, pictureOf, type DayBlocks } from "@/domain/day";
+import { EVEN, namedHours, pictureOf, type DayBlocks } from "@/domain/day";
 import { formatClock } from "@/domain/time";
 import { EntryDialog, type Editing } from "../time/entry-dialog";
 import { BlockShape } from "./block-shape";
@@ -32,7 +32,7 @@ export function DayView({ day, currency, topRateCents, nowMinute, ticking }: Pro
     minute,
   );
   const { from, to } = picture;
-  const hiddenByClock = (hour: number) => minute !== null && hour > minute && hour < minute + 23;
+  const named = namedHours(picture, minute);
 
   // The same numbers place a block on a wide screen, where the day runs across, and on a phone,
   // where it runs down. The stylesheet picks.
@@ -51,7 +51,7 @@ export function DayView({ day, currency, topRateCents, nowMinute, ticking }: Pro
         <div ref={shapes} className={styles.day} style={{ "--day-px": `${(to - from) * PHONE_PX}px` } as CSSProperties}>
           {picture.hours.map((hour) => (
             <div key={hour} className={styles.tick} style={place(hour)}>
-              {hiddenByClock(hour) ? null : <span>{hourName(hour)}</span>}
+              {named.includes(hour) ? <span>{hourName(hour)}</span> : null}
             </div>
           ))}
           {picture.looseFrom === null ? null : (

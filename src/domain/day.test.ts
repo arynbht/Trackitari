@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { dayTotals, overlapWith, pictureOf, type Block } from "./day";
+import { dayTotals, namedHours, overlapWith, picturesOf, pictureOf, type Block } from "./day";
 
 const block = (over: Partial<Block>): Block => ({
   id: "a",
@@ -52,6 +52,33 @@ test("time with no clock time stands after the day and never on top of it", () =
     ["a", 540, 600],
     ["x", 1050, 1110],
     ["y", 1115, 1145],
+  ]);
+});
+
+test("an hour is named only where its name has room", () => {
+  const plain = pictureOf([]);
+  expect(namedHours(plain, null)).toEqual(plain.hours);
+  // At 3:05 pm the line and its clock stand where "3 pm" would, and at 2:40 pm too.
+  expect(namedHours(plain, 905)).not.toContain(900);
+  expect(namedHours(plain, 880)).not.toContain(900);
+  expect(namedHours(plain, 930)).toContain(900);
+  const loose = pictureOf([block({ start: null, minutes: 240 })]);
+  expect(loose.hours).toContain(1020);
+  expect(namedHours(loose, null)).not.toContain(1020);
+  const endless = pictureOf([block({ start: 15, minutes: 1400 })]);
+  expect(namedHours(endless, null)).toEqual([120, 240, 360, 480, 600, 720, 840, 960, 1080, 1200, 1320]);
+});
+
+test("a week's small pictures share one scale, and time with no clock time stands after the day", () => {
+  const { from, to, days } = picturesOf([[block({})], [block({ start: null, minutes: 300 }), block({})], []]);
+  expect({ from, to }).toEqual({ from: 495, to: 1370 });
+  expect(days.map((day) => day.map((one) => [one.from, one.to]))).toEqual([
+    [[540, 600]],
+    [
+      [540, 600],
+      [1050, 1350],
+    ],
+    [],
   ]);
 });
 

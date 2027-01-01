@@ -31,12 +31,29 @@ export function BlockShape({ block, currency, commits, style, onOpen }: Props) {
       style={{ ...style, background: `var(--${block.color})` }}
       data-block={block.id}
       title="Change this time"
+      // A short block has no room for its words, and a name all the same.
+      aria-label={wordsOf(block, currency).filter(Boolean).join(", ")}
       onClick={onOpen}
     >
       {inside}
     </button>
   );
 }
+
+/** The client, what it comes to, and how: what a logged block says. */
+function wordsOf(block: Placed, currency: string): [client: string, amount: string, detail: string] {
+  const length = formatMinutes(block.minutes);
+  const atRate = block.rateCents ? `${length} at ${formatMoney(block.rateCents, currency)}` : block.projectName;
+  const amount = block.rateCents ? formatMoney(blockAmount(block), currency) : length;
+  return [block.clientName, amount, block.billable ? atRate : "Not billable"];
+}
+
+/** As large as fits its block: the stylesheet needs to know how long it is. */
+const Amount = ({ children }: { children: string }) => (
+  <span className={styles.amount} style={{ "--letters": children.length } as CSSProperties}>
+    {children}
+  </span>
+);
 
 function Words({ block, currency }: { block: Placed; currency: string }) {
   if (block.kind === "planned") {
@@ -56,20 +73,20 @@ function Words({ block, currency }: { block: Placed; currency: string }) {
     );
   }
   const length = formatMinutes(block.minutes);
+  const [client, amount, detail] = wordsOf(block, currency);
+  const sized = <Amount>{amount}</Amount>;
   if (block.kind === "missing") {
     return (
       <>
-        <span className={styles.amount}>{block.rateCents ? formatMoney(blockAmount(block), currency) : length}</span>
+        {sized}
         {block.rateCents ? <small>{length}</small> : null}
       </>
     );
   }
-  const atRate = block.rateCents ? `${length} at ${formatMoney(block.rateCents, currency)}` : block.projectName;
-  const detail = block.billable ? atRate : "Not billable";
   return (
     <>
-      <b>{block.clientName}</b>
-      <span className={styles.amount}>{block.rateCents ? formatMoney(blockAmount(block), currency) : length}</span>
+      <b>{client}</b>
+      {sized}
       <small>{detail}</small>
     </>
   );
