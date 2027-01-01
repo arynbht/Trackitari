@@ -76,6 +76,14 @@ describe("bringing in hours", () => {
     expect(second).toMatchObject({ startedAt: null, minutes: 90 });
   });
 
+  it("lists each file with the time still logged from it", async () => {
+    const { run, bringIn, undoLast } = await importing();
+    await bringIn(rowsOf(...LINES));
+    expect(await run((tx) => listImports(tx))).toMatchObject([{ rowCount: 3, minutes: 300, undone: false }]);
+    await undoLast();
+    expect(await run((tx) => listImports(tx))).toMatchObject([{ rowCount: 3, minutes: 0, undone: true }]);
+  });
+
   it("never brings the same row in twice, even after it was changed here", async () => {
     const { run, bringIn, entries } = await importing();
     await bringIn(rowsOf(...LINES));

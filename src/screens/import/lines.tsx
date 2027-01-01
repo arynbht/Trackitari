@@ -33,7 +33,7 @@ export function Lines({ lines, label }: { lines: Line[]; label: string }) {
 type Read = { line: number } | { line: number; problems: string[] };
 
 export const problemLines = (rows: Read[]): Line[] =>
-  rows.flatMap((row) => ("problems" in row ? [{ line: row.line, text: row.problems.join(". ") }] : []));
+  rows.flatMap((row) => ("problems" in row ? [{ line: row.line, text: `${row.problems.join(". ")}.` }] : []));
 
 /** The rows that can't come in, each with everything that is wrong with it. */
 export function BadRows({ lines }: { lines: Line[] }) {

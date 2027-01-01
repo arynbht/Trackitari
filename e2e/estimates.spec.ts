@@ -31,3 +31,12 @@ test("old hours come in from a file, once", async ({ page }) => {
   await page.getByLabel("CSV file").setInputFiles(old);
   await expect(page.getByRole("button", { name: "Nothing new to bring in" })).toBeDisabled();
 });
+
+test("estimates and old files fit the width of a phone @phone", async ({ page }) => {
+  for (const screen of ["money/estimates", "money/estimates/new", "import", "settings/backups"]) {
+    await page.goto(`/#/${screen}`);
+    await expect(headline(page)).not.toBeEmpty();
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(over, screen).toBeLessThanOrEqual(0);
+  }
+});

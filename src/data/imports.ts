@@ -182,11 +182,10 @@ export type PastImport = {
 /** Every file brought in, the newest first. */
 export async function listImports(tx: Tx): Promise<PastImport[]> {
   const rows = await tx
-    .select({
-      file: imports,
-      minutes: sql<number>`(select coalesce(sum(t.minutes), 0) from time_entries t where t.import_id = ${imports.id})`,
-    })
+    .select({ file: imports, minutes: sql<number>`coalesce(sum(${timeEntries.minutes}), 0)` })
     .from(imports)
+    .leftJoin(timeEntries, eq(timeEntries.importId, imports.id))
+    .groupBy(imports.id)
     .orderBy(desc(imports.createdAt));
   return rows.map(({ file: { undoneAt, ...file }, minutes }) => ({ ...file, minutes, undone: undoneAt !== null }));
 }

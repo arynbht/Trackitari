@@ -41,7 +41,7 @@ test("a file from Toggl is shown row by row before anything is saved, then broug
     "Line 2Oct 1, 2026, Harbor Dental, Online booking, 1:30, Old work",
     "Line 3Oct 2, 2026, Lantern Press, Catalog, 2:00, Cover",
   ]);
-  expect(rows("Rows with a problem")).toEqual(["Line 4“someday” isn't a date. “soon” isn't a length of time"]);
+  expect(rows("Rows with a problem")).toEqual(["Line 4“someday” isn't a date. “soon” isn't a length of time."]);
   expect(await imported()).toEqual([]);
   await user.click(button("Bring in 2 rows, 3:30"));
   expect(await screen.findByText("Brought in 2 rows, 3:30 from old.csv.")).toBeTruthy();
