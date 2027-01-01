@@ -5,6 +5,7 @@ import { Link } from "@/ui/link";
 import { PageTop } from "@/ui/page-top";
 import { Part } from "@/ui/part";
 import { Unread } from "@/ui/unread";
+import { DataPart } from "./data-part";
 import { LookPart } from "./look-part";
 import { PaidPart } from "./paid-part";
 import { RemindPart } from "./remind-part";
@@ -35,6 +36,7 @@ export function SettingsScreen() {
       <Part title="Copies of your data" why="One is made every day.">
         <Link href="/settings/backups">See your copies</Link>
       </Part>
+      <DataPart />
       <LookPart />
     </main>
   );

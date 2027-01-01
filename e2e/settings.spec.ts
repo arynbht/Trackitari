@@ -35,3 +35,26 @@ test("a business's own name is on every page", async ({ page }) => {
   await page.getByRole("button", { name: "Save business" }).click();
   await expect(page.getByRole("contentinfo")).toContainText("Calder and Daughter");
 });
+
+test("a week's target stands under the week on Today @phone", async ({ page }) => {
+  await page.goto("/#/settings");
+  const week = page.getByRole("region", { name: "Your week" });
+  await week.getByLabel("Hours you want to work").fill("32");
+  await week.getByRole("button", { name: "Save your week" }).click();
+  await expect(week.getByText("Saved", { exact: true })).toBeVisible();
+  await page.goto("/#/today");
+  await expect(page.getByText(/^19:01 of your 32:00\. That leaves 12:59 for today and 2 more days\.$/)).toBeVisible();
+});
+
+test("everything can be taken out, then erased @phone", async ({ page }) => {
+  await page.goto("/#/settings");
+  const mine = page.getByRole("region", { name: "Your data", exact: true });
+  const downloading = page.waitForEvent("download");
+  await mine.getByRole("button", { name: "Save the zip" }).click();
+  expect((await downloading).suggestedFilename()).toBe("Trackitari 2026-12-09.zip");
+  await mine.getByRole("button", { name: "Erase everything" }).click();
+  const dialog = page.getByRole("dialog", { name: "Erase everything?" });
+  await dialog.getByLabel("Type “erase” to confirm").fill("erase");
+  await dialog.getByRole("button", { name: "Erase everything" }).click();
+  await expect(headline(page)).toContainText("Every hour becomes a block.");
+});

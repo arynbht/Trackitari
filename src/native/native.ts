@@ -36,6 +36,11 @@ export interface Native {
   /** Copies what is here now, then puts the data back as it was in this copy. */
   restore: (name: string) => Promise<void>;
   openBackups: () => Promise<void>;
+  /**
+   * Erases the data and every copy on this computer, and this computer's copies in the second place when
+   * asked. It fails with the data still there. Once that is gone it says what couldn't be removed, or null.
+   */
+  erase: (secondPlaceToo: boolean) => Promise<string | null>;
   /** Which tools this computer has. */
   tools: () => Promise<{ git: boolean; claudeCode: boolean }>;
   /** Asks the person for folders in the computer's own window. Empty when they close it. */
