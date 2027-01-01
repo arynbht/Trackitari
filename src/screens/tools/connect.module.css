@@ -1,0 +1,19 @@
+.name {
+  overflow-wrap: anywhere;
+}
+
+.wrong {
+  color: var(--late);
+}
+
+.where {
+  display: grid;
+  gap: 6px;
+  margin-block: 16px;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.question {
+  margin-bottom: 4px;
+}
