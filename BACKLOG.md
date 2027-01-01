@@ -69,3 +69,7 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2027-01-01 T-0120 reads a calendar before keeping it, but the `webcal:` to `https:` step (`calendarAddress` in `src/data/tools.ts`) is private, so a `webcal:` address reaches `native.calendar` as typed; export it or have the reader accept `webcal:`. · seen on T-0115
 - 2027-01-01 src/data/drafts.ts: `removeLine` and `saveLine` don't check the discount, so taking a line off a discounted draft can leave its total below zero until the discount is lowered. · seen on T-0105
 - 2027-01-01 src/domain/time.ts: `formatDate` has no "January 14" style, so `invoice-sheet.tsx` formats that one itself. · seen on T-0105
+- 2027-01-01 A failed or recovered read doesn't make screens read again (A5: only for something new), so an open Tools page keeps the old `problem` and `read_at` until it is opened again. · seen on T-0116
+- 2027-01-01 Reads go one at a time and `fillDay` has no time limit on `native.commits`, `sessions` or `calendar`, so one that never answers stops all later reads until the app restarts; the Rust commands need their own limits. · seen on T-0116
+- 2027-01-01 A Claude Code read that fails is shown nowhere but the console. · seen on T-0116
+- 2027-01-01 T-0106 should make the PDF before it gives the invoice its number: a letter the font can't draw is refused by `invoicePdf`, and an invoice numbered first would be locked with no file. · seen on T-0107
