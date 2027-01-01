@@ -1,0 +1,31 @@
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  gap: 0 22px;
+  white-space: nowrap;
+}
+
+.links a {
+  padding: 8px 0;
+  color: var(--pale);
+  text-decoration: none;
+}
+
+.links a[aria-current] {
+  box-shadow: 0 2px var(--sun);
+  color: #fff;
+  font-weight: 650;
+}
+
+@media (hover: hover) {
+  .links a:hover {
+    color: #fff;
+  }
+}
+
+@media (max-width: 760px) {
+  .links a {
+    padding: 11px 0;
+  }
+}

@@ -37,7 +37,7 @@ function PdfStep({ sheet: { id, number, state } }: { sheet: InvoiceSheet }) {
       <h2>Save it as a PDF</h2>
       <p>
         {draft
-          ? `It gets number ${number} and today’s date, and its hours count as billed.`
+          ? `It gets number ${number} and today’s date, and everything on it counts as billed.`
           : `It has number ${number}. Saving it again gives you the same invoice.`}
       </p>
       <Button
@@ -148,7 +148,7 @@ function CancelInvoice({ sheet: { id, number } }: { sheet: InvoiceSheet }) {
         Cancel this invoice
       </Button>
       <Dialog open={asking} onClose={close} title={`Cancel invoice ${number}?`}>
-        <p>Its hours can be billed again, and number {number} stays used.</p>
+        <p>Its hours and expenses can be billed again, and number {number} stays used.</p>
         <Problem>{error}</Problem>
         <PartActs>
           <Button look="main" disabled={busy} onClick={() => run(() => cancel(id), close)}>

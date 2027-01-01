@@ -121,6 +121,13 @@ test("each client with hours to bill has a row with hours, amount and their colo
   expect(bars).toContain(`var(--${harbor.color})`);
 });
 
+test("expenses a client pays back are counted beside the hours", async () => {
+  await show();
+  expect(rowOf("Ready to bill", "Northline Freight").getByText(/hours/).textContent).toMatch(
+    /^\d+:\d\d hours and 2 expenses, \$[\d,.]+$/,
+  );
+});
+
 test("Draft invoice makes the client's draft and opens it", async () => {
   const { native, user } = await show();
   await user.click(rowOf("Ready to bill", "Harbor Dental").getByRole("button", { name: "Draft invoice" }));

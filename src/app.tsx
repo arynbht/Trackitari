@@ -9,6 +9,7 @@ import { ClientScreen } from "./screens/clients/client-screen";
 import { ClientsScreen } from "./screens/clients/clients-screen";
 import { FindBox } from "./screens/find/find-box";
 import { NewMenu } from "./screens/find/new-menu";
+import { ExpensesScreen } from "./screens/money/expenses/expenses-screen";
 import { InvoiceScreen } from "./screens/money/invoice-screen";
 import { MoneyScreen } from "./screens/money/money-screen";
 import { TimeScreen } from "./screens/time/time-screen";
@@ -38,8 +39,9 @@ const SCREENS: Record<string, (route: Route) => ReactNode> = {
     const id = path.split("/")[2] ?? "";
     return <ProjectScreen key={id} id={id} />;
   },
-  money: ({ path }) => {
+  money: ({ path, params }) => {
     const id = path.split("/")[2];
+    if (id === "expenses") return <ExpensesScreen params={params} />;
     return id ? <InvoiceScreen key={id} id={id} /> : <MoneyScreen />;
   },
   settings: ({ path }) => {
