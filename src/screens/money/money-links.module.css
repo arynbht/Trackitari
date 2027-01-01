@@ -1,0 +1,38 @@
+.links {
+  display: flex;
+  flex-shrink: 0;
+  gap: 22px;
+  white-space: nowrap;
+}
+
+.links a {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--pale);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+.links a[aria-current] {
+  color: #fff;
+  font-weight: 650;
+  border-color: var(--sun);
+}
+
+@media (hover: hover) {
+  .links a:not([aria-current]):hover {
+    color: #fff;
+  }
+}
+
+@media (max-width: 760px) {
+  .links {
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .links a {
+    min-height: 44px;
+  }
+}

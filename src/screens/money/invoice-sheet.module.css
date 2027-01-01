@@ -213,6 +213,12 @@
   font-size: 13px;
 }
 
+/* Under a form, what saving it will change. */
+.after {
+  margin-top: 14px;
+  color: var(--sub);
+}
+
 .gone {
   padding: 0 var(--gutter);
 }

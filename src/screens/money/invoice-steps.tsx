@@ -1,90 +1,57 @@
 import { useState } from "react";
-import type { InvoiceSheet, SheetPayment } from "@/data/invoice-sheet";
+import type { InvoiceSheet } from "@/data/invoice-sheet";
+import type { ToRemind } from "@/data/reminders";
 import { formatMoney } from "@/domain/money";
+import { howItCame } from "@/domain/paid-by";
 import { formatDate } from "@/domain/time";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
+import { Link } from "@/ui/link";
 import { Problem } from "@/ui/notice";
 import { PartActs } from "@/ui/part";
 import { useAction } from "@/ui/use-action";
-import { cancel, savePdf, takeOffPayment, writeEmail } from "./invoice-actions";
+import { CreditDialog, leftToCredit } from "./credit-dialog";
+import { cancel, savePdf, takeOffGivenBack, takeOffPayment, writeEmail } from "./invoice-actions";
+import sheetStyles from "./invoice-sheet.module.css";
 import s from "./invoice-steps.module.css";
-import { PaymentDialog } from "./payment-dialog";
+import { GiveBackDialog, PaymentDialog } from "./payment-dialog";
+import { writeReminder } from "./reminder-actions";
+import { lastWritten, owesWords, writeLabel } from "./reminder-words";
+import { EmailStep, SavePdf } from "./sheet-steps";
 
-type Props = { sheet: InvoiceSheet; email: string; writtenOn: string | null; today: string };
+type Props = {
+  sheet: InvoiceSheet;
+  email: string;
+  writtenOn: string | null;
+  /** When it is nearly due or late. */
+  remind: ToRemind | null;
+  today: string;
+};
 
 /** What is done with an invoice, in the order it is done. A canceled one has nothing left to do. */
-export function InvoiceSteps({ sheet, email, writtenOn, today }: Props) {
-  if (sheet.state === "canceled") return null;
+export function InvoiceSteps({ sheet, email, writtenOn, remind, today }: Props) {
+  const { id, printedNumber, state } = sheet;
+  if (state === "canceled") return null;
+  const draft = state === "draft";
   return (
     <>
       <ol className={s.steps}>
-        <PdfStep sheet={sheet} />
-        <EmailStep sheet={sheet} email={email} writtenOn={writtenOn} />
+        <SavePdf save={() => savePdf(id)} first={draft}>
+          {draft
+            ? `It gets number ${printedNumber} and today’s date, and its hours count as billed.`
+            : `It has number ${printedNumber}. Saving it again gives you the same invoice.`}
+        </SavePdf>
+        <EmailStep
+          clientName={sheet.to.name}
+          email={email}
+          writtenOn={writtenOn}
+          write={draft ? null : () => writeEmail({ sheet, email })}
+        />
         <MoneyStep sheet={sheet} today={today} />
+        {remind ? <RemindStep invoice={remind} today={today} /> : null}
       </ol>
-      {sheet.state !== "draft" && sheet.payments.length === 0 ? <CancelInvoice sheet={sheet} /> : null}
+      {draft ? null : <TakeOff sheet={sheet} />}
     </>
-  );
-}
-
-function PdfStep({ sheet: { id, number, state } }: { sheet: InvoiceSheet }) {
-  const [savedTo, setSavedTo] = useState<string | null>(null);
-  const { run, busy, error } = useAction();
-  const draft = state === "draft";
-  return (
-    <li>
-      <h2>Save it as a PDF</h2>
-      <p>
-        {draft
-          ? `It gets number ${number} and today’s date, and its hours count as billed.`
-          : `It has number ${number}. Saving it again gives you the same invoice.`}
-      </p>
-      <Button
-        look={draft ? "main" : "second"}
-        disabled={busy}
-        onClick={() => {
-          setSavedTo(null);
-          run(() => savePdf(id), setSavedTo);
-        }}
-      >
-        Save the PDF
-      </Button>
-      <p role="status">{savedTo ? `Saved to ${savedTo}` : null}</p>
-      <Problem>{error}</Problem>
-    </li>
-  );
-}
-
-function EmailStep({ sheet, email, writtenOn }: Omit<Props, "today">) {
-  const [opened, setOpened] = useState(false);
-  const { run, busy, error } = useAction();
-  return (
-    <li>
-      <h2>Email it</h2>
-      <p>Your own email opens with the words written. You add the PDF and press send.</p>
-      {sheet.state === "draft" ? (
-        <p>Save the PDF first, so the email can name its number.</p>
-      ) : (
-        <>
-          {email ? null : <p>{sheet.to.name} has no email address here, so fill in To yourself.</p>}
-          <Button
-            disabled={busy}
-            onClick={() =>
-              run(
-                () => writeEmail({ sheet, email }),
-                () => setOpened(true),
-              )
-            }
-          >
-            Write the email
-          </Button>
-          <p role="status">{opened ? "Add the PDF to it before you send it." : null}</p>
-          {writtenOn ? <p>You last wrote it on {formatDate(writtenOn, "full")}.</p> : null}
-          <Problem>{error}</Problem>
-        </>
-      )}
-    </li>
   );
 }
 
@@ -93,39 +60,56 @@ const MONEY_SAYS: Record<InvoiceSheet["state"], string> = {
   due: "Look in your bank account, then say so here.",
   late: "Look in your bank account, then say so here.",
   paid: "All of it has arrived.",
+  credited: "All of it is credited, so nothing is owed.",
   canceled: "",
 };
 
+function moneySays({ state, balanceCents, currency, to }: InvoiceSheet): string {
+  if (balanceCents >= 0) return MONEY_SAYS[state];
+  const over = formatMoney(-balanceCents, currency);
+  return `${to.name} has paid ${over} more than they owe. Send it back from your own bank, then write it down here.`;
+}
+
 function MoneyStep({ sheet, today }: { sheet: InvoiceSheet; today: string }) {
-  const [paying, setPaying] = useState(false);
-  const { state, payments } = sheet;
+  const [asking, setAsking] = useState<"came" | "went" | null>(null);
+  const { state, balanceCents } = sheet;
+  const dialog = { sheet, today, onClose: () => setAsking(null) };
   return (
     <li>
       <h2>When the money arrives</h2>
-      <p>{MONEY_SAYS[state]}</p>
-      <Payments sheet={sheet} payments={payments} />
-      {state === "due" || state === "late" ? <Button onClick={() => setPaying(true)}>Mark it paid</Button> : null}
-      <PaymentDialog sheet={sheet} today={today} open={paying} onClose={() => setPaying(false)} />
+      <p>{moneySays(sheet)}</p>
+      <Payments sheet={sheet} />
+      {state === "due" || state === "late" ? <Button onClick={() => setAsking("came")}>Mark it paid</Button> : null}
+      {balanceCents < 0 ? <Button onClick={() => setAsking("went")}>Write down money given back</Button> : null}
+      <PaymentDialog {...dialog} open={asking === "came"} />
+      <GiveBackDialog {...dialog} open={asking === "went"} />
     </li>
   );
 }
 
-function Payments({ sheet, payments }: { sheet: InvoiceSheet; payments: SheetPayment[] }) {
+function Payments({ sheet: { id: invoiceId, currency, payments } }: { sheet: InvoiceSheet }) {
   const { run, busy, error } = useAction();
   if (!payments.length) return null;
   return (
     <>
       <ul className={s.payments}>
-        {payments.map(({ id, amountCents, receivedOn }) => {
-          const what = `${formatMoney(amountCents, sheet.currency)} on ${formatDate(receivedOn, "full")}`;
+        {payments.map((payment) => {
+          const { id, amountCents, receivedOn } = payment;
+          const back = amountCents < 0;
+          const sum = formatMoney(Math.abs(amountCents), currency);
+          const what = `${sum}${back ? " given back" : ""} on ${formatDate(receivedOn, "full")}`;
+          const takeOff = back ? takeOffGivenBack : takeOffPayment;
           return (
             <li key={id}>
-              <span>{what}</span>
+              <span>
+                {what}
+                <small>{howItCame(payment)}</small>
+              </span>
               <Button
                 look="text"
                 aria-label={`Take it off: ${what}`}
                 disabled={busy}
-                onClick={() => run(() => takeOffPayment({ invoiceId: sheet.id, paymentId: id }))}
+                onClick={() => run(() => takeOff({ invoiceId, paymentId: id }))}
               >
                 Take it off
               </Button>
@@ -138,7 +122,45 @@ function Payments({ sheet, payments }: { sheet: InvoiceSheet; payments: SheetPay
   );
 }
 
-function CancelInvoice({ sheet: { id, number } }: { sheet: InvoiceSheet }) {
+function RemindStep({ invoice, today }: { invoice: ToRemind; today: string }) {
+  const { run, busy, error } = useAction();
+  return (
+    <li>
+      <h2>Remind them</h2>
+      <p>
+        {owesWords(invoice, today)} {lastWritten(invoice) ?? "Your own email opens with friendly words."}
+      </p>
+      <Button disabled={busy} onClick={() => run(() => writeReminder(invoice, today))}>
+        {writeLabel(invoice)}
+      </Button>
+      <Problem>{error}</Problem>
+    </li>
+  );
+}
+
+/** Canceling is for an invoice nobody has paid. A credit is for all the others, or for a part. */
+function TakeOff({ sheet }: { sheet: InvoiceSheet }) {
+  const [crediting, setCrediting] = useState(false);
+  const { payments, credits, currency } = sheet;
+  return (
+    <>
+      {credits.map((credit) => (
+        <Link key={credit.id} href={`/money/credits/${credit.id}`} className={sheetStyles.back}>
+          Credit {credit.printedNumber}, {formatMoney(credit.totalCents, currency)}
+        </Link>
+      ))}
+      {leftToCredit(sheet) > 0 ? (
+        <Button look="text" onClick={() => setCrediting(true)}>
+          Credit this invoice
+        </Button>
+      ) : null}
+      <CreditDialog sheet={sheet} open={crediting} onClose={() => setCrediting(false)} />
+      {payments.length + credits.length === 0 ? <CancelInvoice sheet={sheet} /> : null}
+    </>
+  );
+}
+
+function CancelInvoice({ sheet: { id, printedNumber: number } }: { sheet: InvoiceSheet }) {
   const [asking, setAsking] = useState(false);
   const { run, busy, error } = useAction();
   const close = () => setAsking(false);

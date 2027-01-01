@@ -22,18 +22,19 @@ export function lateBy(dueDate: string, today: string): string {
 export const dueOn = (dueDate: string, today: string): string =>
   dueDate === today ? "Due today" : `Due ${formatDate(dueDate)}`;
 
+type Standing = Pick<InvoiceRow, "state" | "dueDate" | "paidOn" | "balanceCents" | "currency">;
+
 /** Where an invoice stands, in a few words. */
-export function standing(
-  { state, dueDate, paidOn }: Pick<InvoiceRow, "state" | "dueDate" | "paidOn">,
-  today: string,
-): string {
+export function standing({ state, dueDate, paidOn, balanceCents, currency }: Standing, today: string): string {
   if (state === "draft") return "Not sent yet";
   if (state === "canceled") return "Canceled";
+  if (balanceCents < 0) return `${formatMoney(-balanceCents, currency)} to give back`;
+  if (state === "credited") return "Credited";
   if (state === "paid") return paidOn ? `Paid ${formatDate(paidOn)}` : "Paid";
   return state === "late" ? lateBy(dueDate ?? today, today) : dueOn(dueDate ?? today, today);
 }
 
-export const invoiceName = (number: number | null): string => (number === null ? "Draft" : String(number));
+export const invoiceName = (printed: string | null): string => printed ?? "Draft";
 
 export const draftLabel = (hasDraft: boolean): string => (hasDraft ? "Open the draft" : "Draft invoice");
 

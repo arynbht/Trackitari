@@ -42,3 +42,14 @@
 .payments span {
   font-weight: 600;
 }
+
+.payments small {
+  display: block;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.payments small:empty {
+  display: none;
+}

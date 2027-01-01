@@ -10,10 +10,12 @@ import { go } from "@/ui/route";
 import { Unread } from "@/ui/unread";
 import { useAction } from "@/ui/use-action";
 import { DuePicture } from "./due-picture";
-import { InvoiceRows } from "./invoice-rows";
+import { CreditRows, InvoiceRows } from "./invoice-rows";
 import { draftHours, draftPrice, loadMoney, owedIn } from "./money-actions";
+import { MoneyLinks } from "./money-links";
 import { draftLabel, headline, hoursToBill, LOG_TIME, noInvoices, NOTHING_TO_BILL, priceToBill } from "./money-words";
 import s from "./money.module.css";
+import { WorthALook } from "./worth-a-look";
 
 type Money = Awaited<ReturnType<typeof loadMoney>>;
 
@@ -24,10 +26,11 @@ export function MoneyScreen() {
   const canDraft = data.hours.length + data.prices.length > 0;
   return (
     <main>
-      <PageTop here="/money" title={title} attention={attention}>
+      <PageTop here="/money" title={title} attention={attention} action={<MoneyLinks here="/money" />}>
         {data.unpaid.length ? <DuePicture unpaid={data.unpaid} today={data.today} /> : null}
       </PageTop>
       <Problem>{problem}</Problem>
+      <WorthALook />
       <Part title="Ready to bill">
         <ReadyToBill money={data} />
       </Part>
@@ -48,6 +51,11 @@ export function MoneyScreen() {
           </Empty>
         )}
       </Part>
+      {data.credits.length ? (
+        <Part title="Credits" why="What was taken off invoices that were sent.">
+          <CreditRows credits={data.credits} />
+        </Part>
+      ) : null}
     </main>
   );
 }

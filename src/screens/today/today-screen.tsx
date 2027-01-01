@@ -3,6 +3,7 @@ import { z } from "zod";
 import { daysOf } from "@/data/days";
 import type { Tx } from "@/data/db";
 import type { Me } from "@/data/me";
+import { whatWaits } from "@/data/reminders";
 import { setupGuide } from "@/data/setup-guide";
 import { openProjects, timerFromAnotherDay } from "@/data/time";
 import { unbilledByClient } from "@/data/unbilled";
@@ -19,6 +20,7 @@ import { QuickAdd } from "./quick-add";
 import { SetupGuide } from "./setup-guide";
 import styles from "./today.module.css";
 import { UnbilledList } from "./unbilled";
+import { Waits } from "./waits";
 import { WeekStrip } from "./week-strip";
 
 async function load(tx: Tx, me: Me, now: Date, asked: string | null) {
@@ -37,6 +39,7 @@ async function load(tx: Tx, me: Me, now: Date, asked: string | null) {
     unbilled: await unbilledByClient(tx),
     overnight: await timerFromAnotherDay(tx, today),
     guide: await setupGuide(tx),
+    waiting: await whatWaits(tx, me, now),
   };
 }
 
@@ -44,7 +47,7 @@ export function TodayScreen({ params }: { params: URLSearchParams }) {
   const asked = params.get("day");
   const { data, problem } = useLoad(useCallback((tx: Tx, me: Me, now: Date) => load(tx, me, now, asked), [asked]));
   if (!data) return <Unread here="/today" problem={problem} />;
-  const { today, shown, monday, currency, nowMinute, days, projects, unbilled, overnight, guide } = data;
+  const { today, shown, monday, currency, nowMinute, days, projects, unbilled, overnight, guide, waiting } = data;
 
   const day = days.find((d) => d.date === shown) ?? { date: shown, blocks: [], commits: [] };
   const topRateCents = Math.max(0, ...days.flatMap((d) => d.blocks.map((b) => b.rateCents)));
@@ -75,6 +78,7 @@ export function TodayScreen({ params }: { params: URLSearchParams }) {
         nowMinute={nowMinute}
         ticking={!app().sample}
       />
+      {shown === today ? <Waits waiting={waiting} today={today} currency={currency} /> : null}
       <div className={styles.low}>
         <section>
           <h2 className={styles.heading}>
