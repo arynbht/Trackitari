@@ -31,6 +31,8 @@ export type NumberedLine = Work & {
 const projectOfLine = sql`case when ${invoiceLines.expenseId} is not null
   then (select e.project_id from expenses e where e.id = ${invoiceLines.expenseId})
   else coalesce(${timeEntries.projectId}, ${invoiceLines.priceOf}, (
+    select e.project_id from estimates e join estimate_lines l on l.estimate_id = e.id
+    where l.id = ${invoiceLines.estimateLineId}), (
     select p.id from projects p where p.client_id = ${invoices.clientId} and p.name = ${invoiceLines.heading})) end`;
 
 /** The lines of invoices that count, in the currency the person uses. */

@@ -43,10 +43,13 @@ export type EstimatePage = Awaited<ReturnType<ReturnType<typeof loadEstimatePage
 const description = z.string().trim().min(1, "Say what each line is for.").max(2000, "That is too long.");
 const cents = z.number().int().max(1_000_000_000, "That amount is too large.");
 
+const optional = z.boolean().default(false);
+const minutes = z.number().int().min(1).max(600_000);
+
 const line = z.union(
   [
-    z.object({ description, minutes: z.number().int().min(1).max(600_000), rateCents: cents.min(0) }),
-    z.object({ description, amountCents: cents.min(1) }),
+    z.object({ description, optional, minutes, toMinutes: minutes.nullable().default(null), rateCents: cents.min(0) }),
+    z.object({ description, optional, amountCents: cents.min(1), toAmountCents: cents.nullable().default(null) }),
   ],
   "A line needs a description, and hours with a rate or an amount.",
 );
@@ -57,6 +60,7 @@ const typed = z.object({
   title: z.string().trim().min(1, "Give the estimate a title.").max(160, "That title is too long."),
   validUntil: z.iso.date("Choose a day, or leave it empty.").nullable(),
   note: z.string().trim().max(2000, "That note is too long."),
+  taxBasisPoints: z.number().int().min(0).max(10_000).default(0),
   lines: z.array(line),
 });
 
@@ -81,8 +85,14 @@ export async function writeEstimateEmail(sheet: EstimateSheet, email: string): P
   return opened.ok ? noteWritten(sheet.id) : opened;
 }
 
-const said = z.object({ id: z.string(), answer: z.enum(["accepted", "declined"]).nullable() });
-export const answer = action(said, (tx, _me, input, now) => estimates.answerEstimate(tx, input.id, input.answer, now));
+const said = z.object({
+  id: z.string(),
+  answer: z.enum(["accepted", "declined"]).nullable(),
+  agreed: z.record(z.string(), z.number().int()).default({}),
+});
+export const answer = action(said, (tx, _me, { id, answer, agreed }, now) =>
+  estimates.answerEstimate(tx, id, answer, now, agreed),
+);
 
 export const removeEstimate = action(z.string(), (tx, _me, id) => estimates.deleteEstimate(tx, id));
 

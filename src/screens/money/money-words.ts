@@ -41,10 +41,13 @@ export const draftLabel = (hasDraft: boolean): string => (hasDraft ? "Open the d
 
 const LIST = new Intl.ListFormat("en-US");
 
+type ToBill = Pick<Unbilled, "minutes" | "agreed" | "expenses" | "repeats">;
+
 /** "3:15 hours, 2 expenses, and 1 repeating bill, " */
-export function workToBill({ minutes, expenses, repeats }: Pick<Unbilled, "minutes" | "expenses" | "repeats">): string {
+export function workToBill({ minutes, agreed, expenses, repeats }: ToBill): string {
   const parts = [
     minutes ? `${formatMinutes(minutes)} hours` : "",
+    agreed ? `${agreed} fixed ${agreed === 1 ? "amount" : "amounts"}` : "",
     expenses ? `${expenses} ${expenses === 1 ? "expense" : "expenses"}` : "",
     repeats ? `${repeats} repeating ${repeats === 1 ? "bill" : "bills"}` : "",
   ];

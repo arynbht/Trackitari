@@ -13,18 +13,14 @@ const KINDS = [
   ["remindNoTime", "A working day with no time logged"],
 ] as const;
 
-const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-
-type Chosen = Pick<Settings, (typeof KINDS)[number][0] | "workDays">;
+type Chosen = Pick<Settings, (typeof KINDS)[number][0]>;
 
 /** What the app may remind the person of. "Saved" lasts until something changes. */
 export function RemindPart({ settings }: { settings: Settings }) {
-  const { remindInvoices, remindMonthEnd, remindNoTime, workDays } = settings;
-  const [chosen, setChosen] = useState<Chosen>({ remindInvoices, remindMonthEnd, remindNoTime, workDays });
+  const { remindInvoices, remindMonthEnd, remindNoTime } = settings;
+  const [chosen, setChosen] = useState<Chosen>({ remindInvoices, remindMonthEnd, remindNoTime });
   const [saved, setSaved] = useState<Chosen | null>(null);
   const { run, busy, error } = useAction();
-  const toggleDay = (day: string, works: boolean) =>
-    setChosen({ ...chosen, workDays: works ? chosen.workDays + day : chosen.workDays.replace(day, "") });
   return (
     <Part title="Reminders" why="They show on Today and Money. Nothing is sent by itself.">
       <form
@@ -47,21 +43,6 @@ export function RemindPart({ settings }: { settings: Settings }) {
             />
           ))}
         </fieldset>
-        {chosen.remindNoTime ? (
-          <fieldset className={styles.checks}>
-            <legend>Days you work</legend>
-            <div className={styles.days}>
-              {DAYS.map((label, i) => (
-                <Check
-                  key={label}
-                  label={label}
-                  checked={chosen.workDays.includes(String(i + 1))}
-                  onChange={(works) => toggleDay(String(i + 1), works)}
-                />
-              ))}
-            </div>
-          </fieldset>
-        ) : null}
         <Problem>{error}</Problem>
         <PartActs>
           <Button type="submit" disabled={busy}>

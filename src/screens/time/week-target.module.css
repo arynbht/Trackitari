@@ -1,0 +1,31 @@
+.target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 18px;
+  padding: 6px 0;
+}
+
+.target > p {
+  text-wrap: pretty;
+}
+
+.why {
+  margin-bottom: 8px;
+  color: var(--sub);
+}
+
+.day {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.day input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--solid);
+}

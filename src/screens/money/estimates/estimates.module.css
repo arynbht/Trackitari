@@ -53,7 +53,7 @@
 .row {
   display: grid;
   flex: 1;
-  grid-template-columns: 14px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) 104px;
+  grid-template-columns: 14px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) 150px;
   gap: 14px;
   align-items: center;
   min-height: 48px;
@@ -128,7 +128,7 @@
 
 .line {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 100px 120px 104px auto;
+  grid-template-columns: minmax(0, 1fr) 100px 110px 140px auto;
   gap: 12px;
   align-items: start;
   padding: 12px 0;
@@ -143,8 +143,9 @@
 .sum,
 .remove {
   align-self: start;
+  align-content: center;
+  min-height: 44px;
   margin-top: 25px;
-  line-height: 44px;
 }
 
 .sum {
@@ -152,13 +153,97 @@
   text-align: right;
 }
 
-.total {
+.sums {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 420px);
+  gap: 16px;
+  justify-content: space-between;
+  align-items: start;
+  padding-top: 12px;
+  border-top: 2px solid var(--ink);
+}
+
+.sums dl > div,
+.agreed > div {
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  padding-top: 12px;
-  border-top: 2px solid var(--ink);
+  padding: 2px 0;
+}
+
+.sums dt,
+.agreed dt {
+  color: var(--sub);
+}
+
+.sums dd,
+.agreed dd {
+  text-align: right;
+}
+
+.sums .total {
   font-size: 17px;
+}
+
+.total dt,
+.total dd {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.agreed {
+  justify-self: stretch;
+}
+
+.agreed dd {
+  flex: none;
+  font-weight: 600;
+}
+
+.optional {
+  display: flex;
+  align-items: center;
+  grid-column: 1 / -1;
+  gap: 10px;
+  justify-self: start;
+  min-height: 24px;
+}
+
+.optional input,
+.take input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--solid);
+}
+
+.agreeing > li {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid var(--edge);
+}
+
+.take {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.take span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.take b {
+  font-weight: 650;
+  text-align: right;
+}
+
+.comesTo {
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
 }
 
 .actions {
@@ -190,6 +275,28 @@
 
 .words span:nth-child(n + 2) {
   text-align: right;
+}
+
+.words[data-ranged] li {
+  grid-template-columns: minmax(0, 1fr) 196px 138px;
+}
+
+.ranged {
+  width: min(400px, 100%);
+}
+
+.apart {
+  margin-top: 26px;
+}
+
+.apart h3 {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.apart .words {
+  margin-top: 10px;
+  border-top-width: 1px;
 }
 
 .holds {
@@ -248,6 +355,14 @@
     grid-column: 1 / -1;
   }
 
+  .sums {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .optional {
+    min-height: 44px;
+  }
+
   .sum,
   .remove {
     margin-top: 0;
@@ -263,7 +378,8 @@
     justify-self: end;
   }
 
-  .words li {
+  .words li,
+  .words[data-ranged] li {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0 12px;
     padding: 9px 0;

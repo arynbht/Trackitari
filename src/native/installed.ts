@@ -18,6 +18,9 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 const inSeconds = (moment: Date) => Math.floor(moment.getTime() / 1000);
 const inMilliseconds = <T extends { at: number }>(rows: T[]): T[] => rows.map((row) => ({ ...row, at: row.at * 1000 }));
 
+/** A file goes to Rust as text, so a large one goes a piece at a time. */
+const PIECE = 1_000_000;
+
 const on = <T>(event: string, work: (said: T) => void) => {
   const stop = listen<T>(event, ({ payload }) => work(payload));
   return () => void stop.then((off) => off());
@@ -47,6 +50,7 @@ export async function openInstalled(): Promise<Native> {
     },
     restore: (name) => call("backup_restore", { name }),
     openBackups: () => call("backup_open"),
+    erase: (secondToo) => call("data_erase", { secondToo }),
     tools: () => call("tools_found"),
     async chooseFolders(title, many) {
       const chosen = await open({ title, directory: true, multiple: many });
@@ -59,7 +63,13 @@ export async function openInstalled(): Promise<Native> {
     commits: async (path, since) => inMilliseconds(await call("folder_commits", { path, since: inSeconds(since) })),
     sessions: async (since) => inMilliseconds(await call("sessions_read", { since: inSeconds(since) })),
     calendar: (address) => call("calendar_read", { address }),
-    saveFile: (name, bytes) => call("file_save", { name, bytes: [...bytes] }),
+    async saveFile(name, bytes) {
+      const path = await call<string>("file_save", { name, bytes: [...bytes.subarray(0, PIECE)] });
+      for (let at = PIECE; at < bytes.length; at += PIECE) {
+        await call("file_add", { path, bytes: [...bytes.subarray(at, at + PIECE)] });
+      }
+      return path;
+    },
     openLink: (address) =>
       openUrl(address).catch(() => {
         // Not what went wrong: it quotes the address, and an email's has the client and the whole message in it.

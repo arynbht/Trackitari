@@ -48,6 +48,8 @@ export const invoiceLines = sqliteTable("invoice_lines", {
   priceOf: text("price_of"),
   expenseId: text("expense_id"),
   repeatingRunId: text("repeating_run_id"),
+  /** The fixed amount of an estimate that it bills, beside the hours of its project. */
+  estimateLineId: text("estimate_line_id"),
 });
 
 export const payments = sqliteTable("payments", {
@@ -196,6 +198,7 @@ export const estimates = sqliteTable("estimates", {
   title: text().notNull(),
   currency: text().notNull(),
   validUntil: text("valid_until"),
+  taxBasisPoints: integer("tax_basis_points").notNull().default(0),
   note: text().notNull().default(""),
   issueDate: text("issue_date"),
   fromName: text("from_name").notNull().default(""),
@@ -218,7 +221,50 @@ export const estimateLines = sqliteTable("estimate_lines", {
   estimateId: text("estimate_id").notNull(),
   position: integer().notNull(),
   description: text().notNull(),
+  /** The client may take it or leave it. */
+  optional: flag("optional").notNull().default(false),
+  /** The low end when there is a high one. */
   minutes: integer(),
+  toMinutes: integer("to_minutes"),
   rateCents: integer("rate_cents"),
   amountCents: integer("amount_cents").notNull(),
+  toAmountCents: integer("to_amount_cents"),
 });
+
+/** What the client said yes to: a row for every line but the choices they left. */
+export const estimateAgreed = sqliteTable("estimate_agreed", {
+  lineId: text("line_id").primaryKey().notNull(),
+  minutes: integer(),
+  amountCents: integer("amount_cents").notNull(),
+  byHand: flag("by_hand").notNull().default(false),
+});
+
+/** What each estimate adds up to, in all but the optional lines. `net` is before tax, and `to` is the high end. */
+export const estimateTotals = sqliteView("estimate_totals", {
+  estimateId: text("estimate_id").notNull(),
+  minutes: integer().notNull(),
+  toMinutes: integer("to_minutes").notNull(),
+  netCents: integer("net_cents").notNull(),
+  netToCents: integer("net_to_cents").notNull(),
+  taxCents: integer("tax_cents").notNull(),
+  taxToCents: integer("tax_to_cents").notNull(),
+  totalCents: integer("total_cents").notNull(),
+  totalToCents: integer("total_to_cents").notNull(),
+  /** These are null until there is a yes. */
+  agreedMinutes: integer("agreed_minutes"),
+  agreedNetCents: integer("agreed_net_cents"),
+  agreedTaxCents: integer("agreed_tax_cents"),
+  agreedTotalCents: integer("agreed_total_cents"),
+}).existing();
+
+/** The fixed amounts agreed beside hours that are on no invoice with a number. */
+export const agreedToBill = sqliteView("agreed_to_bill", {
+  lineId: text("line_id").notNull(),
+  projectId: text("project_id").notNull(),
+  clientId: text("client_id").notNull(),
+  projectName: text("project_name").notNull(),
+  answeredAt: moment("answered_at").notNull(),
+  position: integer().notNull(),
+  description: text().notNull(),
+  amountCents: integer("amount_cents").notNull(),
+}).existing();

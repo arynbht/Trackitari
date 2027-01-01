@@ -117,6 +117,13 @@ fn backup_restore(data: State<'_, Data>, name: String) -> Result<(), String> {
     backup::restore(&db, &file, &name)
 }
 
+/// Erases the data and its copies. Says what couldn't be removed once the data was gone.
+#[tauri::command(async)]
+fn data_erase(data: State<'_, Data>, second_too: bool) -> Result<Option<String>, String> {
+    let (db, file) = data.open()?;
+    backup::erase(&db, &file, second_too)
+}
+
 #[tauri::command(async)]
 fn backup_open(app: AppHandle, data: State<'_, Data>) -> Result<(), String> {
     let folder = backup::folder(&data.open()?.1)?;
@@ -254,10 +261,36 @@ fn save_beside(folder: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, Strin
     Err("There are too many files by that name in Downloads.".into())
 }
 
+fn downloads(app: &AppHandle) -> Result<PathBuf, String> {
+    own_folder(app, app.path().download_dir(), "Downloads")
+}
+
+/// Adds to the end of a file in this folder and in no other. Half a file is worse than none, so one that
+/// can't be finished is removed.
+fn add_to(folder: &Path, path: &Path, bytes: &[u8]) -> Result<(), String> {
+    if path.parent() != Some(folder) {
+        return Err("That file isn't in Downloads.".into());
+    }
+    std::fs::File::options()
+        .append(true)
+        .open(path)
+        .and_then(|mut file| file.write_all(bytes))
+        .map_err(|e| {
+            let _ = std::fs::remove_file(path);
+            format!("The file didn't save: {e}.")
+        })
+}
+
+/// The next piece of a large file that `file_save` began.
+#[tauri::command(async)]
+fn file_add(app: AppHandle, path: PathBuf, bytes: Vec<u8>) -> Result<(), String> {
+    add_to(&downloads(&app)?, &path, &bytes)
+}
+
 /// Saves a file the app made or kept into Downloads, and returns where it went.
 #[tauri::command(async)]
 fn file_save(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<String, String> {
-    let folder = own_folder(&app, app.path().download_dir(), "Downloads")?;
+    let folder = downloads(&app)?;
     std::fs::create_dir_all(&folder).map_err(|e| format!("The file didn't save: {e}."))?;
     Ok(save_beside(&folder, &name, &bytes)?.display().to_string())
 }
@@ -419,12 +452,14 @@ pub fn run() {
             backup_now,
             backup_restore,
             backup_open,
+            data_erase,
             tools_found,
             folder_look,
             folder_commits,
             sessions_read,
             calendar_read,
-            file_save
+            file_save,
+            file_add
         ])
         .build(tauri::generate_context!());
     match built {
@@ -504,6 +539,18 @@ mod tests {
             Err("Too slow.".into())
         );
         drop(let_go);
+    }
+
+    #[test]
+    fn a_large_file_is_added_to_in_its_own_folder_only() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("All.zip");
+        std::fs::write(&path, "one").unwrap();
+        add_to(folder.path(), &path, b", two").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"one, two");
+        assert!(add_to(&folder.path().join("other"), &path, b"no").is_err());
+        assert!(add_to(folder.path(), &folder.path().join("none.zip"), b"no").is_err());
+        assert!(!folder.path().join("none.zip").exists());
     }
 
     #[test]

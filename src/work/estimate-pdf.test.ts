@@ -11,9 +11,12 @@ const FONTS = { regular: font("Regular"), bold: font("Bold") };
 const line = (description: string) => ({
   id: description,
   description,
+  optional: false,
   minutes: 60,
+  toMinutes: null,
   rateCents: 12_000,
   amountCents: 12_000,
+  toAmountCents: null,
 });
 
 const SHEET: EstimateSheet = {
@@ -27,9 +30,11 @@ const SHEET: EstimateSheet = {
   currency: "USD",
   from: { name: "Pike Software", address: "18 Example Street" },
   to: { name: "Marsh Bakery", address: "4 Sample Road" },
+  taxBasisPoints: 0,
   lines: [line("Design"), { ...line("Photos"), minutes: null, rateCents: null, amountCents: 20_000 }],
   totalMinutes: 60,
-  totalCents: 32_000,
+  ...{ netCents: 32_000, netToCents: 32_000, taxCents: 0, taxToCents: 0, totalCents: 32_000, totalToCents: 32_000 },
+  agreed: null,
   note: "Two rounds of changes are included.",
   emailedAt: null,
   answeredAt: null,
@@ -61,6 +66,26 @@ it("prints who it is from and for, each line, the total, the note and how long i
       "This estimate holds until Jan 15, 2027.",
     ]),
   );
+});
+
+it("prints a range at both ends, the tax, and what is optional apart from the total", () => {
+  const range = { ...line("Design"), toMinutes: 120, toAmountCents: 24_000 };
+  const extra = { ...line("Words"), optional: true, minutes: null, rateCents: null, amountCents: 30_000 };
+  const sums = { netCents: 12_000, netToCents: 24_000, taxCents: 990, taxToCents: 1_980 };
+  const totals = { totalCents: 12_990, totalToCents: 25_980 };
+  const words = wordsOn({ ...SHEET, taxBasisPoints: 825, lines: [range, extra], ...sums, ...totals });
+  expect(words).toEqual(
+    expect.arrayContaining([
+      "1:00 to 2:00 at $120",
+      "$120 to $240",
+      "Tax 8.25%",
+      "$9.90 to $19.80",
+      "$129.90 to $259.80",
+    ]),
+  );
+  expect(words.indexOf("Optional")).toBeGreaterThan(words.indexOf("$129.90 to $259.80"));
+  expect(words.slice(words.indexOf("Optional"))).toEqual(expect.arrayContaining(["Words", "$300"]));
+  expect(wordsOn(SHEET)).not.toContain("Subtotal");
 });
 
 it("says nothing about a last day when there is none", () => {

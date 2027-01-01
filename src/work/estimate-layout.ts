@@ -1,6 +1,7 @@
 /** Where everything on an estimate goes on paper, with the same pieces as an invoice. */
-import type { EstimateSheet } from "@/data/estimate-sheet";
-import { formatDate } from "@/domain/time";
+import type { EstimateLine, EstimateSheet } from "@/data/estimate-sheet";
+import { aboutOptional } from "@/domain/estimate-paper";
+import { formatDate, formatMinutes } from "@/domain/time";
 import {
   across,
   amountAt,
@@ -21,18 +22,20 @@ import {
   type Block,
   type Page,
   type Paper,
+  type PaperLine,
   type Pen,
   type WidthOf,
 } from "./invoice-layout";
 
 export function layOutEstimate(sheet: EstimateSheet, tools: { widthOf: WidthOf; paper: Paper }): Page[] {
   const pen = penFor(tools.widthOf, tools.paper, sheet.currency);
-  const lines = sheet.lines.map((line) => ({ ...line, workDate: null }));
+  const asked = sheet.lines.filter((line) => !line.optional);
   const blocks = [
     head(pen, sheet),
     [...across(pen, [column(pen, MARGIN, pen.width, sheet.title, BIG)]), space(10)],
-    ...work(pen, [{ heading: "", amountCents: sheet.totalCents, lines }]),
-    total(pen, sheet),
+    ...linesOn(pen, asked),
+    totals(pen, sheet),
+    ...optional(pen, sheet),
     note(pen, sheet.note),
     holds(pen, sheet),
   ];
@@ -55,14 +58,51 @@ function head(pen: Pen, sheet: EstimateSheet): Block {
   return [...rows, space(20)];
 }
 
-function total(pen: Pen, { totalCents }: EstimateSheet): Block {
-  const width = 260;
+const ends = (pen: Pen, from: number, to: number) =>
+  from === to ? pen.money(from) : `${pen.money(from)} to ${pen.money(to)}`;
+
+/** A range says both ends, of its hours and of its amount. */
+function paperLine(pen: Pen, line: EstimateLine): PaperLine {
+  const { minutes, toMinutes, rateCents, amountCents, toAmountCents } = line;
+  const plain = { ...line, workDate: null };
+  if (toAmountCents === null) return plain;
+  const amount = ends(pen, amountCents, toAmountCents);
+  if (minutes === null || toMinutes === null) return { ...plain, amount };
+  const hours = `${formatMinutes(minutes)} to ${formatMinutes(toMinutes)}`;
+  return { ...plain, amount, detail: `${hours} at ${pen.money(rateCents ?? 0)}` };
+}
+
+const linesOn = (pen: Pen, lines: EstimateLine[]) =>
+  work(pen, [{ heading: "", amountCents: 0, lines: lines.map((line) => paperLine(pen, line)) }]);
+
+const LABEL = 90;
+
+function totals(pen: Pen, sheet: EstimateSheet): Block {
+  const total = ends(pen, sheet.totalCents, sheet.totalToCents);
+  const width = Math.max(260, LABEL + 10 + pen.widthOf(total, BIG.size, BIG.bold));
   const x = pen.right - width;
+  const sum = (label: string, said: string, style = STRONG) =>
+    across(pen, [column(pen, x, LABEL, label, STRONG), amountAt(pen, width - LABEL, said, style)]);
   return [
     space(4),
     rule(x, width),
-    ...across(pen, [column(pen, x, 90, "Total", STRONG), amountAt(pen, width - 90, totalCents, BIG)]),
+    ...(sheet.taxBasisPoints
+      ? [
+          ...sum("Subtotal", ends(pen, sheet.netCents, sheet.netToCents)),
+          ...sum(`Tax ${sheet.taxBasisPoints / 100}%`, ends(pen, sheet.taxCents, sheet.taxToCents)),
+        ]
+      : []),
+    ...sum("Total", total, BIG),
   ];
+}
+
+/** What the client may take or leave, apart from the total. Its heading goes with its first line. */
+function optional(pen: Pen, sheet: EstimateSheet): Block[] {
+  const lines = sheet.lines.filter((line) => line.optional);
+  if (!lines.length) return [];
+  const full = (text: string, style: typeof BIG) => across(pen, [column(pen, MARGIN, pen.width, text, style)]);
+  const [first = [], ...rest] = linesOn(pen, lines);
+  return [[space(18), ...full("Optional", HEADING), ...full(aboutOptional(sheet), QUIET), space(8), ...first], ...rest];
 }
 
 function holds(pen: Pen, { validUntil }: EstimateSheet): Block {

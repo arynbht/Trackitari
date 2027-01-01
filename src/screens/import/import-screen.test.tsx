@@ -48,6 +48,35 @@ test("a file from Toggl is shown row by row before anything is saved, then broug
   expect(await imported()).toHaveLength(2);
 });
 
+test("hours are priced by the file, and the rows that come in say at what rate", async () => {
+  const { choose, user, imported } = await show();
+  await choose(
+    `${TOGGL},Amount (USD)`,
+    "Harbor Dental,Online booking,Old work,Yes,2026-10-01,,,,01:30:00,120.00",
+    "Harbor Dental,Online booking,More work,Yes,2026-10-02,,,,01:00:00,",
+  );
+  expect(
+    await screen.findByText(/at the rates in the file\. 1 row has no rate and gets the one you have here\./),
+  ).toBeTruthy();
+  expect(rows("Rows that come in")).toEqual([
+    "Line 2Oct 1, 2026, Harbor Dental, Online booking, 1:30 at $80, Old work",
+    "Line 3Oct 2, 2026, Harbor Dental, Online booking, 1:00, More work",
+  ]);
+  await user.click(button(/^Bring in 2 rows/));
+  await screen.findByText(/^Brought in/);
+  expect((await imported()).map((entry) => entry.rateCents)).toEqual([8000, 12000]);
+});
+
+test("rates in another currency are refused, and the hours can come in without them", async () => {
+  const { choose, user } = await show();
+  await choose("Date,Client,Hours,Billable Rate (EUR)", '2026-10-01,Harbor Dental,"1,5","80,00"');
+  expect((await screen.findByRole("alert")).textContent).toMatch(/^This file has money in EUR, and you bill in USD/);
+  expect(screen.queryByRole("button", { name: /^Bring in/ })).toBeNull();
+  await user.selectOptions(screen.getByLabelText("Hourly rate"), "Not in this file");
+  expect(await screen.findByRole("button", { name: "Bring in 1 row, 1:30" })).toBeTruthy();
+  expect(screen.getByText(/at the rates your clients have here\.$/)).toBeTruthy();
+});
+
 test("columns nobody can guess are chosen by hand", async () => {
   const { choose, user } = await show();
   await choose("Tag,When,Who,How much", "x,2026-10-01,Harbor Dental,1.5");

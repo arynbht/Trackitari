@@ -3,7 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { Tx } from "./db";
 import { lineTakingOff, refuseOtherMoney } from "./deposits";
 import { billWords, onInvoices } from "./drafts";
-import { estimateSheetOf, type EstimateLine, type EstimateSheet } from "./estimate-sheet";
+import { estimateSheetOf, type EstimateSheet } from "./estimate-sheet";
 import type { Me } from "./me";
 import { saveProject } from "./projects";
 import { Refusal } from "./refusal";
@@ -27,32 +27,33 @@ export async function startProject(
   const made = await saveProject(
     tx,
     bills === "price"
-      ? { ...agreed, billable: false, rateCents: null, budgetMinutes: null, fixedCents: sheet.totalCents }
-      : { ...agreed, billable: true, rateCents: oneRate(sheet.lines), budgetMinutes: sheet.totalMinutes || null },
+      ? { ...agreed, billable: false, rateCents: null, budgetMinutes: null, fixedCents: sheet.agreed.netCents }
+      : { ...agreed, billable: true, rateCents: oneRate(sheet), budgetMinutes: sheet.agreed.minutes || null },
   );
   await tx.update(estimates).set({ projectId: made }).where(eq(estimates.id, id));
   return made;
 }
 
 /** The rate when every hour has the same one. With several, the client's own rate is used. */
-function oneRate(lines: EstimateLine[]): number | null {
-  const rates = new Set(lines.filter((line) => line.minutes !== null).map((line) => line.rateCents));
+function oneRate({ lines, agreed }: Accepted): number | null {
+  const hours = new Set(agreed.lines.filter((line) => line.minutes !== null).map((line) => line.lineId));
+  const rates = new Set(lines.filter((line) => hours.has(line.id)).map((line) => line.rateCents));
   return rates.size === 1 ? ([...rates][0] ?? null) : null;
 }
 
-/** Puts a deposit on the client's draft, and returns the draft's id. */
+/** Puts a deposit, before tax, on the client's draft, and returns the draft's id. */
 export async function billDeposit(tx: Tx, me: Me, id: string, cents: number, now: Date): Promise<string> {
   const sheet = await accepted(tx, me, id, now);
   if (sheet.deposit) throw new Refusal("Its deposit is on an invoice already.");
   if (sheet.project && (await isPriceBilled(tx, sheet.project.id))) {
     throw new Refusal("The whole price is on an invoice already, so there is no deposit to ask for.");
   }
-  if (cents > sheet.totalCents) throw new Refusal("The deposit is more than the whole estimate.");
-  if (cents === sheet.totalCents) {
+  if (cents > sheet.agreed.netCents) throw new Refusal("The deposit is more than the whole estimate.");
+  if (cents === sheet.agreed.netCents) {
     throw new Refusal("That is the whole estimate, not a deposit. Make its project and bill the price instead.");
   }
   const description = `Deposit for ${sheet.title}, estimate ${sheet.number}`;
-  const { invoiceId, lineId } = await billWords(tx, me, sheet.clientId, { description, amountCents: cents });
+  const { invoiceId, lineId } = await billWords(tx, me, sheet.clientId, { description, amountCents: cents }, sheet);
   await refuseOtherCurrency(tx, invoiceId, sheet);
   await tx.update(estimates).set({ depositLineId: lineId }).where(eq(estimates.id, id));
   return invoiceId;
@@ -63,22 +64,25 @@ export async function takeDepositOff(tx: Tx, me: Me, id: string, now: Date): Pro
   const sheet = await accepted(tx, me, id, now);
   if (!sheet.deposit) throw new Refusal("No deposit was billed for this estimate.");
   if (sheet.depositOff) throw new Refusal("The deposit is taken off an invoice already.");
-  const { invoiceId, lineId } = await billWords(tx, me, sheet.clientId, lineTakingOff(sheet.deposit));
+  const { invoiceId, lineId } = await billWords(tx, me, sheet.clientId, lineTakingOff(sheet.deposit), sheet);
   await refuseOtherCurrency(tx, invoiceId, sheet);
   await tx.update(estimates).set({ depositOffLineId: lineId }).where(eq(estimates.id, id));
   return invoiceId;
 }
+
+type Accepted = EstimateSheet & { agreed: NonNullable<EstimateSheet["agreed"]> };
 
 async function isPriceBilled(tx: Tx, projectId: string): Promise<boolean> {
   const billed = onInvoices(tx, invoiceLines.priceOf);
   return (await tx.$count(projects, and(eq(projects.id, projectId), inArray(projects.id, billed)))) > 0;
 }
 
-async function accepted(tx: Tx, me: Me, id: string, now: Date): Promise<EstimateSheet> {
+async function accepted(tx: Tx, me: Me, id: string, now: Date): Promise<Accepted> {
   const sheet = await estimateSheetOf(tx, me, id, now);
   if (!sheet) throw new Refusal("That estimate isn't there.");
-  if (sheet.state !== "accepted") throw new Refusal("Mark the estimate accepted first.");
-  return sheet;
+  const { agreed } = sheet;
+  if (!agreed) throw new Refusal("Mark the estimate accepted first.");
+  return { ...sheet, agreed };
 }
 
 async function refuseOtherCurrency(tx: Tx, invoiceId: string, { currency }: EstimateSheet) {

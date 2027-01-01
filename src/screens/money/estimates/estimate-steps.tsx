@@ -2,11 +2,13 @@ import { useState } from "react";
 import type { EstimateSheet } from "@/data/estimate-sheet";
 import { formatDate } from "@/domain/time";
 import { Button } from "@/ui/button";
+import { Dialog } from "@/ui/dialog";
 import { Link } from "@/ui/link";
 import { Problem } from "@/ui/notice";
 import { go } from "@/ui/route";
 import { useAction } from "@/ui/use-action";
 import steps from "../invoice-steps.module.css";
+import { AgreedForm, leavesAChoice, WhatWasAgreed } from "./agreed";
 import { answer, copyToNewVersion, saveEstimatePdf, writeEstimateEmail } from "./estimate-actions";
 import type { Shared } from "./estimate-screen";
 import s from "./estimates.module.css";
@@ -17,12 +19,12 @@ type Props = Shared & { sheet: EstimateSheet };
 /** What is done with an estimate that has its number. After a yes, what the yes starts comes first. */
 export function EstimateSteps(props: Props) {
   const { sheet, page } = props;
-  const yes = sheet.state === "accepted";
+  const { agreed } = sheet;
   return (
     <>
       <ol className={steps.steps}>
-        {yes ? <ProjectStep sheet={sheet} /> : null}
-        {yes ? <DepositStep sheet={sheet} /> : null}
+        {agreed ? <ProjectStep sheet={sheet} agreed={agreed} /> : null}
+        {agreed ? <DepositStep sheet={sheet} agreed={agreed} /> : null}
         <PdfStep {...props} />
         <EmailStep {...props} />
         <AnswerStep sheet={sheet} answeredOn={page.answeredOn} />
@@ -80,6 +82,7 @@ function EmailStep({ sheet, page: { clients, writtenOn } }: Props) {
 
 function AnswerStep({ sheet, answeredOn }: { sheet: EstimateSheet; answeredOn: string | null }) {
   const { run, busy, error } = useAction();
+  const [asking, setAsking] = useState(false);
   const { id, state, project, deposit } = sheet;
   const say = (said: "accepted" | "declined" | null) => run(() => answer({ id, answer: said }));
   const marked = state === "accepted" ? "accepted" : "turned down";
@@ -91,6 +94,7 @@ function AnswerStep({ sheet, answeredOn }: { sheet: EstimateSheet; answeredOn: s
           <p>
             You marked it {marked} on {formatDate(answeredOn, "full")}.
           </p>
+          <WhatWasAgreed sheet={sheet} />
           {project || deposit ? null : (
             <Button look="text" disabled={busy} onClick={() => say(null)}>
               Take that back
@@ -101,7 +105,7 @@ function AnswerStep({ sheet, answeredOn }: { sheet: EstimateSheet; answeredOn: s
         <>
           <p>Say so here. If it is a yes, you can make a project from it and ask for a deposit.</p>
           <div className={s.actions}>
-            <Button disabled={busy} onClick={() => say("accepted")}>
+            <Button disabled={busy} onClick={() => (leavesAChoice(sheet) ? setAsking(true) : say("accepted"))}>
               Mark accepted
             </Button>
             <Button disabled={busy} onClick={() => say("declined")}>
@@ -111,6 +115,9 @@ function AnswerStep({ sheet, answeredOn }: { sheet: EstimateSheet; answeredOn: s
         </>
       )}
       <Problem>{error}</Problem>
+      <Dialog open={asking} onClose={() => setAsking(false)} title="What did they agree to?">
+        <AgreedForm sheet={sheet} onDone={() => setAsking(false)} />
+      </Dialog>
     </li>
   );
 }

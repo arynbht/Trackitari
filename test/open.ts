@@ -20,6 +20,10 @@ export async function openForTest({ empty = false, ...own }: { empty?: boolean }
     secondCopyAt: vi.fn(async () => null),
     restore: vi.fn(async () => undefined),
     openBackups: vi.fn(async () => undefined),
+    erase: vi.fn(async () => {
+      native.store = (await memoryStore()).store;
+      return null;
+    }),
     tools: vi.fn(async () => ({ git: true, claudeCode: true })),
     chooseFolders: vi.fn(async () => []),
     lookAtFolder: vi.fn(async (path: string) => ({ path, name: path, git: true, lastCommitAt: null })),

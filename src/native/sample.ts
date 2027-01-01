@@ -27,17 +27,23 @@ const copyOf = ([days, minute, entries, clients, why]: (typeof COPIES)[number]):
 /** A made-up business in an ordinary web page. Nothing is saved, sent or fetched. */
 export async function openSample(): Promise<Native> {
   const { store } = await memoryStore(() => wasm);
+  let copies = COPIES.map(copyOf);
   // `?first` shows the app as it is before anything is set up.
   if (!new URLSearchParams(window.location.search).has("first")) await store.write(fillSample);
-  return {
+  const native: Native = {
     sample: true,
     store,
     now: () => SAMPLE_NOW,
-    backups: async () => COPIES.map(copyOf),
+    backups: async () => copies,
     backupNow: async () => undefined,
     secondCopyAt: async () => copyOf(COPIES[0]!).at,
     restore: async () => undefined,
     openBackups: async () => undefined,
+    async erase() {
+      native.store = (await memoryStore(() => wasm)).store;
+      copies = [];
+      return null;
+    },
     tools: async () => ({ git: true, claudeCode: true }),
     chooseFolders: async () => ["C:\\Users\\pike\\Projects\\orders-form"],
     lookAtFolder: async (path) => ({ path, name: path.split("\\").at(-1) ?? path, git: true, lastCommitAt: null }),
@@ -58,4 +64,5 @@ export async function openSample(): Promise<Native> {
     onBackupFailed: () => () => undefined,
     onTick: () => () => undefined,
   };
+  return native;
 }

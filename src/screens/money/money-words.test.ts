@@ -4,10 +4,12 @@ import { draftLabel, headline, invoiceName, lateBy, noInvoices, standing, workTo
 const usd = (cents: number, lateCents = 0) => ({ currency: "USD", cents, lateCents });
 
 test("what there is to bill is named in one line", () => {
-  const words = (minutes: number, expenses: number, repeats: number) => workToBill({ minutes, expenses, repeats });
+  const words = (minutes: number, expenses: number, repeats: number, agreed = 0) =>
+    workToBill({ minutes, agreed, expenses, repeats });
   expect(words(195, 0, 0)).toBe("3:15 hours, ");
   expect(words(195, 2, 0)).toBe("3:15 hours and 2 expenses, ");
   expect(words(0, 0, 1)).toBe("1 repeating bill, ");
+  expect(words(60, 0, 0, 1)).toBe("1:00 hours and 1 fixed amount, ");
   expect(words(60, 1, 2)).toBe("1:00 hours, 1 expense, and 2 repeating bills, ");
 });
 

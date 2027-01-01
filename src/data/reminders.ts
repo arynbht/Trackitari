@@ -12,7 +12,7 @@ import type { Tx } from "./db";
 import { onInvoices } from "./drafts";
 import type { Me } from "./me";
 import { draftsMade, type MadeDraft } from "./repeating";
-import { clients, invoiceLines, invoices, invoiceTotals, projects, reminders, timeEntries } from "./schema";
+import { clients, daysOff, invoiceLines, invoices, invoiceTotals, projects, reminders, timeEntries } from "./schema";
 import { loadSettings } from "./settings";
 import { canBill, entryCents } from "./unbilled";
 
@@ -78,12 +78,12 @@ export type Waiting = {
 /** What the person may want to hear about. Each kind of reminder can be turned off in Settings. */
 export async function whatWaits(tx: Tx, me: Me, now: Date): Promise<Waiting> {
   const today = localDate(now, me.timezone);
-  const { remindInvoices, remindMonthEnd, remindNoTime, workDays, dayOff } = await loadSettings(tx);
+  const { remindInvoices, remindMonthEnd, remindNoTime, workDays } = await loadSettings(tx);
   return {
     drafts: await draftsMade(tx),
     invoices: remindInvoices ? await invoicesToRemind(tx, me, now) : [],
     monthEnd: remindMonthEnd ? await unbilledMonth(tx, today) : null,
-    noTimeOn: remindNoTime ? await emptyWorkDay(tx, lastWorkDay(today, workDays), dayOff) : null,
+    noTimeOn: remindNoTime ? await emptyWorkDay(tx, lastWorkDay(today, workDays)) : null,
   };
 }
 
@@ -107,9 +107,9 @@ async function unbilledMonth(tx: Tx, today: string): Promise<MonthEnd | null> {
   return sum?.minutes ? { ...month, ...sum } : null;
 }
 
-/** Someone who hadn't started logging by then has missed nothing. */
-async function emptyWorkDay(tx: Tx, day: string | null, dayOff: string | null): Promise<string | null> {
-  if (!day || day === dayOff) return null;
+/** Someone who was off, or hadn't started logging by then, has missed nothing. */
+async function emptyWorkDay(tx: Tx, day: string | null): Promise<string | null> {
+  if (!day || (await tx.$count(daysOff, eq(daysOff.day, day)))) return null;
   const onThatDay = await tx.$count(timeEntries, eq(timeEntries.workDate, day));
   const before = await tx.$count(timeEntries, lt(timeEntries.workDate, day));
   return onThatDay === 0 && before > 0 ? day : null;

@@ -3,7 +3,7 @@ import type { Tx } from "@/data/db";
 import type { Me } from "@/data/me";
 import { messageFrom, report, type Result } from "@/data/refusal";
 import { loadSettings, saveSettings } from "@/data/settings";
-import { addCalendar, removeCalendar, toolsList } from "@/data/tools";
+import { addCalendar, calendarAddress, removeCalendar, toolsList } from "@/data/tools";
 import { meetingsLeft, sessionsToday } from "@/data/tools-today";
 import { action, app, changed, read } from "@/ui/app";
 import { fillDayAnew, withoutAddress } from "@/work/fill-day";
@@ -83,12 +83,9 @@ async function whyItCantBeRead(address: string): Promise<string | null> {
   }
 }
 
-/** As `addCalendar` keeps it: the reader doesn't take `webcal:`. */
-const asFetched = (typed: string) => new URL(typed.trim().replace(/^webcal:/i, "https:")).href;
-
 /** Keeps a calendar once it has been read. `closed` says the person stopped waiting. */
 export async function connectCalendar(typed: TypedCalendar, closed: AbortSignal): Promise<Result<unknown>> {
-  const problem = (await whyItCantBeKept(typed)) ?? (await whyItCantBeRead(asFetched(typed.address)));
+  const problem = (await whyItCantBeKept(typed)) ?? (await whyItCantBeRead(calendarAddress(typed.address)));
   if (problem) return { ok: false, error: problem };
   if (closed.aborted) return { ok: false, error: "" };
   const saved = await saveCalendar(typed);

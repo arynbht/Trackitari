@@ -6,6 +6,9 @@ const estimate = {
   title: "Spring menu",
   from: { name: "Pike Software" },
   totalCents: 180_000,
+  totalToCents: 180_000,
+  taxBasisPoints: 0,
+  lines: [{ optional: false }],
   currency: "USD",
   validUntil: "2027-01-15",
 };
@@ -20,4 +23,11 @@ test("the email names the estimate, what it comes to and how long it holds", () 
 
 test("an estimate with no last day says nothing about one", () => {
   expect(textOf(estimateEmail({ ...estimate, validUntil: null }, ""))).not.toContain("holds until");
+});
+
+test("a range, tax and optional parts are said", () => {
+  const more = { totalToCents: 240_000, taxBasisPoints: 825, lines: [{ optional: true }] };
+  const said = textOf(estimateEmail({ ...estimate, ...more }, ""));
+  expect(said).toContain("It comes to $1,800 to $2,400, tax included.");
+  expect(said).toContain("Some parts are optional and priced apart, so tell me which of those you would like.");
 });

@@ -5,10 +5,12 @@ import { Link } from "@/ui/link";
 import { PageTop } from "@/ui/page-top";
 import { Part } from "@/ui/part";
 import { Unread } from "@/ui/unread";
+import { DataPart } from "./data-part";
 import { LookPart } from "./look-part";
 import { PaidPart } from "./paid-part";
 import { RemindPart } from "./remind-part";
 import { SettingsForms } from "./settings-forms";
+import { WeekPart } from "./week-part";
 
 /** Intl's list leaves out UTC. */
 const TIME_ZONES = ["UTC", ...Intl.supportedValuesOf("timeZone")];
@@ -23,6 +25,7 @@ export function SettingsScreen() {
       <PageTop here="/settings" title={headline(settings)} />
       <SettingsForms settings={settings} timeZones={TIME_ZONES} currencies={CHOICES} />
       <PaidPart />
+      <WeekPart settings={settings} />
       <RemindPart settings={settings} />
       <Part title="Tools" why="Commits, Claude Code and your calendar can fill in your day.">
         <Link href="/settings/tools">Connect your tools</Link>
@@ -33,6 +36,7 @@ export function SettingsScreen() {
       <Part title="Copies of your data" why="One is made every day.">
         <Link href="/settings/backups">See your copies</Link>
       </Part>
+      <DataPart />
       <LookPart />
     </main>
   );

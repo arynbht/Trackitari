@@ -39,7 +39,13 @@ export const business = sqliteTable("business", {
   nextEstimate: integer("next_estimate").notNull().default(101),
   /** Why Claude Code couldn't be read the last time. Empty when it could. */
   claudeCodeProblem: text("claude_code_problem").notNull().default(""),
+  /** What they want to work, and to earn, in a week. Null for no target. */
+  targetMinutes: integer("target_minutes"),
+  targetCents: integer("target_cents"),
 });
+
+/** The working days they said they were off. `business.dayOff` only has the last, and adds itself here. */
+export const daysOff = sqliteTable("days_off", { day: text().primaryKey().notNull() });
 
 /** How a client pays by bank transfer. What the codes are called depends on the country. */
 export const bank = sqliteTable("bank", {

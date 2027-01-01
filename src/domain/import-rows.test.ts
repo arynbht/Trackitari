@@ -80,6 +80,8 @@ describe("reading rows", () => {
       start: 555,
       billable: true,
       billed: false,
+      rateCents: null,
+      currency: null,
     });
   });
 

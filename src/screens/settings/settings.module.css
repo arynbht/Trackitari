@@ -95,7 +95,8 @@
   border: 0;
 }
 
-.checks + .checks {
+.checks + .checks,
+.under {
   margin-top: 14px;
 }
 
@@ -122,4 +123,34 @@
   display: flex;
   flex-wrap: wrap;
   column-gap: 22px;
+}
+
+.said:not(:empty) {
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+
+.erase {
+  display: grid;
+  gap: 14px;
+}
+
+.erase p {
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.erase label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+.erase input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--solid);
 }

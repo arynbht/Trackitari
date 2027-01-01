@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { formatMoney } from "@/domain/money";
+import { formatRange } from "@/domain/money";
 import { Button } from "@/ui/button";
 import { TextField } from "@/ui/field";
 import s from "./estimates.module.css";
@@ -51,6 +51,7 @@ export function LinesForm({ lines, problems, currency, onChange }: LinesProps) {
           Add a fixed amount
         </Button>
       </div>
+      <p className={s.quiet}>For a range, write both ends, such as 10 to 14.</p>
     </div>
   );
 }
@@ -70,7 +71,7 @@ function LineFields({ line, number, problems, currency, onChange, onRemove }: Li
     error: problems?.[name],
     onChange: (event: { target: { value: string } }) => onChange({ ...line, [name]: event.target.value }),
   });
-  const { amountCents } = readLine(line);
+  const { amountCents, toAmountCents } = readLine(line);
   return (
     <fieldset className={s.line} data-line={line.key}>
       <legend className="visually-hidden">Line {number}</legend>
@@ -83,10 +84,20 @@ function LineFields({ line, number, problems, currency, onChange, onRemove }: Li
       ) : (
         <TextField label="Amount" className={s.amount} inputMode="decimal" {...field("amount")} />
       )}
-      <b className={s.sum}>{amountCents === null ? "" : formatMoney(amountCents, currency)}</b>
+      <b className={s.sum}>
+        {amountCents === null ? "" : formatRange({ from: amountCents, to: toAmountCents ?? amountCents }, currency)}
+      </b>
       <Button look="text" className={s.remove} aria-label={`Remove line ${number}`} onClick={onRemove}>
         Remove
       </Button>
+      <label className={s.optional}>
+        <input
+          type="checkbox"
+          checked={line.optional}
+          onChange={(event) => onChange({ ...line, optional: event.target.checked })}
+        />
+        Optional
+      </label>
     </fieldset>
   );
 }

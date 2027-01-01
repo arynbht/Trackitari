@@ -112,6 +112,7 @@ export async function fillSample(tx: Tx): Promise<void> {
     timezone: TZ,
     rateCents: 10000,
     nextInvoice: 1042,
+    targetMinutes: 30 * 60,
     started: true,
     claudeCode: true,
   });

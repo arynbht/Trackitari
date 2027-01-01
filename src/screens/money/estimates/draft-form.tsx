@@ -9,10 +9,11 @@ import { go } from "@/ui/route";
 import { useAction } from "@/ui/use-action";
 import bill from "../invoice-sheet.module.css";
 import { removeEstimate, saveDraft, saveEstimatePdf } from "./estimate-actions";
+import { formatRange } from "@/domain/money";
 import type { Shared } from "./estimate-screen";
 import s from "./estimates.module.css";
 import { LinesForm } from "./lines-form";
-import { asInput, atRateOf, isClean, problemsIn, type Fields, type Problems } from "./typed-estimate";
+import { addUp, asInput, atRateOf, isClean, problemsIn, sumsOf, type Fields, type Problems } from "./typed-estimate";
 
 type Props = Shared & { fields: Fields; onChange: (fields: Fields) => void; total: string };
 
@@ -82,10 +83,7 @@ export function DraftForm({ page, outcome, onOutcome, fields, onChange, total }:
     >
       <Details page={page} fields={fields} problems={problems} onChange={change} />
       <LinesForm lines={fields.lines} problems={problems} currency={currency} onChange={(lines) => change({ lines })} />
-      <p className={s.total}>
-        <span>Total</span>
-        <b>{total}</b>
-      </p>
+      <Sums fields={fields} problem={problems?.tax} currency={currency} onChange={(tax) => change({ tax })} />
       <Note value={fields.note} onChange={(note) => change({ note })} />
       <Problem>{asking ? null : (problems?.none ?? error ?? outcome?.problem)}</Problem>
       <div className={s.actions}>
@@ -117,6 +115,45 @@ export function DraftForm({ page, outcome, onOutcome, fields, onChange, total }:
       </Dialog>
       {id ? <DeleteDraft id={id} open={asking === "delete"} onClose={close} /> : null}
     </form>
+  );
+}
+
+type SumsProps = {
+  fields: Fields;
+  problem: string | null | undefined;
+  currency: string;
+  onChange: (tax: string) => void;
+};
+
+/** The tax, and what it all comes to. */
+function Sums({ fields, problem, currency, onChange }: SumsProps) {
+  const { net, tax, total, points } = sumsOf(fields);
+  const optional = fields.lines.filter((line) => line.optional);
+  const row = (name: string, cents: typeof net) => (
+    <div>
+      <dt>{name}</dt>
+      <dd>{formatRange(cents, currency)}</dd>
+    </div>
+  );
+  return (
+    <div className={s.sums}>
+      <TextField
+        label="Tax, percent"
+        inputMode="decimal"
+        error={problem}
+        value={fields.tax}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <dl>
+        {points ? row("Subtotal", net) : null}
+        {points ? row(`Tax at ${points / 100}%`, tax) : null}
+        <div className={s.total}>
+          <dt>Total</dt>
+          <dd>{formatRange(total, currency)}</dd>
+        </div>
+        {optional.length ? row("Optional, not in the total", addUp(optional)) : null}
+      </dl>
+    </div>
   );
 }
 

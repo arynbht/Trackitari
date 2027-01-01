@@ -18,7 +18,7 @@ type Kind = "hours" | "clients";
 
 const NEEDS: Record<Kind, string> = {
   hours:
-    "A CSV file from Toggl, Harvest, Clockify or a spreadsheet, with its headings in the first row. It needs a date, a client or a project, and how long it took or the start and end.",
+    "A CSV file from Toggl, Harvest, Clockify or a spreadsheet, with its headings in the first row. It needs a date, a client or a project, and how long it took or the start and end. Hours with a rate or an amount are priced by it.",
   clients:
     "A CSV file with its headings in the first row. It needs a name, and can have an email, an address and a rate.",
 };
@@ -57,6 +57,7 @@ export function ImportScreen() {
             <Check
               file={file}
               clients={data.clients}
+              currency={data.currency}
               onDone={(said) => {
                 choose(null);
                 setDone(said);
