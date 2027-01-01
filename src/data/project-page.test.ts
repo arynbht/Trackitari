@@ -2,10 +2,13 @@ import { describe, expect, test } from "vitest";
 import { atWork, ME, only, toldWhy } from "@test/at-work";
 import { projectsWork } from "./budgets";
 import { monthsOf, usualTerms, yearOf } from "./client-year";
+import { daysOf } from "./days";
+import { billPrice, draftInvoice } from "./drafts";
+import { cancelInvoice, issueInvoice } from "./invoices";
 import { latestTime } from "./latest-time";
 import { copyProject } from "./project-copy";
 import { moneyOf, projectOf, termsOf, workByWeek } from "./project-page";
-import { tasks, timeEntries, type projects } from "./schema";
+import { business, tasks, timeEntries, type projects } from "./schema";
 
 const NOW = new Date("2026-12-09T15:00:00Z");
 const TODAY = "2026-12-09";
@@ -20,7 +23,15 @@ async function setUp(agreed: Partial<typeof projects.$inferInsert> = {}) {
       if (!found) throw new Error("No project");
       return moneyOf(tx, found.project);
     });
-  return { ...at, work, money };
+  await run((tx) => tx.update(business).set({ name: "Pike Software" }));
+  const issue = (id: string) => run((tx) => issueInvoice(tx, ME, id, NOW));
+  const cancel = (id: string) => run((tx) => cancelInvoice(tx, id, NOW));
+  const invoiceHours = async () => {
+    const id = await run((tx) => draftInvoice(tx, ME, at.clientId));
+    await issue(id);
+    return id;
+  };
+  return { ...at, work, money, issue, cancel, invoiceHours };
 }
 
 describe("a project against its budget", () => {
@@ -71,6 +82,50 @@ test("latest time says where each entry stands, and how many there are", async (
       { date: "2026-12-02", standing: "open", cents: 20000, block: { projectName: "Project", minutes: 120 } },
     ]);
   }
+});
+
+test("time on an invoice says so on the day and in the latest time", async () => {
+  const { projectId, log, run, invoiceHours, cancel } = await setUp();
+  await log(1, { workDate: "2026-12-08" });
+  const invoice = await invoiceHours();
+  await log(2);
+  const read = () =>
+    run(async (tx) => ({
+      latest: (await latestTime(tx, ME, { projectId }, 2)).entries,
+      days: await daysOf(tx, ME, "2026-12-08", TODAY, NOW),
+    }));
+  expect(await read()).toMatchObject({
+    latest: [
+      { standing: "open", block: { billed: false } },
+      { standing: "billed", block: { billed: true } },
+    ],
+    days: [{ blocks: [{ billed: true }] }, { blocks: [{ billed: false }] }],
+  });
+  await cancel(invoice);
+  expect(await read()).toMatchObject({
+    latest: [{ standing: "open" }, { standing: "open", block: { billed: false } }],
+    days: [{ blocks: [{ billed: false }] }, { blocks: [{ billed: false }] }],
+  });
+});
+
+test("hours on an invoice are no longer there to bill", async () => {
+  const { log, money, invoiceHours, cancel } = await setUp();
+  await log(2);
+  const invoice = await invoiceHours();
+  await log(1);
+  expect(await money()).toEqual({ earnedCents: 30000, openCents: 10000 });
+  await cancel(invoice);
+  expect(await money()).toEqual({ earnedCents: 30000, openCents: 30000 });
+});
+
+test("a fixed price is there to bill until its invoice has a number", async () => {
+  const { projectId, run, money, issue, cancel } = await setUp({ fixedCents: 180000, billable: false });
+  const invoice = await run((tx) => billPrice(tx, ME, projectId));
+  expect(await money()).toMatchObject({ openCents: 180000 });
+  await issue(invoice);
+  expect(await money()).toMatchObject({ openCents: 0 });
+  await cancel(invoice);
+  expect(await money()).toMatchObject({ openCents: 180000 });
 });
 
 test("the picture adds up each week at each rate", async () => {

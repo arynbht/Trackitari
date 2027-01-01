@@ -2,12 +2,18 @@ import { Link } from "@/ui/link";
 import { useState } from "react";
 import { formatMoney } from "@/domain/money";
 import { formatClock, formatDate, formatMinutes } from "@/domain/time";
-import type { LatestEntry, LatestTime } from "@/data/latest-time";
+import type { LatestEntry, LatestTime, Standing } from "@/data/latest-time";
 import { Button } from "@/ui/button";
 import { EntryDialog, type Editing } from "@/screens/time/entry-dialog";
 import styles from "./latest.module.css";
 import parts from "./parts.module.css";
 import { Section } from "./section";
+
+const STANDING: Record<Standing, string> = {
+  free: "Not billable",
+  open: "Not billed yet",
+  billed: "On an invoice",
+};
 
 type Props = {
   time: LatestTime;
@@ -79,13 +85,13 @@ function Entry({ entry, currency, of, onOpen }: EntryProps) {
           </small>
         </button>
       </div>
-      {of === "client" ? project : <span>{block.source}</span>}
+      {of === "client" ? project : <span>{standing === "billed" ? STANDING.billed : block.source}</span>}
       {of === "client" ? <span>{block.source}</span> : null}
       <b>{formatMinutes(block.minutes)}</b>
       <b className={styles.money}>{block.billable ? formatMoney(cents, currency) : ""}</b>
       {of === "client" ? (
         <span className={styles.standing} data-kind={standing}>
-          {standing === "free" ? "Not billable" : "Not billed yet"}
+          {STANDING[standing]}
         </span>
       ) : null}
     </>

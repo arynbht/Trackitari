@@ -1,16 +1,23 @@
 //! Copies of the data file, made while the app runs. Each is a whole database that opens by itself.
 
-use crate::db::Db;
+use crate::db::{self, Db};
+use rusqlite::backup::{Backup as Pages, StepResult};
 use rusqlite::{Connection, OpenFlags};
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-/// How many daily copies are kept, and how many made before an update.
+/// How many copies of each kind are kept.
 const DAILY: usize = 30;
+const ASKED: usize = 10;
 const BEFORE_UPDATE: usize = 5;
+const BEFORE_RESTORE: usize = 5;
 const A_DAY: Duration = Duration::from_secs(24 * 60 * 60);
+
+const DAMAGED: &str = "That copy is damaged, so nothing was changed.";
+const NEWER: &str =
+    "That copy was made by a newer Trackitari. Install the newest version to go back to it.";
 
 type Answer<T> = Result<T, String>;
 
@@ -32,88 +39,170 @@ fn folder_for(data: &Path) -> PathBuf {
 }
 
 fn failed(what: &str) -> impl Fn(std::io::Error) -> String + '_ {
-    move |e| format!("{what}: {e}")
+    move |e| format!("{what}: {e}.")
+}
+
+fn seconds_of(moment: SystemTime) -> Answer<u64> {
+    moment
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|since| since.as_secs())
+        .map_err(|e| format!("This computer's clock is set before 1970: {e}."))
+}
+
+fn read_only(copy: &Path) -> rusqlite::Result<Connection> {
+    Connection::open_with_flags(copy, OpenFlags::SQLITE_OPEN_READ_ONLY)
 }
 
 /// Opens a copy and asks SQLite whether every page and link in it is sound.
 fn check(copy: &Path) -> Answer<()> {
-    let db = Connection::open_with_flags(copy, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(|e| e.to_string())?;
+    let db = read_only(copy).map_err(|e| e.to_string())?;
     let said: String = db
         .pragma_query_value(None, "integrity_check", |r| r.get(0))
         .map_err(|e| e.to_string())?;
     if said == "ok" { Ok(()) } else { Err(said) }
 }
 
-/// Copies the data as it was last saved. The copy gets its name only once it is whole, checked and
-/// on the disk.
-fn copy(data: &Path, name: &str) -> Answer<()> {
-    let folder = folder_for(data);
-    fs::create_dir_all(&folder).map_err(failed("The backup folder couldn't be made"))?;
-    let half = folder.join("unfinished.tmp");
+/// A copy gets its name in a folder only once it is whole, checked and on the disk.
+fn save_whole(folder: &Path, name: &str, write: impl FnOnce(&Path) -> Answer<()>) -> Answer<()> {
+    let half = folder.join(format!("{name}.tmp"));
     let _ = fs::remove_file(&half);
-    let db = Connection::open(data).map_err(|e| e.to_string())?;
-    db.busy_timeout(Duration::from_secs(10))
-        .map_err(|e| e.to_string())?;
-    db.execute("vacuum into ?", [half.to_string_lossy()])
-        .map_err(|e| format!("The backup didn't finish: {e}"))?;
-    check(&half).map_err(|e| format!("The backup came out damaged: {e}"))?;
-    fs::File::options()
-        .write(true)
-        .open(&half)
-        .and_then(|f| f.sync_all())
-        .and_then(|()| fs::rename(&half, folder.join(name)))
-        .map_err(failed("The backup didn't save"))
+    let saved = write(&half).and_then(|()| {
+        check(&half).map_err(|e| format!("The backup came out damaged: {e}."))?;
+        fs::File::options()
+            .write(true)
+            .open(&half)
+            .and_then(|f| f.sync_all())
+            .and_then(|()| fs::rename(&half, folder.join(name)))
+            .map_err(failed("The backup didn't save"))
+    });
+    if saved.is_err() {
+        let _ = fs::remove_file(&half);
+    }
+    saved
+}
+
+fn open_data(data: &Path) -> Answer<Connection> {
+    let unopened = |e: rusqlite::Error| format!("Your data didn't open: {e}.");
+    let db = Connection::open(data).map_err(unopened)?;
+    db.busy_timeout(Duration::from_secs(10)).map_err(unopened)?;
+    Ok(db)
+}
+
+/// Copies the data as it was last saved.
+fn copy(data: &Path, name: &str) -> Answer<()> {
+    let folder = folder(data)?;
+    let db = open_data(data)?;
+    save_whole(&folder, name, |half| {
+        db.execute("vacuum into ?", [half.to_string_lossy()])
+            .map(drop)
+            .map_err(|e| format!("The backup didn't finish: {e}."))
+    })
+}
+
+/// The folder the person chose to have each copy in a second time.
+fn second_place(data: &Path) -> Answer<Option<PathBuf>> {
+    let chosen: String = open_data(data)?
+        .query_row("select second_folder from business", [], |r| r.get(0))
+        .map_err(|e| format!("Your second place couldn't be looked up: {e}."))?;
+    Ok((!chosen.is_empty()).then(|| PathBuf::from(chosen)))
+}
+
+/// The chosen folder is never made here: with its drive away, that would make it on this computer.
+fn save_in(chosen: &Path, copy: &Path, name: &str, kind: &str, most: usize) -> Answer<()> {
+    if !chosen.is_dir() {
+        return Err("That folder isn't there.".into());
+    }
+    let folder = chosen.join("Trackitari");
+    fs::create_dir_all(&folder).map_err(failed("The folder Trackitari couldn't be made"))?;
+    save_whole(&folder, name, |half| {
+        fs::copy(copy, half)
+            .map(drop)
+            .map_err(failed("The backup didn't save"))
+    })?;
+    keep_newest(&folder, kind, most)
+}
+
+/// A copy on this computer, and in the second place when there is one. The first stays when the
+/// second fails.
+fn copy_to_both(data: &Path, name: &str, kind: &str, most: usize) -> Answer<()> {
+    copy(data, name)?;
+    keep_newest(&folder_for(data), kind, most)?;
+    let Some(chosen) = second_place(data)? else {
+        return Ok(());
+    };
+    save_in(&chosen, &folder_for(data).join(name), name, kind, most).map_err(|e| {
+        format!(
+            "The copy is on this computer, but something went wrong in your second place, {}. {e}",
+            chosen.display()
+        )
+    })
 }
 
 fn count(copy: &Path, table: &str) -> Option<u64> {
-    let db = Connection::open_with_flags(copy, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+    let db = read_only(copy).ok()?;
     db.query_row(&format!("select count(*) from {table}"), [], |r| r.get(0))
         .ok()
 }
 
-/// Every copy, the newest first.
-pub fn list(data: &Path) -> Answer<Vec<Backup>> {
-    let folder = folder_for(data);
+struct Found {
+    name: String,
+    bytes: u64,
+    at: u64,
+}
+
+/// The copies in a folder, the newest first, without opening any of them.
+fn files_in(folder: &Path) -> Answer<Vec<Found>> {
     if !folder.exists() {
         return Ok(Vec::new());
     }
+    let unread = failed("Your backups couldn't be read");
     let mut found = Vec::new();
-    for file in fs::read_dir(folder).map_err(failed("Your backups couldn't be read"))? {
-        let file = file.map_err(failed("Your backups couldn't be read"))?;
+    for file in fs::read_dir(folder).map_err(&unread)? {
+        let file = file.map_err(&unread)?;
         let name = file.file_name().to_string_lossy().into_owned();
         if !name.ends_with(".db") {
             continue;
         }
-        let about = file
-            .metadata()
-            .map_err(failed("Your backups couldn't be read"))?;
+        let about = file.metadata().map_err(&unread)?;
         let at = about
             .modified()
             .ok()
-            .and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
-            .map_or(0, |d| d.as_secs());
-        let count = |table| count(&file.path(), table);
-        found.push(Backup {
-            why: name.split('-').next().unwrap_or_default().to_owned(),
+            .and_then(|t| seconds_of(t).ok())
+            .unwrap_or(0);
+        found.push(Found {
+            name,
             bytes: about.len(),
             at,
-            entries: count("time_entries"),
-            clients: count("clients"),
-            name,
         });
     }
     found.sort_by(|a, b| (b.at, &b.name).cmp(&(a.at, &a.name)));
     Ok(found)
 }
 
-fn keep_newest(data: &Path, kind: &str, most: usize) -> Answer<()> {
-    let old = list(data)?
+/// Every copy on this computer, the newest first.
+pub fn list(data: &Path) -> Answer<Vec<Backup>> {
+    let folder = folder_for(data);
+    let about = |Found { name, bytes, at }| {
+        let count = |table| count(&folder.join(&name), table);
+        Backup {
+            why: name.split('-').next().unwrap_or_default().to_owned(),
+            bytes,
+            at,
+            entries: count("time_entries"),
+            clients: count("clients"),
+            name,
+        }
+    };
+    Ok(files_in(&folder)?.into_iter().map(about).collect())
+}
+
+fn keep_newest(folder: &Path, kind: &str, most: usize) -> Answer<()> {
+    let old = files_in(folder)?
         .into_iter()
-        .filter(|b| b.name.starts_with(kind))
+        .filter(|file| file.name.starts_with(kind))
         .skip(most);
-    for backup in old {
-        fs::remove_file(folder_for(data).join(backup.name))
+    for file in old {
+        fs::remove_file(folder.join(file.name))
             .map_err(failed("An old backup couldn't be cleared"))?;
     }
     Ok(())
@@ -121,28 +210,23 @@ fn keep_newest(data: &Path, kind: &str, most: usize) -> Answer<()> {
 
 /// Makes today's copy, unless one was made in the last day. Old ones go only after a new one is safe.
 pub fn daily(data: &Path, now: SystemTime) -> Answer<bool> {
-    let seconds = now
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .map_err(|e| e.to_string())?
-        .as_secs();
-    let newest = list(data)?.into_iter().find(|b| b.name.starts_with("day-"));
+    let seconds = seconds_of(now)?;
+    let newest = files_in(&folder_for(data))?
+        .into_iter()
+        .find(|file| file.name.starts_with("day-"));
     // A clock that was set back must not stop the copies, so only a recent past counts.
-    if newest.is_some_and(|b| b.at <= seconds && seconds - b.at < A_DAY.as_secs()) {
+    if newest.is_some_and(|file| file.at <= seconds && seconds - file.at < A_DAY.as_secs()) {
         return Ok(false);
     }
-    copy(data, &format!("day-{seconds}.db"))?;
-    keep_newest(data, "day-", DAILY)?;
+    copy_to_both(data, &format!("day-{seconds}.db"), "day-", DAILY)?;
     Ok(true)
 }
 
 /// A copy of the data as the older version left it, before an update changes how it is kept.
 pub fn before_update(data: &Path, version: usize) -> Answer<()> {
-    let seconds = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .map_err(|e| e.to_string())?
-        .as_secs();
+    let seconds = seconds_of(SystemTime::now())?;
     copy(data, &format!("update-{version}-{seconds}.db"))?;
-    keep_newest(data, "update-", BEFORE_UPDATE)
+    keep_newest(&folder_for(data), "update-", BEFORE_UPDATE)
 }
 
 /// The folder the copies are in, made if it isn't there yet.
@@ -154,27 +238,107 @@ pub fn folder(data: &Path) -> Answer<PathBuf> {
 
 /// A copy the person asked for.
 pub fn now(data: &Path) -> Answer<()> {
-    let seconds = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .map_err(|e| e.to_string())?
-        .as_secs();
-    copy(data, &format!("asked-{seconds}.db"))
+    let seconds = seconds_of(SystemTime::now())?;
+    copy_to_both(data, &format!("asked-{seconds}.db"), "asked-", ASKED)
 }
 
-pub fn restore(_db: &Db, _data: &Path, name: &str) -> Answer<()> {
-    Err(format!("{name} can't be put back yet."))
+fn unchanged(e: rusqlite::Error) -> String {
+    format!("That copy couldn't be put back, so nothing was changed: {e}.")
+}
+
+/// A listed copy, read into memory and brought up to date there. The file itself stays as it is.
+fn read_copy(data: &Path, name: &str) -> Answer<Connection> {
+    // Only a name from the list, so never a path to some other file.
+    if !files_in(&folder_for(data))?.iter().any(|f| f.name == name) {
+        return Err("That copy isn't in your list of copies.".into());
+    }
+    let path = folder_for(data).join(name);
+    check(&path).map_err(|_| DAMAGED)?;
+    let file = read_only(&path).map_err(unchanged)?;
+    match db::version(&file).map_err(unchanged)? {
+        // An empty file is a sound database, but not one of ours.
+        0 => return Err(DAMAGED.into()),
+        version if version > db::LATEST => return Err(NEWER.into()),
+        _ => {}
+    }
+    let mut read = Connection::open_in_memory().map_err(unchanged)?;
+    pour(&file, &mut read)?;
+    db::bring_up_to_date(&mut read).map_err(unchanged)?;
+    Ok(read)
+}
+
+/// Replaces everything in one database with the pages of another, as one change.
+fn pour(from: &Connection, into: &mut Connection) -> Answer<()> {
+    let step = Pages::new(from, into)
+        .and_then(|pages| pages.step(-1))
+        .map_err(unchanged)?;
+    match step {
+        StepResult::Done => Ok(()),
+        _ => Err("Your data is busy, so nothing was changed. Try again in a moment.".into()),
+    }
+}
+
+/// Invoice numbers may be printed already, and the second place is about this computer now.
+fn keep_what_must_not_go_back(here: &Connection, earlier: &Connection) -> Answer<()> {
+    let (next_invoice, second_folder): (i64, String) = here
+        .query_row(
+            "select next_invoice, second_folder from business",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .map_err(unchanged)?;
+    earlier
+        .execute(
+            "update business set next_invoice = max(next_invoice, ?1), second_folder = ?2",
+            (next_invoice, second_folder),
+        )
+        .map_err(unchanged)?;
+    Ok(())
+}
+
+/// Takes a name no copy has yet, so that going back twice in one second keeps both.
+fn copy_before_restore(data: &Path) -> Answer<()> {
+    let named = |seconds: u64| format!("restore-{seconds}.db");
+    let mut seconds = seconds_of(SystemTime::now())?;
+    while folder_for(data).join(named(seconds)).exists() {
+        seconds += 1;
+    }
+    copy(data, &named(seconds))
+}
+
+/// Puts the data back as it was in a copy, after copying what is there now.
+pub fn restore(db: &Db, data: &Path, name: &str) -> Answer<()> {
+    let earlier = read_copy(data, name)?;
+    // Held to the end, so nothing is saved that the copy of what is here would miss.
+    let mut here = db.hold();
+    if !here.is_autocommit() {
+        return Err("Something is still being saved. Try again in a moment.".into());
+    }
+    keep_what_must_not_go_back(&here, &earlier)?;
+    copy_before_restore(data)?;
+    pour(&earlier, &mut here)?;
+    // The data is back by now, so an old copy that won't go mustn't say it isn't.
+    if let Err(problem) = keep_newest(&folder_for(data), "restore-", BEFORE_RESTORE) {
+        eprintln!("{problem}");
+    }
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::{Value, json};
 
     fn data_with(folder: &Path, word: &str) -> PathBuf {
         let path = folder.join("trackitari.db");
         let db = Connection::open(&path).unwrap();
         db.pragma_update(None, "journal_mode", "wal").unwrap();
-        db.execute_batch("create table if not exists t (word text)")
-            .unwrap();
+        db.execute_batch(
+            "create table if not exists t (word text);
+             create table business (second_folder text not null);
+             insert into business values ('');",
+        )
+        .unwrap();
         db.execute("insert into t values (?)", [word]).unwrap();
         path
     }
@@ -206,7 +370,7 @@ mod tests {
         for n in 0..DAILY + 3 {
             copy(&data, &format!("day-{n:04}.db")).unwrap();
         }
-        keep_newest(&data, "day-", DAILY).unwrap();
+        keep_newest(&folder_for(&data), "day-", DAILY).unwrap();
         let all = list(&data).unwrap();
         assert_eq!(
             all.iter().filter(|b| b.name.starts_with("day-")).count(),
@@ -224,5 +388,268 @@ mod tests {
         let path = folder.path().join("bad.db");
         fs::write(&path, b"not a database, only some words in a file").unwrap();
         assert!(check(&path).is_err());
+    }
+
+    fn run(db: &Db, sql: &str) -> Vec<Vec<Value>> {
+        db.run(&serde_json::from_value(json!({ "sql": sql })).unwrap())
+            .unwrap()
+    }
+
+    fn business(folder: &Path) -> (PathBuf, Db) {
+        let data = folder.join("trackitari.db");
+        let db = Db::open(&data).unwrap();
+        run(
+            &db,
+            "insert into clients (id, name, created_at) values ('c', 'Harbor', 'now')",
+        );
+        run(
+            &db,
+            "insert into projects (id, client_id, name, created_at) values ('p', 'c', 'Site', 'now')",
+        );
+        run(
+            &db,
+            "insert into time_entries (id, project_id, work_date, minutes, created_at) values ('t', 'p', '2026-12-09', 50, 'now')",
+        );
+        (data, db)
+    }
+
+    /// Every row of every table.
+    fn everything(db: &Db) -> Vec<(String, Vec<Vec<Value>>)> {
+        run(
+            db,
+            "select name from sqlite_schema where type = 'table' order by name",
+        )
+        .into_iter()
+        .map(|row| {
+            let table = row[0].as_str().unwrap().to_owned();
+            let rows = run(db, &format!("select * from {table} order by 1"));
+            (table, rows)
+        })
+        .collect()
+    }
+
+    fn names_in(folder: &Path, kind: &str) -> Vec<String> {
+        let all = files_in(folder).unwrap().into_iter().map(|f| f.name);
+        all.filter(|name| name.starts_with(kind)).collect()
+    }
+
+    fn only(data: &Path, kind: &str) -> String {
+        let mut names = names_in(&folder_for(data), kind);
+        assert_eq!(names.len(), 1, "{names:?}");
+        names.remove(0)
+    }
+
+    fn choose_second(db: &Db, folder: &Path) {
+        let path = folder.display().to_string().replace('\'', "''");
+        run(db, &format!("update business set second_folder = '{path}'"));
+    }
+
+    #[test]
+    fn each_copy_is_also_saved_whole_in_the_second_place() {
+        let folder = tempfile::tempdir().unwrap();
+        let second = tempfile::tempdir().unwrap();
+        let (data, db) = business(folder.path());
+        choose_second(&db, second.path());
+        assert!(daily(&data, SystemTime::now()).unwrap());
+        now(&data).unwrap();
+        let there = second.path().join("Trackitari");
+        for kind in ["day-", "asked-"] {
+            let name = only(&data, kind);
+            assert_eq!(names_in(&there, kind), vec![name.clone()]);
+            check(&there.join(&name)).unwrap();
+            assert_eq!(count(&there.join(&name), "time_entries"), Some(1));
+        }
+        assert_eq!(fs::read_dir(&there).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn the_second_place_keeps_as_many_as_this_computer() {
+        let folder = tempfile::tempdir().unwrap();
+        let second = tempfile::tempdir().unwrap();
+        let (data, db) = business(folder.path());
+        choose_second(&db, second.path());
+        let there = second.path().join("Trackitari");
+        fs::create_dir_all(&there).unwrap();
+        for n in 0..DAILY {
+            fs::write(there.join(format!("day-{n:04}.db")), b"").unwrap();
+        }
+        for n in 0..ASKED {
+            fs::write(there.join(format!("asked-{n:04}.db")), b"").unwrap();
+        }
+        daily(&data, SystemTime::now()).unwrap();
+        now(&data).unwrap();
+        assert_eq!(names_in(&there, "day-").len(), DAILY);
+        assert_eq!(names_in(&there, "asked-").len(), ASKED);
+    }
+
+    #[test]
+    fn a_second_place_that_is_away_is_named_and_the_copy_here_still_counts() {
+        let folder = tempfile::tempdir().unwrap();
+        let (data, db) = business(folder.path());
+        let away = folder.path().join("unplugged drive");
+        choose_second(&db, &away);
+        for said in [
+            daily(&data, SystemTime::now()).unwrap_err(),
+            now(&data).unwrap_err(),
+        ] {
+            assert!(said.contains(&away.display().to_string()), "{said}");
+            assert!(said.ends_with('.'), "{said}");
+        }
+        assert!(!away.exists());
+        check(&folder_for(&data).join(only(&data, "day-"))).unwrap();
+        check(&folder_for(&data).join(only(&data, "asked-"))).unwrap();
+        assert!(!daily(&data, SystemTime::now()).unwrap());
+    }
+
+    #[test]
+    fn going_back_brings_every_row_back_and_keeps_what_was_there() {
+        let folder = tempfile::tempdir().unwrap();
+        let (data, db) = business(folder.path());
+        let then = everything(&db);
+        now(&data).unwrap();
+        run(&db, "update clients set name = 'Renamed'");
+        run(&db, "delete from time_entries");
+        let later = everything(&db);
+        restore(&db, &data, &only(&data, "asked-")).unwrap();
+        assert_eq!(everything(&db), then);
+        assert_eq!(run(&db, "pragma journal_mode"), vec![vec![json!("wal")]]);
+        let before_going_back = only(&data, "restore-");
+
+        // The same open file goes on, and what it saves is on the disk.
+        run(&db, "update clients set name = 'Saved after'");
+        let reopened = Db::open(&data).unwrap();
+        assert_eq!(
+            run(&reopened, "select name from clients"),
+            vec![vec![json!("Saved after")]]
+        );
+
+        restore(&db, &data, &before_going_back).unwrap();
+        assert_eq!(everything(&db), later);
+    }
+
+    #[test]
+    fn a_copy_from_an_older_version_is_brought_up_to_date() {
+        let folder = tempfile::tempdir().unwrap();
+        let (data, db) = business(folder.path());
+        fs::create_dir_all(folder_for(&data)).unwrap();
+        let old = Connection::open(folder_for(&data).join("update-1-5.db")).unwrap();
+        old.execute_batch(include_str!("../../migrations/0001_base.sql"))
+            .unwrap();
+        old.execute_batch(
+            "insert into clients (id, name, created_at) values ('o', 'Old', 'now');
+             pragma user_version = 1;",
+        )
+        .unwrap();
+        drop(old);
+        restore(&db, &data, "update-1-5.db").unwrap();
+        assert_eq!(
+            run(&db, "select name from clients"),
+            vec![vec![json!("Old")]]
+        );
+        assert_eq!(
+            run(&db, "pragma user_version"),
+            vec![vec![json!(db::LATEST)]]
+        );
+        assert_eq!(
+            run(&db, "select next_invoice from business"),
+            vec![vec![json!(1001)]]
+        );
+    }
+
+    #[test]
+    fn going_back_never_lowers_the_invoice_number_or_moves_the_second_place() {
+        let folder = tempfile::tempdir().unwrap();
+        let (data, db) = business(folder.path());
+        let kept = "select next_invoice, second_folder from business";
+        run(&db, "update business set second_folder = '/then'");
+        copy(&data, "asked-1.db").unwrap();
+        run(
+            &db,
+            "update business set next_invoice = 1007, second_folder = '/now'",
+        );
+        restore(&db, &data, "asked-1.db").unwrap();
+        assert_eq!(run(&db, kept), vec![vec![json!(1007), json!("/now")]]);
+
+        // A copy with the higher number keeps its own.
+        run(&db, "update business set next_invoice = 2000");
+        copy(&data, "asked-2.db").unwrap();
+        run(
+            &db,
+            "update business set next_invoice = 1500, second_folder = ''",
+        );
+        restore(&db, &data, "asked-2.db").unwrap();
+        assert_eq!(run(&db, kept), vec![vec![json!(2000), json!("")]]);
+    }
+
+    #[test]
+    fn a_copy_that_cannot_be_trusted_is_refused_and_nothing_changes() {
+        let folder = tempfile::tempdir().unwrap();
+        let (data, db) = business(folder.path());
+        let copies = folder_for(&data);
+        copy(&data, "asked-1.db").unwrap();
+        let whole = fs::read(copies.join("asked-1.db")).unwrap();
+        fs::write(copies.join("cut.db"), &whole[..whole.len() / 2]).unwrap();
+        fs::write(copies.join("empty.db"), b"").unwrap();
+        fs::write(copies.join("words.db"), b"only some words in a file").unwrap();
+        fs::write(copies.join("newer.db"), &whole).unwrap();
+        Connection::open(copies.join("newer.db"))
+            .unwrap()
+            .pragma_update(None, "user_version", 99)
+            .unwrap();
+        let path = copies.join("asked-1.db").display().to_string();
+        run(&db, "update clients set name = 'As it was'");
+        let before = everything(&db);
+        let unlisted = "That copy isn't in your list of copies.";
+        for (name, said) in [
+            ("day-404.db", unlisted),
+            ("../trackitari.db", unlisted),
+            (path.as_str(), unlisted),
+            ("cut.db", DAMAGED),
+            ("empty.db", DAMAGED),
+            ("words.db", DAMAGED),
+            ("newer.db", NEWER),
+        ] {
+            assert_eq!(restore(&db, &data, name), Err(said.to_owned()), "{name}");
+        }
+        assert_eq!(everything(&db), before);
+        assert!(names_in(&copies, "restore-").is_empty());
+    }
+
+    #[test]
+    fn nothing_changes_while_something_is_half_saved() {
+        let folder = tempfile::tempdir().unwrap();
+        let (data, db) = business(folder.path());
+        copy(&data, "asked-1.db").unwrap();
+        run(&db, "begin immediate");
+        run(&db, "update clients set name = 'Half'");
+        assert!(restore(&db, &data, "asked-1.db").is_err());
+        run(&db, "commit");
+        assert_eq!(
+            run(&db, "select name from clients"),
+            vec![vec![json!("Half")]]
+        );
+    }
+
+    #[test]
+    fn the_five_newest_from_going_back_and_the_ten_newest_asked_for_are_kept() {
+        let folder = tempfile::tempdir().unwrap();
+        let (data, db) = business(folder.path());
+        let copies = folder_for(&data);
+        for n in 0..ASKED + 2 {
+            copy(&data, &format!("asked-{n:04}.db")).unwrap();
+        }
+        now(&data).unwrap();
+        assert_eq!(names_in(&copies, "asked-").len(), ASKED);
+        assert!(!copies.join("asked-0000.db").exists());
+
+        for n in 0..BEFORE_RESTORE {
+            copy(&data, &format!("restore-{n:04}.db")).unwrap();
+        }
+        // The one gone back to is the oldest, and is still read before it makes way.
+        restore(&db, &data, "restore-0000.db").unwrap();
+        restore(&db, &data, "asked-0011.db").unwrap();
+        assert_eq!(names_in(&copies, "restore-").len(), BEFORE_RESTORE);
+        assert!(!copies.join("restore-0000.db").exists());
+        assert!(!copies.join("restore-0001.db").exists());
     }
 }

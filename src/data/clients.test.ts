@@ -1,8 +1,11 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
-import { atWork, only, toldWhy } from "@test/at-work";
+import { atWork, ME, only, toldWhy } from "@test/at-work";
+import { monthsOf } from "./client-year";
 import { listClients, saveClient, type ClientInput } from "./clients";
-import { clients, projects } from "./schema";
+import { draftInvoice } from "./drafts";
+import { addPayment, cancelInvoice, issueInvoice } from "./invoices";
+import { business, clients, projects } from "./schema";
 
 const DETAILS = {
   name: "Marsh Bakery",
@@ -21,6 +24,44 @@ async function setUp() {
   const projectsOf = (id: string) => at.run((tx) => tx.select().from(projects).where(eq(projects.clientId, id)));
   return { ...at, save, saved, projectsOf, list: () => at.run(listClients) };
 }
+
+test("a client's year tells paid, sent, not billed and not billable hours apart", async () => {
+  const { clientId, run, log } = await atWork();
+  const now = new Date("2026-12-09T15:00:00Z");
+  await run((tx) => tx.update(business).set({ name: "Pike Software" }));
+  const draft = () => run((tx) => draftInvoice(tx, ME, clientId));
+  const invoice = async (paidCents: number) => {
+    const id = await draft();
+    await run((tx) => issueInvoice(tx, ME, id, now));
+    const payment = { amountCents: paidCents, receivedOn: "2026-12-09", note: "" };
+    if (paidCents) await run((tx) => addPayment(tx, ME, id, payment, now));
+    return id;
+  };
+  const states = async () => {
+    const months = await run((tx) => monthsOf(tx, clientId, "2026-12-09"));
+    return months.map(({ month, state, minutes }) => [month, state, minutes]).sort();
+  };
+
+  await log(1, { workDate: "2026-09-01" });
+  await invoice(10_000);
+  await log(2, { workDate: "2026-10-01" });
+  await invoice(5_000);
+  await log(3, { workDate: "2026-11-01" });
+  const unpaid = await invoice(0);
+  await log(4, { workDate: "2026-12-01" });
+  await draft();
+  await log(5, { workDate: "2026-12-01", billable: false });
+
+  expect(await states()).toEqual([
+    ["2026-09", "paid", 60],
+    ["2026-10", "sent", 120],
+    ["2026-11", "sent", 180],
+    ["2026-12", "free", 300],
+    ["2026-12", "open", 240],
+  ]);
+  await run((tx) => cancelInvoice(tx, unpaid, now));
+  expect(await states()).toContainEqual(["2026-11", "open", 180]);
+});
 
 describe("the list of clients", () => {
   test("only finished, billable hours are waiting to be billed, and projects never multiply them", async () => {

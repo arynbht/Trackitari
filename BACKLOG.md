@@ -78,3 +78,11 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2027-01-01 [tool] `pnpm deadcode` fails because nothing imports `pdf-lib` or `@pdf-lib/fontkit` yet, so `pnpm check` can't pass. This card doesn't touch either. · seen on T-0117
 - 2027-01-01 The Tools rows can't say "Two sessions today" or "One meeting left today" as `design/next/tools.png` does: no function in `src/data` returns those counts. · seen on T-0120
 - 2027-01-01 `withoutAddress` in `src/work/fill-day.ts` and `repeatsAddress` in `src/screens/tools/connect-actions.ts` are two rules for one thing, and the second also catches a part of the path or a value after "?". One shared function would serve both. · seen on T-0120
+- 2027-01-01 src/screens/clients/latest.module.css:1: a project's latest time has six cells in a seven-column row, so the time taken sits in the 92px column and the amount in the 42px one. Read from the code, not looked at in a browser. · seen on T-0109
+- 2027-01-01 [tool] `pnpm shots` can't picture one invoice's page, because its address has a random id. · seen on T-0106
+- 2027-01-01 Copies in the second place are not encrypted, and hold the bank details and the calendars' secret addresses; a cloud folder keeps them on someone else's computer. · seen on T-0113
+- 2027-01-01 Two computers that choose the same second folder clear out each other's copies, because the limits count every file in `Trackitari`. · seen on T-0113
+- 2027-01-01 `src-tauri/src/lib.rs` makes the daily copy before it sends `tick`, so a second place on a network drive that hangs would also hold up the tick. · seen on T-0113
+- 2027-01-01 Nothing says how old the newest copy in the second place is; after one failed notice it can stay stale unseen. · seen on T-0113
+- 2027-01-01 There is no `docs/restore.md` telling someone how to get a copy back when the app can't open or the computer is gone. · seen on T-0113
+- 2027-01-01 [tool] `pnpm test:rust` in this worktree builds into `/home/user/sensi/src-tauri/target`, another project's folder. · seen on T-0110

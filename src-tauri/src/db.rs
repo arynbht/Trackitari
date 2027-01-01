@@ -6,13 +6,16 @@ use rusqlite::{Connection, params_from_iter};
 use serde::Deserialize;
 use serde_json::Value;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 /// Each file runs once, in order. Add new ones at the end and never change an old one.
 const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0001_base.sql"),
     include_str!("../../migrations/0002_money_and_tools.sql"),
 ];
+
+/// The version of the data this app keeps.
+pub const LATEST: usize = MIGRATIONS.len();
 
 const NEWER: &str =
     "Your data was saved by a newer Trackitari. Install the newest version to open it.";
@@ -61,6 +64,22 @@ fn to_json(value: ValueRef<'_>) -> Value {
     }
 }
 
+/// How many of the migrations this data has had.
+pub fn version(db: &Connection) -> rusqlite::Result<usize> {
+    db.pragma_query_value(None, "user_version", |r| r.get(0))
+}
+
+/// Runs the migrations the data hasn't had, each as a whole or not at all.
+pub fn bring_up_to_date(db: &mut Connection) -> rusqlite::Result<()> {
+    for (i, sql) in MIGRATIONS.iter().enumerate().skip(version(db)?) {
+        let tx = db.transaction()?;
+        tx.execute_batch(sql)?;
+        tx.pragma_update(None, "user_version", i + 1)?;
+        tx.commit()?;
+    }
+    Ok(())
+}
+
 impl Db {
     /// Opens the data, and brings it up to date. A copy is kept from before any update.
     pub fn open(path: &Path) -> Answer<Self> {
@@ -71,28 +90,24 @@ impl Db {
         db.pragma_update(None, "synchronous", "full")
             .map_err(said)?;
         db.pragma_update(None, "foreign_keys", true).map_err(said)?;
-        let done: usize = db
-            .pragma_query_value(None, "user_version", |r| r.get(0))
-            .map_err(said)?;
-        if done > MIGRATIONS.len() {
+        let done = version(&db).map_err(said)?;
+        if done > LATEST {
             return Err(NEWER.into());
         }
-        if done > 0 && done < MIGRATIONS.len() {
+        if done > 0 && done < LATEST {
             backup::before_update(path, done)?;
         }
-        for (i, sql) in MIGRATIONS.iter().enumerate().skip(done) {
-            let tx = db.transaction().map_err(said)?;
-            tx.execute_batch(sql).map_err(said)?;
-            tx.pragma_update(None, "user_version", i + 1)
-                .map_err(said)?;
-            tx.commit().map_err(said)?;
-        }
+        bring_up_to_date(&mut db).map_err(said)?;
         Ok(Self(Mutex::new(db)))
     }
 
+    /// The open file. Nothing else can save through it until this is let go.
+    pub fn hold(&self) -> MutexGuard<'_, Connection> {
+        self.0.lock().unwrap_or_else(|broken| broken.into_inner())
+    }
+
     fn with<T>(&self, work: impl FnOnce(&mut Connection) -> rusqlite::Result<T>) -> Answer<T> {
-        let mut db = self.0.lock().unwrap_or_else(|broken| broken.into_inner());
-        work(&mut db).map_err(said)
+        work(&mut self.hold()).map_err(said)
     }
 
     /// Runs one statement. Rows come back as lists, in the order the statement names its columns.
