@@ -81,7 +81,7 @@ function CaptionText({ block }: { block: Placed }) {
   if (block.kind === "missing") {
     return (
       <>
-        <b>{block.minutes} minutes with no client</b>
+        <b>{block.minutes < 60 ? `${block.minutes} minutes` : formatMinutes(block.minutes)} with no client</b>
         <p>
           {block.source}: “{block.note}.”
         </p>

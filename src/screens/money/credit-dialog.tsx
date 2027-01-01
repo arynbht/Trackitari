@@ -99,5 +99,5 @@ function CreditForm({ sheet }: { sheet: InvoiceSheet }) {
 function outcome(name: string, owed: number, money: (cents: number) => string): string {
   if (owed > 0) return `${name} then owes ${money(owed)} on this invoice.`;
   if (owed === 0) return `${name} then owes nothing on this invoice.`;
-  return `${name} has paid more than that, so you then owe them ${money(-owed)}.`;
+  return `${name} has already paid for that, so you then owe them ${money(-owed)}.`;
 }

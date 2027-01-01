@@ -72,10 +72,10 @@ function Group({ group, currency, line }: GroupProps) {
   return (
     <section className={s.group}>
       {group.heading ? (
-        <h3>
+        <h2>
           <span>{group.heading}</span>
           <span>{formatMoney(group.amountCents, currency)}</span>
-        </h3>
+        </h2>
       ) : null}
       <ul>
         {group.lines.map((one) => (
@@ -276,7 +276,7 @@ function HowToPay({ sheet: { state, payTo, payNote, dueDate, printedNumber } }: 
   details.splice(2, 0, ["Reference", `Invoice ${printedNumber}`]);
   return (
     <section className={s.pay}>
-      <h3>How to pay</h3>
+      <h2>How to pay</h2>
       {payTo.length ? (
         <>
           <p>By bank transfer, by {longDay(dueDate)}. Please put the reference on it.</p>

@@ -114,7 +114,13 @@
   font-size: 13px;
 }
 
-.outside {
+/* A day of another month is quieter, and still dark enough to read. */
+.outside b {
+  color: var(--sub);
+  font-weight: 400;
+}
+
+.outside .bar {
   opacity: 0.6;
 }
 

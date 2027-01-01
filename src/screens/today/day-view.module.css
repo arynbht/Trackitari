@@ -189,6 +189,11 @@ button.block {
     top: 4px;
   }
 
+  /* The block starts at this line and would cover the words. */
+  .loose span {
+    top: -21px;
+  }
+
   .block {
     top: var(--at-px);
     right: 0;

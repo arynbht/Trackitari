@@ -55,7 +55,7 @@ export function DayView({ day, currency, topRateCents, nowMinute, ticking }: Pro
             </div>
           ))}
           {picture.looseFrom === null ? null : (
-            <div className={styles.tick} style={place(picture.looseFrom)}>
+            <div className={`${styles.tick} ${styles.loose}`} style={place(picture.looseFrom)}>
               <span>No set time</span>
             </div>
           )}

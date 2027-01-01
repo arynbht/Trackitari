@@ -90,3 +90,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+@media (max-width: 760px) {
+  /* A part that is only a link is as easy to touch as a button. */
+  .part > div:last-child > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

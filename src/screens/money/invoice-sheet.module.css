@@ -75,7 +75,7 @@
   border-top: 1px solid var(--edge);
 }
 
-.group h3 {
+.group h2 {
   display: flex;
   justify-content: space-between;
   gap: 14px;
@@ -144,7 +144,7 @@
   border-top: 2px solid var(--ink);
 }
 
-.pay h3 {
+.pay h2 {
   font-size: 17px;
   font-weight: 650;
 }
