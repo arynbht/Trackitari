@@ -9,7 +9,7 @@ import { LogTabs } from "./log-tabs";
 vi.mock("./actions", () => ({ downloadLog: vi.fn(), saveView: vi.fn(), deleteView: vi.fn() }));
 afterEach(cleanup);
 
-const COUNTS = { all: 4, typed: 1, billable: 3, unbillable: 1 };
+const COUNTS = { all: 4, typed: 1, billable: 3, unbillable: 1, billed: 0, unbilled: 3 };
 const tabs = (params = {}) => <LogTabs view={readView(params, "2026-12-09")} counts={COUNTS} saved={[]} />;
 const download = () => userEvent.click(screen.getByRole("button", { name: "Download" }));
 

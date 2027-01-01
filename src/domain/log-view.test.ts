@@ -43,9 +43,16 @@ test.each([
   { client: ID, days: "recent" },
   { from: "2026-11-01", to: "2026-11-30", show: "typed" },
   { find: "50% off & more", task: ID },
+  { show: "billed" },
+  { show: "unbilled", client: ID, days: "this-month" },
 ])("the address of %j reads back the same", (params) => {
   const view = read(params);
   expect(read(Object.fromEntries(new URLSearchParams(writeView(view))))).toEqual(view);
+});
+
+test.each(["billed", "unbilled"])("the log can be asked for %s time, on every day", (show) => {
+  expect(read({ show })).toMatchObject({ show, span: "all" });
+  expect(writeView(read({ show }))).toBe(`show=${show}`);
 });
 
 test("the longest view fits in what the database keeps", () => {

@@ -14,6 +14,8 @@ const NAMES: Record<Show, string> = {
   typed: "Typed by hand",
   billable: "Billable",
   unbillable: "Not billable",
+  billed: "Billed",
+  unbilled: "Not billed",
 };
 
 type Props = { view: LogView; counts: LogTotals["counts"]; saved: SavedView[] };
