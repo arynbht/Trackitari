@@ -4,7 +4,7 @@ import type { Tx } from "./db";
 import { clients, projects, timeEntries } from "./schema";
 import { parseMoney } from "@/domain/money";
 import { typedRate } from "./typed";
-import { canBill, entryCents, isBilled } from "./unbilled";
+import { canBill, entryCents, isBilled, unbilledExpensesByProject } from "./unbilled";
 import { Refusal } from "./refusal";
 
 export type ClientDetails = {
@@ -33,7 +33,7 @@ export type ProjectSummary = {
   budgetEvery: "once" | "month";
   /** The price, when it isn't billed by the hour. */
   fixedCents: number | null;
-  /** Counted as `unbilledByClient` counts it, so a client's projects add up to its total. */
+  /** Counted as `unbilledByClient` counts it. An expense for the client as a whole is on no project. */
   unbilledCents: number;
   /** Null uses the client's rate. */
   rateCents: number | null;
@@ -81,10 +81,11 @@ export async function projectsOf(tx: Tx, clientId: string): Promise<ProjectSumma
     .where(eq(projects.clientId, clientId))
     .orderBy(asc(projects.name));
   const time = await timeByProject(tx, clientId);
+  const spent = await unbilledExpensesByProject(tx, clientId);
   return rows.map(({ archivedAt, ...project }) => ({
     ...project,
     minutes: time.get(project.id)?.minutes ?? 0,
-    unbilledCents: time.get(project.id)?.unbilledCents ?? 0,
+    unbilledCents: (time.get(project.id)?.unbilledCents ?? 0) + (spent.get(project.id) ?? 0),
     archived: archivedAt !== null,
   }));
 }

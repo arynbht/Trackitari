@@ -3,8 +3,18 @@ import { hourlyAmount } from "@/domain/money";
 import type { Tx } from "./db";
 import type { Me } from "./me";
 import { Refusal } from "./refusal";
-import { business, clients, invoiceLines, invoices, invoiceTotals, projects, timeEntries } from "./schema";
-import { canBill } from "./unbilled";
+import {
+  business,
+  clients,
+  expenseLines,
+  expenses,
+  invoiceLines,
+  invoices,
+  invoiceTotals,
+  projects,
+  timeEntries,
+} from "./schema";
+import { canBill, canBillExpense } from "./unbilled";
 
 export type PriceToBill = {
   clientId: string;
@@ -16,7 +26,7 @@ export type PriceToBill = {
 
 type NewLine = Omit<typeof invoiceLines.$inferInsert, "id" | "invoiceId" | "position">;
 
-/** The client's one draft, with a line added for every hour to bill that isn't on it yet. */
+/** The client's one draft, with a line added for every hour and expense to bill that isn't on it yet. */
 export async function draftInvoice(
   tx: Tx,
   me: Me,
@@ -24,13 +34,13 @@ export async function draftInvoice(
   { emptyIsFine = false }: { emptyIsFine?: boolean } = {},
 ): Promise<string> {
   const client = await billedClient(tx, clientId);
-  const hours = await hourLines(tx, clientId);
+  const work = [...(await hourLines(tx, clientId)), ...(await spentLines(tx, clientId))];
   const open = await openDraft(tx, clientId);
-  if (!emptyIsFine && !hours.length && !(open && (await hasLines(tx, open)))) {
+  if (!emptyIsFine && !work.length && !(open && (await hasLines(tx, open)))) {
     throw new Refusal(`There is nothing to bill ${client.name} for yet.`);
   }
   const id = open ?? (await newDraft(tx, me, client));
-  await addLines(tx, id, hours);
+  await addLines(tx, id, work);
   return id;
 }
 
@@ -157,7 +167,10 @@ async function newDraft(tx: Tx, me: Me, client: { id: string; termsDays: number 
 }
 
 /** What is on a draft or a numbered invoice. A canceled invoice lets go of its work. */
-const onInvoices = (tx: Tx, work: typeof invoiceLines.timeEntryId | typeof invoiceLines.priceOf) =>
+const onInvoices = (
+  tx: Tx,
+  work: typeof invoiceLines.timeEntryId | typeof invoiceLines.priceOf | typeof invoiceLines.expenseId,
+) =>
   tx
     .select({ id: work })
     .from(invoiceLines)
@@ -185,6 +198,28 @@ async function hourLines(tx: Tx, clientId: string): Promise<NewLine[]> {
     )
     .orderBy(asc(projects.name), asc(timeEntries.workDate), asc(timeEntries.startedAt), asc(timeEntries.createdAt));
   return rows.map((row) => ({ ...row, amountCents: hourlyAmount(row.minutes, row.rateCents) }));
+}
+
+/** What the client pays back, in the words the database gives each one. */
+async function spentLines(tx: Tx, clientId: string): Promise<NewLine[]> {
+  return tx
+    .select({
+      expenseId: expenses.id,
+      heading: expenseLines.heading,
+      workDate: expenses.spentOn,
+      description: expenseLines.description,
+      amountCents: expenseLines.chargeCents,
+    })
+    .from(expenses)
+    .innerJoin(expenseLines, eq(expenseLines.expenseId, expenses.id))
+    .where(
+      and(
+        eq(expenses.clientId, clientId),
+        canBillExpense,
+        notInArray(expenses.id, onInvoices(tx, invoiceLines.expenseId)),
+      ),
+    )
+    .orderBy(asc(expenses.spentOn), asc(expenses.createdAt));
 }
 
 async function hasLines(tx: Tx, invoiceId: string): Promise<boolean> {

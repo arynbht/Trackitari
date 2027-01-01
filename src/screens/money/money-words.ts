@@ -37,7 +37,12 @@ export const invoiceName = (number: number | null): string => (number === null ?
 
 export const draftLabel = (hasDraft: boolean): string => (hasDraft ? "Open the draft" : "Draft invoice");
 
-export const hoursToBill = (minutes: number): string => `${formatMinutes(minutes)} hours, `;
+/** "3:15 hours and 2 expenses, " */
+export const workToBill = ({ minutes, expenses }: { minutes: number; expenses: number }): string => {
+  const spent = `${expenses} ${expenses === 1 ? "expense" : "expenses"}`;
+  if (!minutes) return `${spent}, `;
+  return `${formatMinutes(minutes)} hours${expenses ? ` and ${spent}` : ""}, `;
+};
 
 export const priceToBill = (projectName: string): string => `Fixed price for ${projectName}, `;
 

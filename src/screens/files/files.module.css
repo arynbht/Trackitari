@@ -1,0 +1,26 @@
+.open {
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.saved {
+  display: block;
+  color: var(--sub);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.picture {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+  border-radius: 9px;
+}
+
+.about {
+  margin-top: 8px;
+  color: var(--sub);
+  font-size: 13px;
+  text-wrap: pretty;
+}

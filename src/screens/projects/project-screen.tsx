@@ -2,6 +2,7 @@ import { useCallback, type CSSProperties } from "react";
 import { monthStart, projectsWork } from "@/data/budgets";
 import { listClients } from "@/data/clients";
 import type { Tx } from "@/data/db";
+import { filesOf } from "@/data/files";
 import { latestTime } from "@/data/latest-time";
 import type { Me } from "@/data/me";
 import { notesOf } from "@/data/notes";
@@ -19,6 +20,7 @@ import { Gone } from "../clients/gone";
 import { Latest } from "../clients/latest";
 import { Notes } from "../clients/notes";
 import parts from "../clients/parts.module.css";
+import { Files } from "../files/files";
 import { ArchiveProject, ProjectButtons } from "./project-buttons";
 import { Agreed, Money } from "./side";
 import { Skyline } from "./skyline";
@@ -45,6 +47,7 @@ async function load(tx: Tx, me: Me, now: Date, id: string) {
     money: await moneyOf(tx, project),
     terms: await termsOf(tx, id),
     notes: await notesOf(tx, me, owner),
+    files: await filesOf(tx, me, owner),
     clients: await listClients(tx),
   };
 }
@@ -96,6 +99,7 @@ export function ProjectScreen({ id }: { id: string }) {
           <Money money={data.money} project={project} currency={currency} />
           <Agreed project={project} budget={work.budget} terms={data.terms} currency={currency} />
           <Notes owner={data.owner} notes={data.notes} />
+          <Files owner={data.owner} files={data.files} />
         </aside>
       </div>
     </main>

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { saveSettings } from "@/data/settings";
 import { typedRate } from "@/data/typed";
+import { parseDistanceRate } from "@/domain/drive";
 import { action } from "@/ui/app";
 
 const paymentTermsDays = z
@@ -32,6 +33,18 @@ const charging = z.object({
   paymentTermsDays,
 });
 
+const driving = z.object({
+  distanceUnit: z.enum(["mi", "km"]),
+  distanceRate: z.string().transform((text, context) => {
+    if (!text.trim()) return null;
+    const rate = parseDistanceRate(text);
+    if (rate) return rate;
+    context.addIssue({ code: "custom", message: "Enter what each one comes to, such as 0.70." });
+    return z.NEVER;
+  }),
+});
+
 export const saveYou = action(you, (tx, _me, input) => saveSettings(tx, input));
 export const saveBusiness = action(business, (tx, _me, input) => saveSettings(tx, input));
 export const saveCharging = action(charging, (tx, _me, input) => saveSettings(tx, input));
+export const saveDriving = action(driving, (tx, _me, input) => saveSettings(tx, input));

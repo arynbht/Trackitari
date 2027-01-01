@@ -2,6 +2,7 @@ import { and, eq, like } from "drizzle-orm";
 import type { Tx } from "@/data/db";
 import * as t from "@/data/schema";
 import { instantAt } from "@/domain/time";
+import { fillExpenses } from "./expenses";
 import { fillMoney } from "./money";
 import { fillTools } from "./tools";
 
@@ -130,6 +131,7 @@ export async function fillSample(tx: Tx): Promise<void> {
   await fillTasks(tx, project);
   await fillPeople(tx, client, project);
   await fillMoney(tx, client);
+  await fillExpenses(tx, client, project);
   await fillTools(tx, project);
 }
 

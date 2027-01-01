@@ -12,7 +12,7 @@ use folders::{Commit, Folder};
 use serde::Serialize;
 use serde_json::Value;
 use sessions::Mark;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
@@ -116,28 +116,39 @@ fn own_folder(
         .map_err(|_| format!("Your {usual} folder couldn't be found."))
 }
 
-/// Saves a file the app made into Downloads, beside any older one, and returns where it went.
-#[tauri::command]
-fn file_save(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<String, String> {
-    let folder = own_folder(&app, app.path().download_dir(), "Downloads")?;
-    std::fs::create_dir_all(&folder).map_err(|e| format!("The file didn't save: {e}"))?;
+/// Where a file by this name goes: beside any older one, with nothing in it that leads out of the folder.
+fn free_path(folder: &Path, name: &str) -> Result<PathBuf, String> {
     let clean: String = name
         .chars()
         .filter(|c| c.is_alphanumeric() || " .-_".contains(*c))
         .collect();
     let clean = clean.trim_start_matches('.');
-    let (stem, end) = clean.rsplit_once('.').ok_or("That file needs a name.")?;
-    let path = (1..1000)
+    if clean.trim().is_empty() {
+        return Err("That file needs a name.".into());
+    }
+    let (stem, end) = match clean.rfind('.') {
+        Some(at) => clean.split_at(at),
+        None => (clean, ""),
+    };
+    (1..1000)
         .map(|n| {
             if n == 1 {
                 clean.to_owned()
             } else {
-                format!("{stem} {n}.{end}")
+                format!("{stem} {n}{end}")
             }
         })
         .map(|n| folder.join(n))
         .find(|p| !p.exists())
-        .ok_or("There are too many files by that name in Downloads.")?;
+        .ok_or_else(|| "There are too many files by that name in Downloads.".into())
+}
+
+/// Saves a file the app made or kept into Downloads, and returns where it went.
+#[tauri::command]
+fn file_save(app: AppHandle, name: String, bytes: Vec<u8>) -> Result<String, String> {
+    let folder = own_folder(&app, app.path().download_dir(), "Downloads")?;
+    std::fs::create_dir_all(&folder).map_err(|e| format!("The file didn't save: {e}"))?;
+    let path = free_path(&folder, &name)?;
     std::fs::write(&path, bytes).map_err(|e| format!("The file didn't save: {e}"))?;
     Ok(path.display().to_string())
 }
@@ -237,5 +248,29 @@ pub fn run() {
     if let Err(error) = built {
         eprintln!("Trackitari couldn't start: {error}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_saved_file_stays_in_its_folder_and_never_takes_the_place_of_another() {
+        let folder = tempfile::tempdir().unwrap();
+        let saved = |name: &str| {
+            let path = free_path(folder.path(), name).unwrap();
+            std::fs::write(&path, "x").unwrap();
+            path.strip_prefix(folder.path())
+                .unwrap()
+                .display()
+                .to_string()
+        };
+        assert_eq!(saved("Receipt.pdf"), "Receipt.pdf");
+        assert_eq!(saved("Receipt.pdf"), "Receipt 2.pdf");
+        assert_eq!(saved("LICENSE"), "LICENSE");
+        assert_eq!(saved("LICENSE"), "LICENSE 2");
+        assert_eq!(saved("../../out:side.pdf"), "outside.pdf");
+        assert!(free_path(folder.path(), "..").is_err());
     }
 }

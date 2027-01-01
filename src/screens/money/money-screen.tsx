@@ -12,7 +12,8 @@ import { useAction } from "@/ui/use-action";
 import { DuePicture } from "./due-picture";
 import { InvoiceRows } from "./invoice-rows";
 import { draftHours, draftPrice, loadMoney, owedIn } from "./money-actions";
-import { draftLabel, headline, hoursToBill, LOG_TIME, noInvoices, NOTHING_TO_BILL, priceToBill } from "./money-words";
+import { MoneyLinks } from "./money-links";
+import { draftLabel, headline, LOG_TIME, noInvoices, NOTHING_TO_BILL, priceToBill, workToBill } from "./money-words";
 import s from "./money.module.css";
 
 type Money = Awaited<ReturnType<typeof loadMoney>>;
@@ -24,7 +25,7 @@ export function MoneyScreen() {
   const canDraft = data.hours.length + data.prices.length > 0;
   return (
     <main>
-      <PageTop here="/money" title={title} attention={attention} action={<MoneyLinks />}>
+      <PageTop here="/money" title={title} attention={attention} action={<MoneyLinks here="/money" />}>
         {data.unpaid.length ? <DuePicture unpaid={data.unpaid} today={data.today} /> : null}
       </PageTop>
       <Problem>{problem}</Problem>
@@ -52,14 +53,6 @@ export function MoneyScreen() {
   );
 }
 
-/** Reports have no place in the bar, so they open from here and from Time. */
-const MoneyLinks = () => (
-  <nav className={s.links} aria-label="More about money">
-    <Link href="/reports">Reports</Link>
-    <Link href="/reports/accounts">For your accountant</Link>
-  </nav>
-);
-
 type ToBill = {
   key: string;
   clientId: string;
@@ -69,13 +62,13 @@ type ToBill = {
   draft: () => ReturnType<typeof draftHours>;
 };
 
-/** Hours by client, then fixed prices: each is something that can go on an invoice today. */
+/** Hours and expenses by client, then fixed prices: each is something that can go on an invoice today. */
 function toBill({ hours, prices }: Money): ToBill[] {
   return [
     ...hours.map((row) => ({
       ...row,
       key: row.clientId,
-      says: hoursToBill(row.minutes),
+      says: workToBill(row),
       draft: () => draftHours(row.clientId),
     })),
     ...prices.map((row) => ({

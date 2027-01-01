@@ -1,4 +1,7 @@
+import { sql } from "drizzle-orm";
 import { customType, integer, sqliteTable, sqliteView, text } from "drizzle-orm/sqlite-core";
+import { toHex } from "@/domain/bytes";
+import type { Category } from "@/domain/expense";
 import { newId } from "./id";
 
 /** The tables in `migrations`, as the queries see them. A test fails when the two differ. */
@@ -33,6 +36,10 @@ export const business = sqliteTable("business", {
   started: flag("started").notNull().default(false),
   claudeCode: flag("claude_code").notNull().default(false),
   secondFolder: text("second_folder").notNull().default(""),
+  distanceUnit: text("distance_unit", { enum: ["mi", "km"] })
+    .notNull()
+    .default("mi"),
+  distanceRate: integer("distance_rate"),
 });
 
 /** How a client pays by bank transfer. What the codes are called depends on the country. */
@@ -198,6 +205,7 @@ export const invoiceLines = sqliteTable("invoice_lines", {
   amountCents: integer("amount_cents").notNull(),
   timeEntryId: text("time_entry_id"),
   priceOf: text("price_of"),
+  expenseId: text("expense_id"),
 });
 
 export const payments = sqliteTable("payments", {
@@ -238,5 +246,46 @@ export const calendars = sqliteTable("calendars", {
   address: text().notNull(),
   readAt: moment("read_at"),
   problem: text().notNull().default(""),
+  createdAt: createdAt(),
+});
+
+/** What the person spent, or drove. `expense_lines` has what it says and charges on an invoice. */
+export const expenses = sqliteTable("expenses", {
+  id: id(),
+  clientId: text("client_id"),
+  projectId: text("project_id"),
+  spentOn: text("spent_on").notNull(),
+  description: text().notNull(),
+  category: text().$type<Category>().notNull(),
+  amountCents: integer("amount_cents").notNull().default(0),
+  distanceTenths: integer("distance_tenths"),
+  /** The database works out these two, and what a drive comes to, so nothing here sets them. */
+  distanceUnit: text("distance_unit", { enum: ["mi", "km"] }),
+  distanceRate: integer("distance_rate"),
+  billable: flag("billable").notNull().default(false),
+  markupBasisPoints: integer("markup_basis_points").notNull().default(0),
+  createdAt: createdAt(),
+});
+
+export const expenseLines = sqliteView("expense_lines", {
+  expenseId: text("expense_id").notNull(),
+  heading: text().notNull(),
+  description: text().notNull(),
+  chargeCents: integer("charge_cents").notNull(),
+}).existing();
+
+/** The bytes go in with `unhex` and come out with `hex`, because only text and numbers pass to the data file. */
+const bytes = customType<{ data: Uint8Array; driverData: string }>({
+  dataType: () => "blob",
+  toDriver: (content) => sql`unhex(${toHex(content)})`,
+});
+
+export const files = sqliteTable("files", {
+  id: id(),
+  clientId: text("client_id"),
+  projectId: text("project_id"),
+  expenseId: text("expense_id"),
+  name: text().notNull(),
+  content: bytes("content").notNull(),
   createdAt: createdAt(),
 });

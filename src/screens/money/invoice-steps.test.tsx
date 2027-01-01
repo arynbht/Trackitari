@@ -57,7 +57,7 @@ test("a draft shows the three steps, and only the PDF can be done yet", async ()
   for (const name of ["Save it as a PDF", "Email it", "When the money arrives"]) {
     expect(screen.getByRole("heading", { name })).toBeTruthy();
   }
-  expect(page()).toContain("It gets number 1042 and today’s date, and its hours count as billed.");
+  expect(page()).toContain("It gets number 1042 and today’s date, and everything on it counts as billed.");
   expect(page()).toContain("Once it has been sent, you can mark it paid here.");
   expect(button("Save the PDF")).toBeTruthy();
   expect(button("Change the lines")).toBeTruthy();
@@ -207,7 +207,7 @@ test("canceling asks once more, says what it means, and keeps the number used", 
   await user.click(button("Cancel this invoice"));
   const dialog = within(screen.getByRole("dialog"));
   expect(screen.getByRole("dialog").textContent).toContain(
-    "Its hours can be billed again, and number 1042 stays used.",
+    "Its hours and expenses can be billed again, and number 1042 stays used.",
   );
   await user.click(dialog.getByRole("button", { name: "Keep it" }));
   expect((await row()).voidedAt).toBeNull();

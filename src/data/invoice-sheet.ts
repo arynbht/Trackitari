@@ -124,6 +124,8 @@ async function groupsOf(tx: Tx, invoiceId: string): Promise<SheetGroup[]> {
     .where(eq(invoiceLines.invoiceId, invoiceId))
     .orderBy(
       sql`${invoiceLines.heading} = ''`,
+      // What was spent for the client, and for none of their projects, comes after the projects.
+      sql`${invoiceLines.heading} = 'Expenses'`,
       asc(invoiceLines.heading),
       asc(invoiceLines.workDate),
       asc(invoiceLines.position),

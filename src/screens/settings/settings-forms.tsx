@@ -1,12 +1,13 @@
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import type { Result } from "@/data/refusal";
 import type { Settings } from "@/data/settings";
+import { typedDistanceRate } from "@/domain/drive";
 import { Button } from "@/ui/button";
 import { SelectField, TextField } from "@/ui/field";
 import { Problem } from "@/ui/notice";
 import { useAction } from "@/ui/use-action";
 import { typedAmount } from "../clients/project-dialog";
-import { saveBusiness, saveCharging, saveYou } from "./actions";
+import { saveBusiness, saveCharging, saveDriving, saveYou } from "./actions";
 import styles from "./settings.module.css";
 
 type Props = { settings: Settings; timeZones: string[]; currencies: { code: string; name: string }[] };
@@ -17,6 +18,7 @@ export function SettingsForms({ settings, timeZones, currencies }: Props) {
       <YouForm settings={settings} timeZones={timeZones} />
       <BusinessForm settings={settings} />
       <ChargingForm settings={settings} currencies={currencies} />
+      <DrivingForm settings={settings} />
     </>
   );
 }
@@ -101,6 +103,25 @@ function ChargingForm({ settings, currencies }: Pick<Props, "settings" | "curren
         ))}
       </SelectField>
       <TextField label="Days to pay" inputMode="numeric" {...form.field("paymentTermsDays")} />
+    </Part>
+  );
+}
+
+function DrivingForm({ settings: { distanceUnit, distanceRate } }: Pick<Props, "settings">) {
+  const form = useSettingsForm({ distanceUnit, distanceRate: typedDistanceRate(distanceRate) }, saveDriving);
+  return (
+    <Part title="Driving" button="Save driving" form={form}>
+      <SelectField label="You count in" {...form.field("distanceUnit")}>
+        <option value="mi">Miles</option>
+        <option value="km">Kilometers</option>
+      </SelectField>
+      <TextField
+        label="What each one comes to"
+        inputMode="decimal"
+        placeholder="0.70"
+        hint="Your tax office may set a rate each year. Drives already written down keep theirs."
+        {...form.field("distanceRate")}
+      />
     </Part>
   );
 }
