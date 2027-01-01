@@ -17,16 +17,20 @@ export type EmailedInvoice = {
 export function invoiceEmail(invoice: EmailedInvoice, email: string): string {
   const { number, from, to } = invoice;
   const subject = `Invoice ${number} from ${from.name}`;
-  const body = [
+  return mailTo(email, subject, [
     "Hello,",
     "",
     `Attached is invoice ${number} for ${to.name}. ${moneyOf(invoice)}`,
     "",
     "Thank you,",
     from.name,
-  ].join("\r\n");
+  ]);
+}
+
+/** The address that opens a new email with these words in it. */
+export function mailTo(email: string, subject: string, lines: string[]): string {
   const address = encodeURIComponent(email).replaceAll("%40", "@");
-  return `mailto:${address}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  return `mailto:${address}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\r\n"))}`;
 }
 
 function moneyOf({ number, state, totalCents, balanceCents, currency, dueDate }: EmailedInvoice): string {

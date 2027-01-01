@@ -71,6 +71,18 @@ export async function billPrice(tx: Tx, me: Me, projectId: string): Promise<stri
   return id;
 }
 
+/** Puts a line that bills no hours on the client's draft, such as a deposit. Less than nothing takes money off. */
+export async function billWords(
+  tx: Tx,
+  me: Me,
+  clientId: string,
+  line: { description: string; amountCents: number },
+): Promise<{ invoiceId: string; lineId: string }> {
+  const client = await billedClient(tx, clientId);
+  const invoiceId = (await openDraft(tx, clientId)) ?? (await newDraft(tx, me, client));
+  return { invoiceId, lineId: await saveLine(tx, invoiceId, line) };
+}
+
 /** Adds a line the person wrote, or changes a line. A line billing hours only takes new words. */
 export async function saveLine(
   tx: Tx,

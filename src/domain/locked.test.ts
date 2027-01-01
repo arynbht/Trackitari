@@ -7,7 +7,9 @@ test("open time isn't locked", () => {
 });
 
 test("one piece of time says what locks it and what to do", () => {
-  expect(whyLocked({ billed: true })).toBe("This time is billed, so it can't change. Cancel its invoice first, or undo its import.");
+  expect(whyLocked({ billed: true })).toBe(
+    "This time is billed, so it can't change. Cancel its invoice first, or undo its import.",
+  );
 });
 
 test("among many, it says how many and that nothing changed", () => {
