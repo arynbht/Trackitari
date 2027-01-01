@@ -82,6 +82,20 @@ describe("taking everything out", () => {
     }
   });
 
+  it("has money taken off as a number, so a spreadsheet can add it up", async () => {
+    const { store: mine } = await memoryStore();
+    await mine.write(async (tx) => {
+      const [client] = await tx.insert(clients).values({ name: "-Harbor" }).returning();
+      const made = { clientId: client!.id, currency: "USD", termsDays: 30 };
+      const [draft] = await tx.insert(invoices).values(made).returning();
+      const line = { invoiceId: draft!.id, position: 1, description: "-1+1", amountCents: -50_000 };
+      await tx.insert(invoiceLines).values(line);
+    });
+    const files = await mine.read(async (tx) => takeOut(tx, await meOf(tx), SAMPLE_NOW));
+    const lines = files.find(([path]) => path === "Invoice lines.csv")?.[1];
+    expect(parseCsv(String(lines))[1]).toEqual(["Draft", "'-Harbor", "", "", "'-1+1", "", "", "-500.00", "USD"]);
+  });
+
   it("has the files themselves, each under its own name", () => {
     const kept = out.filter(([path]) => path.includes("/"));
     const text = (content: Uint8Array | string) => new TextDecoder().decode(content as Uint8Array);
