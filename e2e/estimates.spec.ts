@@ -18,6 +18,31 @@ test("an estimate gets its number and PDF, and a yes becomes a project @phone", 
   await expect(page).toHaveURL(/#\/projects\//);
 });
 
+test("a yes to a range with an optional line says what was agreed @phone", async ({ page }) => {
+  await page.goto("/#/money/estimates/new");
+  await page.getByLabel("Client").selectOption("Harbor Dental");
+  await page.getByLabel("Title").fill("Phone app");
+  await page.getByLabel("Description").fill("First version");
+  await page.getByLabel("Hours").fill("10 to 14");
+  await page.getByLabel("Tax, percent").fill("10");
+  await page.getByRole("button", { name: "Add a fixed amount" }).click();
+  const extra = page.getByRole("group", { name: "Line 2" });
+  await extra.getByLabel("Description").fill("Spanish version");
+  await extra.getByLabel("Amount").fill("400");
+  await extra.getByLabel("Optional").check();
+  await expect(headline(page)).toHaveText("$1,320 to $1,848 for Harbor Dental, not sent yet.");
+  await page.getByRole("button", { name: "Save the PDF" }).click();
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Number it and save the PDF" }).click();
+  await downloading;
+  await page.getByRole("button", { name: "Mark accepted" }).click();
+  const dialog = page.getByRole("dialog", { name: "What did they agree to?" });
+  await dialog.getByLabel("Hours agreed for First version").fill("12");
+  await dialog.getByLabel("Spanish version").check();
+  await dialog.getByRole("button", { name: "Mark accepted" }).click();
+  await expect(headline(page)).toHaveText("Harbor Dental said yes to $2,024.");
+});
+
 test("old hours come in from a file, once", async ({ page }) => {
   await page.goto("/#/import");
   const old = {

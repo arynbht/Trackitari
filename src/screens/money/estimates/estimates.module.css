@@ -128,7 +128,7 @@
 
 .line {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 100px 120px 104px auto;
+  grid-template-columns: minmax(0, 1fr) 100px 110px 140px auto;
   gap: 12px;
   align-items: start;
   padding: 12px 0;
@@ -143,8 +143,9 @@
 .sum,
 .remove {
   align-self: start;
+  align-content: center;
+  min-height: 44px;
   margin-top: 25px;
-  line-height: 44px;
 }
 
 .sum {
@@ -195,6 +196,7 @@
 }
 
 .agreed dd {
+  flex: none;
   font-weight: 600;
 }
 
