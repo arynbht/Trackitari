@@ -86,3 +86,8 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2027-01-01 Nothing says how old the newest copy in the second place is; after one failed notice it can stay stale unseen. · seen on T-0113
 - 2027-01-01 There is no `docs/restore.md` telling someone how to get a copy back when the app can't open or the computer is gone. · seen on T-0113
 - 2027-01-01 [tool] `pnpm test:rust` in this worktree builds into `/home/user/sensi/src-tauri/target`, another project's folder. · seen on T-0110
+- 2027-01-01 On the first page a folder's client list offers no client, because the one being typed isn't saved until `Start my day`. The folder has to be given its client later, in Tools. · seen on T-0119
+- 2027-01-01 The list of client colours and their names is now in both `src/screens/clients/client-dialog.tsx` and `src/screens/start/start-screen.tsx`. · seen on T-0119
+- 2027-01-01 [tool] `pnpm dev` and `pnpm shots` can't show the first page, because the sample is always started. · seen on T-0119
+- 2027-01-01 [tool] happy-dom has no `document.fonts`, so a test that renders Today with its data crashes in `captions.tsx`. `src/app.test.tsx` now supplies it; `test/open.ts` could do it for every test. · seen on T-0119
+- 2027-01-01 src/data/seen.ts:50: every read of the tools saves each Claude Code mark it is given again, one insert at a time inside one write, so screens' saves may wait after a busy fortnight. Unproven: read from the code, not timed. · seen on T-0111

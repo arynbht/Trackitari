@@ -1,0 +1,217 @@
+.top {
+  overflow: hidden;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  min-height: 72px;
+}
+
+.brand {
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+
+.hello {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  gap: 40px;
+  align-items: end;
+}
+
+.hello h1 {
+  padding: 22px 0 16px;
+  font-size: clamp(31px, 3.8vw, 52px);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  font-weight: 560;
+}
+
+.hello h1 span {
+  display: block;
+}
+
+.yours {
+  color: var(--sun);
+}
+
+.lead {
+  max-width: 46ch;
+  padding-bottom: 34px;
+  color: var(--pale);
+  font-size: 17px;
+  text-wrap: pretty;
+}
+
+.sky {
+  position: relative;
+  height: 218px;
+}
+
+.sky::before,
+.sky::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--grid);
+}
+
+.sky::before {
+  left: 40px;
+}
+
+.sky::after {
+  left: 240px;
+}
+
+.sky small {
+  position: absolute;
+  top: 0;
+  color: var(--pale);
+  font-size: 13px;
+}
+
+.sky small:nth-of-type(1) {
+  left: 50px;
+}
+
+.sky small:nth-of-type(2) {
+  left: 250px;
+}
+
+.block {
+  position: absolute;
+  left: 40px;
+  bottom: 0;
+  width: 200px;
+  height: 158px;
+  overflow: hidden;
+  padding: 12px 14px;
+  border-radius: 5px 5px 0 0;
+  color: var(--on-colour);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.block b {
+  display: block;
+  font-weight: 650;
+}
+
+.block strong {
+  display: block;
+  font-size: 27px;
+  letter-spacing: -0.02em;
+  font-weight: 650;
+}
+
+.block span {
+  font-size: 13px;
+}
+
+.colours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+}
+
+.colours legend {
+  padding: 0 0 6px;
+  font-weight: 650;
+  font-size: 14px;
+}
+
+.colours input {
+  appearance: none;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.colours input:checked {
+  outline: 3px solid var(--rule);
+  outline-offset: 2px;
+}
+
+.colours input:focus-visible {
+  outline: 3px solid var(--rule);
+  outline-offset: 4px;
+}
+
+/* One group on one ground, though each tool is a part of its own. */
+.tools {
+  background: var(--paper);
+}
+
+/* The `nth-of-type` is only there to outweigh the ground that every second part gets. */
+.tools > section:nth-of-type(n) {
+  background: var(--paper);
+  padding-block: 18px;
+}
+
+.toolsHead {
+  padding: 30px var(--gutter) 12px;
+}
+
+.toolsHead p {
+  margin-top: 5px;
+  color: var(--sub);
+  text-wrap: pretty;
+}
+
+.go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 22px;
+  padding: 26px var(--gutter) 40px;
+  background: var(--band);
+}
+
+/* Not the error beside the button, which has colours of its own. */
+.go p:not([role="alert"]) {
+  max-width: 52ch;
+  color: var(--sub);
+  text-wrap: pretty;
+}
+
+@media (max-width: 760px) {
+  .hello {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .hello h1 {
+    padding: 8px 0 14px;
+  }
+
+  .lead {
+    padding-bottom: 8px;
+    font-size: 16px;
+  }
+
+  .sky {
+    height: 190px;
+  }
+
+  .block {
+    height: 132px;
+  }
+
+  .colours input {
+    width: 46px;
+    height: 46px;
+  }
+
+  .go {
+    display: grid;
+    justify-items: start;
+  }
+}
