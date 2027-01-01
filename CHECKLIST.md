@@ -11,7 +11,7 @@ What must stay true for this repo. `[x]` passed when it was last run, `[ ]` is s
 
 ## cicd
 
-- [x] CI runs secrets, code and package scans, lint, types, tests and the build on every PR · stage: foundation · check: `.github/workflows/ci.yml`
+- [x] CI runs secrets, code and package scans, lint, types, tests and the build on every PR, and the Rust package scan, lint, format and tests when Rust files or migrations changed · stage: foundation · check: `.github/workflows/ci.yml`
 - [x] CI builds the Windows installer · stage: hardening · check: the last "Installers" run on `installed-app` passed
 
 ## cloud

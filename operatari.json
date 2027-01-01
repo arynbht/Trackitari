@@ -27,6 +27,11 @@
         "name": "tests (Rust, src-tauri)",
         "dir": "src-tauri",
         "run": ["cargo", "test"]
+      },
+      {
+        "name": "format (Rust, src-tauri)",
+        "dir": "src-tauri",
+        "run": ["cargo", "fmt", "--check"]
       }
     ]
   },
