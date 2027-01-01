@@ -38,7 +38,7 @@ export function InvoiceSteps({ sheet, email, writtenOn, remind, today }: Props) 
       <ol className={s.steps}>
         <SavePdf save={() => savePdf(id)} first={draft}>
           {draft
-            ? `It gets number ${printedNumber} and today’s date, and its hours count as billed.`
+            ? `It gets number ${printedNumber} and today’s date, and everything on it counts as billed.`
             : `It has number ${printedNumber}. Saving it again gives you the same invoice.`}
         </SavePdf>
         <EmailStep
