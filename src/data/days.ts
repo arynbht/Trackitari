@@ -5,6 +5,7 @@ import { addDays, formatClock, instantAt, localDate, minuteOfDay } from "@/domai
 import type { Tx } from "./db";
 import type { Me } from "./me";
 import { activity, clients, projects, suggestions, tasks, timeEntries } from "./schema";
+import { isBilled } from "./unbilled";
 
 type ProjectRow = typeof projects.$inferSelect | null;
 type ClientRow = typeof clients.$inferSelect | null;
@@ -73,6 +74,7 @@ async function loggedBlocks(tx: Tx, me: Me, from: string, to: string, now: Date)
       client: clients,
       task: { id: tasks.id, name: tasks.name },
       step: terms.step,
+      billed: isBilled,
     })
     .from(timeEntries)
     .innerJoin(projects, eq(projects.id, timeEntries.projectId))
@@ -80,7 +82,7 @@ async function loggedBlocks(tx: Tx, me: Me, from: string, to: string, now: Date)
     .leftJoin(tasks, eq(tasks.id, timeEntries.taskId))
     .where(and(gte(timeEntries.workDate, from), lte(timeEntries.workDate, to)))
     .orderBy(asc(timeEntries.startedAt), asc(timeEntries.createdAt));
-  return rows.map(({ entry, project, client, task, step }) => {
+  return rows.map(({ entry, project, client, task, step, billed }) => {
     const start = entry.startedAt && minuteOfDay(entry.startedAt, me.timezone);
     const running = entry.minutes === null;
     const minutes = entry.minutes ?? length(entry.startedAt ?? now, now);
@@ -97,7 +99,7 @@ async function loggedBlocks(tx: Tx, me: Me, from: string, to: string, now: Date)
         rateCents: entry.billable ? entry.rateCents : 0,
         note: entry.note,
         source: running ? `Since ${formatClock(start ?? 0)}` : entry.sourceLabel,
-        billed: false,
+        billed,
         task,
       },
     };
