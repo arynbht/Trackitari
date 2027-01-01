@@ -9,6 +9,7 @@ import { ClientScreen } from "./screens/clients/client-screen";
 import { ClientsScreen } from "./screens/clients/clients-screen";
 import { FindBox } from "./screens/find/find-box";
 import { NewMenu } from "./screens/find/new-menu";
+import { ImportScreen } from "./screens/import/import-screen";
 import { EstimateScreen } from "./screens/money/estimates/estimate-screen";
 import { EstimatesScreen } from "./screens/money/estimates/estimates-screen";
 import { InvoiceScreen } from "./screens/money/invoice-screen";
@@ -50,6 +51,7 @@ const SCREENS: Record<string, (route: Route) => ReactNode> = {
     if (part === "tools") return <ToolsScreen />;
     return part === "backups" ? <BackupsScreen /> : <SettingsScreen />;
   },
+  import: () => <ImportScreen />,
   time: (route) => <TimeScreen route={route} />,
 };
 
