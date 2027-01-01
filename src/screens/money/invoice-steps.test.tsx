@@ -58,6 +58,7 @@ test("a draft shows the three steps, and only the PDF can be done yet", async ()
     expect(screen.getByRole("heading", { name })).toBeTruthy();
   }
   expect(page()).toContain("It gets number 1042 and today’s date, and its hours count as billed.");
+  expect(page()).toContain("Once it has been sent, you can mark it paid here.");
   expect(button("Save the PDF")).toBeTruthy();
   expect(button("Change the lines")).toBeTruthy();
   for (const name of ["Write the email", "Mark it paid", "Cancel this invoice"]) noButton(name);

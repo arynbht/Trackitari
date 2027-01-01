@@ -8,7 +8,18 @@ import { preview, build } from "vite";
 const [folder = process.env.OPERATARI_SHOTS_DIR ?? "shots", ...asked] = process.argv.slice(2);
 const screens = asked.length
   ? asked
-  : ["today", "time", "time/month", "time/log", "clients", "money", "settings", "settings/tools", "settings/backups"];
+  : [
+      "today",
+      "time",
+      "time/month",
+      "time/log",
+      "clients",
+      "money",
+      "settings",
+      "settings/tools",
+      "settings/backups",
+      "?first",
+    ];
 const sizes = { laptop: { width: 1366, height: 820 }, phone: { width: 390, height: 844 } };
 
 mkdirSync(folder, { recursive: true });
@@ -24,9 +35,9 @@ await Promise.all(
       reducedMotion: "reduce",
     });
     for (const screen of screens) {
-      await page.goto(`${address}#/${screen}`);
+      await page.goto(screen.startsWith("?") ? `${address}${screen}` : `${address}#/${screen}`);
       await page.waitForFunction(() => document.querySelector("h1")?.textContent?.trim());
-      await page.screenshot({ path: join(folder, `${screen.replaceAll("/", "-")}-${size}.png`), fullPage: true });
+      await page.screenshot({ path: join(folder, `${screen.replaceAll(/[/?]/g, "-")}-${size}.png`), fullPage: true });
     }
   }),
 );

@@ -30,6 +30,13 @@ export function fillDay(native: Native, readMeetings: ReadMeetings): Promise<boo
   return running;
 }
 
+/** As `fillDay`, for a tool just connected: a run already under way listed the tools before it was. */
+export async function fillDayAnew(native: Native, readMeetings: ReadMeetings): Promise<boolean> {
+  // What went wrong in that run is its own caller's to say.
+  await running?.catch(() => false);
+  return fillDay(native, readMeetings);
+}
+
 /** One at a time. Only the saving is inside `store.write`, so the screens are never held up. */
 async function readTools(native: Native, readMeetings: ReadMeetings): Promise<boolean> {
   const tools = await native.store.read(toolsToRead);

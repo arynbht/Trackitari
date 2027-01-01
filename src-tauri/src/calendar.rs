@@ -21,8 +21,7 @@ const LARGEST: usize = 5_000_000;
 const REDIRECTS: usize = 3;
 
 const NOT_A_SERVICE: &str = "That address isn't one from Google Calendar, Outlook or iCloud. Copy the secret address from your calendar's settings again.";
-const NOT_A_CALENDAR: &str =
-    "That address didn't give a calendar. Copy the secret address from your calendar's settings again.";
+const NOT_A_CALENDAR: &str = "That address didn't give a calendar. Copy the secret address from your calendar's settings again.";
 const REFUSED: &str = "The calendar service refused that address. Copy the secret address from your calendar's settings again.";
 const TOO_OFTEN: &str =
     "The calendar service is getting too many requests. Wait a few minutes and try again.";
@@ -44,6 +43,8 @@ pub async fn read(address: &str) -> Result<String, String> {
     // Redirects are followed by hand, so that each one is checked before anything is sent to it.
     let client = Client::builder()
         .https_only(true)
+        // Some services refuse a request that doesn't say what it is from.
+        .user_agent("Trackitari")
         .redirect(redirect::Policy::none())
         .build()
         .map_err(|_| UNREACHABLE)?;
@@ -122,11 +123,7 @@ fn calendar_in(body: &[u8]) -> Result<String, &'static str> {
 }
 
 async fn get(client: Client, address: Url) -> Result<Answer, &'static str> {
-    let mut response = client
-        .get(address)
-        .send()
-        .await
-        .map_err(|_| UNREACHABLE)?;
+    let mut response = client.get(address).send().await.map_err(|_| UNREACHABLE)?;
     let status = response.status();
     if status.is_redirection() {
         let to = response.headers().get(header::LOCATION);
@@ -158,19 +155,22 @@ mod tests {
     use std::sync::Mutex;
     use tauri::async_runtime::block_on;
 
-    const ADDRESS: &str =
-        "https://calendar.google.com/calendar/ical/pat%40example.com/private-k3y9d8f7/basic.ics?token=s3cretT0ken";
+    const ADDRESS: &str = "https://calendar.google.com/calendar/ical/pat%40example.com/private-k3y9d8f7/basic.ics?token=s3cretT0ken";
     const CALENDAR: &str = "BEGIN:VCALENDAR\r\nEND:VCALENDAR";
 
     /// Reads `ADDRESS` from a service that gives these answers in turn, and says what was asked for.
     fn ask(answers: Vec<Answer>) -> (Result<String, &'static str>, Vec<String>) {
         let answers = Mutex::new(answers.into_iter());
         let asked = Mutex::new(Vec::new());
-        let read = block_on(fetched(Url::parse(ADDRESS).expect("address"), WAIT, |url| {
-            asked.lock().expect("asked").push(url.to_string());
-            let answer = answers.lock().expect("answers").next();
-            async move { answer.ok_or(UNREACHABLE) }
-        }));
+        let read = block_on(fetched(
+            Url::parse(ADDRESS).expect("address"),
+            WAIT,
+            |url| {
+                asked.lock().expect("asked").push(url.to_string());
+                let answer = answers.lock().expect("answers").next();
+                async move { answer.ok_or(UNREACHABLE) }
+            },
+        ));
         (read, asked.into_inner().expect("asked"))
     }
 
@@ -239,7 +239,11 @@ mod tests {
             "",
         ] {
             assert_eq!(checked(address), Err(NOT_A_SERVICE), "{address}");
-            assert_eq!(block_on(read(address)), Err(NOT_A_SERVICE.into()), "{address}");
+            assert_eq!(
+                block_on(read(address)),
+                Err(NOT_A_SERVICE.into()),
+                "{address}"
+            );
         }
     }
 

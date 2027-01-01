@@ -14,6 +14,7 @@ const ASKED: usize = 10;
 const BEFORE_UPDATE: usize = 5;
 const BEFORE_RESTORE: usize = 5;
 const A_DAY: Duration = Duration::from_secs(24 * 60 * 60);
+const AN_HOUR: Duration = Duration::from_secs(60 * 60);
 
 const DAMAGED: &str = "That copy is damaged, so nothing was changed.";
 const NEWER: &str =
@@ -126,16 +127,17 @@ fn save_in(chosen: &Path, copy: &Path, name: &str, kind: &str, most: usize) -> A
 /// second fails.
 fn copy_to_both(data: &Path, name: &str, kind: &str, most: usize) -> Answer<()> {
     copy(data, name)?;
-    keep_newest(&folder_for(data), kind, most)?;
-    let Some(chosen) = second_place(data)? else {
-        return Ok(());
-    };
-    save_in(&chosen, &folder_for(data).join(name), name, kind, most).map_err(|e| {
-        format!(
-            "The copy is on this computer, but something went wrong in your second place, {}. {e}",
-            chosen.display()
-        )
-    })
+    // Old copies that won't go mustn't keep the new one from the second place.
+    let cleared = keep_newest(&folder_for(data), kind, most);
+    if let Some(chosen) = second_place(data)? {
+        save_in(&chosen, &folder_for(data).join(name), name, kind, most).map_err(|e| {
+            format!(
+                "The copy is on this computer, but something went wrong in your second place, {}. {e}",
+                chosen.display()
+            )
+        })?;
+    }
+    cleared
 }
 
 fn count(copy: &Path, table: &str) -> Option<u64> {
@@ -196,7 +198,28 @@ pub fn list(data: &Path) -> Answer<Vec<Backup>> {
     Ok(files_in(&folder)?.into_iter().map(about).collect())
 }
 
+/// Clears copies cut off half-way, such as by a power cut. One made in the last hour may still be
+/// being written.
+fn clear_half_made(folder: &Path) -> Answer<()> {
+    let unread = failed("Your backups couldn't be read");
+    for file in fs::read_dir(folder).map_err(&unread)? {
+        let file = file.map_err(&unread)?;
+        let half_made = file.file_name().to_string_lossy().ends_with(".db.tmp");
+        let old = file
+            .metadata()
+            .and_then(|about| about.modified())
+            .is_ok_and(|at| at.elapsed().is_ok_and(|age| age > AN_HOUR));
+        if half_made && old {
+            fs::remove_file(file.path())
+                .map_err(failed("A half-made backup couldn't be cleared"))?;
+        }
+    }
+    Ok(())
+}
+
+/// Keeps that many of a kind, and nothing half-made.
 fn keep_newest(folder: &Path, kind: &str, most: usize) -> Answer<()> {
+    clear_half_made(folder)?;
     let old = files_in(folder)?
         .into_iter()
         .filter(|file| file.name.starts_with(kind))
@@ -380,6 +403,41 @@ mod tests {
             all.iter().filter(|b| b.name.starts_with("update-")).count(),
             1
         );
+    }
+
+    #[test]
+    fn a_copy_cut_off_long_ago_is_cleared_but_not_one_being_made() {
+        let folder = tempfile::tempdir().unwrap();
+        let data = data_with(folder.path(), "kept");
+        let copies = super::folder(&data).unwrap();
+        let two_hours_ago = SystemTime::now() - AN_HOUR - AN_HOUR;
+        for (name, at) in [
+            ("day-1.db.tmp", two_hours_ago),
+            ("day-2.db.tmp", SystemTime::now()),
+            ("notes.tmp", two_hours_ago),
+        ] {
+            let file = fs::File::create(copies.join(name)).unwrap();
+            file.set_modified(at).unwrap();
+        }
+        assert!(daily(&data, SystemTime::now()).unwrap());
+        assert!(!copies.join("day-1.db.tmp").exists());
+        assert!(copies.join("day-2.db.tmp").exists());
+        assert!(copies.join("notes.tmp").exists());
+    }
+
+    #[test]
+    fn an_old_copy_that_will_not_go_does_not_keep_the_new_one_from_the_second_place() {
+        let folder = tempfile::tempdir().unwrap();
+        let second = tempfile::tempdir().unwrap();
+        let (data, db) = business(folder.path());
+        choose_second(&db, second.path());
+        // Folders with a copy's name, which can't be removed as a file can.
+        for n in 0..DAILY {
+            fs::create_dir_all(folder_for(&data).join(format!("day-{n:04}.db"))).unwrap();
+        }
+        let said = daily(&data, SystemTime::now() + A_DAY + A_DAY).unwrap_err();
+        assert!(said.contains("old backup"), "{said}");
+        assert_eq!(names_in(&second.path().join("Trackitari"), "day-").len(), 1);
     }
 
     #[test]

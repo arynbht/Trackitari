@@ -34,13 +34,13 @@ pub fn folder(home: &Path) -> PathBuf {
     home.join(".claude").join("projects")
 }
 
-/// When Claude Code was at work, from the sessions that changed since then, the oldest first.
+/// When Claude Code was at work since then, the oldest first. A session may have begun long before.
 pub fn read(sessions: &Path, since: u64) -> Result<Vec<Mark>, String> {
-    let since = UNIX_EPOCH + Duration::from_secs(since);
     let mut marks = Marks::new();
-    for file in changed_files(sessions, since)? {
+    for file in changed_files(sessions, UNIX_EPOCH + Duration::from_secs(since))? {
         read_file(&file, &mut marks);
     }
+    marks.retain(|_, at| *at >= since);
     Ok(oldest_first(marks))
 }
 
@@ -271,6 +271,17 @@ mod tests {
                 at: NOON
             }]
         );
+    }
+
+    #[test]
+    fn a_session_begun_long_before_brings_only_what_came_since() {
+        let root = sessions(&[
+            line("2026-10-01T09:00:00Z", "/work/booking"),
+            line("2026-12-09T13:45:00Z", "/work/booking"),
+        ]);
+        let found = read(root.path(), NOON).expect("sessions");
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].at, NOON);
     }
 
     #[test]

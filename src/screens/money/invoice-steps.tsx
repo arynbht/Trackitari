@@ -88,13 +88,21 @@ function EmailStep({ sheet, email, writtenOn }: Omit<Props, "today">) {
   );
 }
 
+const MONEY_SAYS: Record<InvoiceSheet["state"], string> = {
+  draft: "Once it has been sent, you can mark it paid here.",
+  due: "Look in your bank account, then say so here.",
+  late: "Look in your bank account, then say so here.",
+  paid: "All of it has arrived.",
+  canceled: "",
+};
+
 function MoneyStep({ sheet, today }: { sheet: InvoiceSheet; today: string }) {
   const [paying, setPaying] = useState(false);
   const { state, payments } = sheet;
   return (
     <li>
       <h2>When the money arrives</h2>
-      <p>{state === "paid" ? "All of it has arrived." : "Look in your bank account, then say so here."}</p>
+      <p>{MONEY_SAYS[state]}</p>
       <Payments sheet={sheet} payments={payments} />
       {state === "due" || state === "late" ? <Button onClick={() => setPaying(true)}>Mark it paid</Button> : null}
       <PaymentDialog sheet={sheet} today={today} open={paying} onClose={() => setPaying(false)} />

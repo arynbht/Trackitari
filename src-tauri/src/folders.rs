@@ -166,7 +166,12 @@ fn from_log(log: &str) -> Vec<Commit> {
 fn ask(path: &Path, args: &[&str]) -> Result<Output, String> {
     let mut git = Command::new("git");
     git.arg("--no-pager")
-        .args(["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"])
+        .args([
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+        ])
         .arg("-C")
         .arg(path)
         .args(args)
@@ -263,7 +268,12 @@ mod tests {
         let mut child = Command::new("git")
             .arg("-C")
             .arg(folder)
-            .args(["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"])
+            .args([
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ])
             .args(args)
             .env("GIT_AUTHOR_DATE", &date)
             .env("GIT_COMMITTER_DATE", &date)
@@ -298,7 +308,14 @@ mod tests {
     }
 
     fn commit(folder: &Path, at: u64, message: &str) {
-        let args = ["commit", "-q", "--allow-empty", "--cleanup=verbatim", "-F", "-"];
+        let args = [
+            "commit",
+            "-q",
+            "--allow-empty",
+            "--cleanup=verbatim",
+            "-F",
+            "-",
+        ];
         git_with(folder, &args, at, message);
     }
 
@@ -316,7 +333,10 @@ mod tests {
     fn a_folder_has_its_name_and_the_time_of_my_last_commit() {
         let folder = project();
         commit(folder.path(), 2000, "Mine");
-        git(folder.path(), &["config", "user.email", "other@example.com"]);
+        git(
+            folder.path(),
+            &["config", "user.email", "other@example.com"],
+        );
         commit(folder.path(), 3000, "Theirs");
         git(folder.path(), &["config", "user.email", ME]);
 
@@ -367,7 +387,12 @@ mod tests {
         commit(path, 4000, "On a side branch");
         git(path, &["switch", "-q", "main"]);
         commit(path, 3000, "On main");
-        git_with(path, &["merge", "-q", "--no-ff", "-m", "Merge", "side"], 5000, "");
+        git_with(
+            path,
+            &["merge", "-q", "--no-ff", "-m", "Merge", "side"],
+            5000,
+            "",
+        );
         git(path, &["config", "user.email", "x-sam@example.com"]);
         commit(path, 6000, "Somebody else's");
         git(path, &["config", "user.email", "SAM@example.com"]);
@@ -376,7 +401,12 @@ mod tests {
 
         assert_eq!(
             titles(path, 2000),
-            ["First", "On main", "On a side branch", "Same email in capitals"]
+            [
+                "First",
+                "On main",
+                "On a side branch",
+                "Same email in capitals"
+            ]
         );
         let first = &commits(path, 2000).expect("commits")[0];
         assert_eq!(first.at, 2000);
@@ -401,7 +431,11 @@ mod tests {
     fn a_first_line_arrives_whole_whatever_is_in_it() {
         let folder = project();
         let first = "Say \"yes\" to 'tabs'\tand Ελληνικά, 日本語 %x00";
-        commit(folder.path(), 2000, &format!("{first}\nsecond line\n\nbody\n"));
+        commit(
+            folder.path(),
+            2000,
+            &format!("{first}\nsecond line\n\nbody\n"),
+        );
         commit(folder.path(), 3000, "Windows line end\r\nsecond\r\n");
         commit(folder.path(), 4000, &"é".repeat(600));
 
@@ -484,7 +518,10 @@ mod tests {
             fs::copy(&program, traps.path().join(hook)).expect("a hook");
         }
         plain_log(path);
-        assert!(ran.exists(), "the trap never springs, so this proves nothing");
+        assert!(
+            ran.exists(),
+            "the trap never springs, so this proves nothing"
+        );
         fs::remove_file(&ran).expect("reset");
 
         assert_eq!(titles(path, 0), ["Mine", "Signed"]);
@@ -514,7 +551,10 @@ mod tests {
             git(path, &["config", setting, value]);
         }
         plain_log(path);
-        assert!(ran.exists(), "the trap never springs, so this proves nothing");
+        assert!(
+            ran.exists(),
+            "the trap never springs, so this proves nothing"
+        );
         fs::remove_file(&ran).expect("reset");
 
         let problem = commits(path, 0).expect_err("a commit is missing");

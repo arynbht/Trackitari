@@ -102,6 +102,8 @@ test("a calendar that can be read is kept, and fills in the day at once", async 
   await vi.waitFor(() => expect(rowOf("Home").textContent).toContain("Read just now."));
   const seen = await native.store.read((tx) => tx.select().from(activity));
   expect(seen.map((row) => row.title)).toContain("Call with Harbor");
+  // Once to see that it can be read, and once to fill in the day. Services turn away one who asks too often.
+  expect(vi.mocked(native.calendar).mock.calls.filter(([address]) => address === ADDRESS)).toHaveLength(2);
 });
 
 test("it is read at once even when the day was already being filled in", async () => {

@@ -18,7 +18,7 @@ async function show(own: Partial<Native> = {}, before: (native: Native) => Promi
   const native = await openForTest({ lookAtFolder: found, ...own });
   await before(native);
   render(<ToolsScreen />);
-  await waitFor(() => expect(rows().length || screen.queryByText("No project folders yet.")).toBeTruthy());
+  await waitFor(() => expect(rows().length || screen.queryByText("No project folders yet")).toBeTruthy());
   return { native, user: userEvent.setup() };
 }
 
@@ -64,7 +64,7 @@ test("with one tool and every folder spoken for, the headline has no warning", a
 
 test("with no tool on, the headline says so and what to do first", async () => {
   await show({}, nothingOn);
-  await screen.findByText("No project folders yet.");
+  await screen.findByText("No project folders yet");
   expect(headline()).toBe("Nothing fills in your day yet.Start by adding a project folder.");
   expect(addButton()).toBeTruthy();
 });

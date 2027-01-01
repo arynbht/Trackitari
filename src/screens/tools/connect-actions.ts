@@ -5,7 +5,7 @@ import { messageFrom, report, type Result } from "@/data/refusal";
 import { saveSettings } from "@/data/settings";
 import { addCalendar, removeCalendar, toolsList } from "@/data/tools";
 import { action, app, changed, read } from "@/ui/app";
-import { fillDay } from "@/work/fill-day";
+import { fillDayAnew } from "@/work/fill-day";
 import { readMeetings } from "@/work/read-calendar";
 
 const WEEK_MS = 7 * 86_400_000;
@@ -17,11 +17,8 @@ export async function loadCalendars(tx: Tx, me: Me, now: Date) {
   return { calendars, timezone: me.timezone };
 }
 
-/** A run already under way listed the tools before this one was connected, so another follows it. */
 async function fillNow(): Promise<void> {
-  const native = app();
-  await fillDay(native, readMeetings);
-  await fillDay(native, readMeetings);
+  await fillDayAnew(app(), readMeetings);
   // Also when nothing new was kept: a calendar's row says when it was read.
   changed();
 }

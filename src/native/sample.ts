@@ -27,7 +27,8 @@ const copyOf = ([days, minute, entries, clients, why]: (typeof COPIES)[number]):
 /** A made-up business in an ordinary web page. Nothing is saved, sent or fetched. */
 export async function openSample(): Promise<Native> {
   const { store } = await memoryStore(() => wasm);
-  await store.write(fillSample);
+  // `?first` shows the app as it is before anything is set up.
+  if (!new URLSearchParams(window.location.search).has("first")) await store.write(fillSample);
   return {
     sample: true,
     store,
