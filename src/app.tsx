@@ -4,14 +4,19 @@ import type { Me } from "./data/me";
 import { business } from "./data/schema";
 import { openProjects } from "./data/time";
 import { localDate } from "./domain/time";
+import { BackupsScreen } from "./screens/backups/backups-screen";
 import { ClientScreen } from "./screens/clients/client-screen";
 import { ClientsScreen } from "./screens/clients/clients-screen";
 import { FindBox } from "./screens/find/find-box";
 import { NewMenu } from "./screens/find/new-menu";
+import { InvoiceScreen } from "./screens/money/invoice-screen";
+import { MoneyScreen } from "./screens/money/money-screen";
 import { TimeScreen } from "./screens/time/time-screen";
 import { ProjectScreen } from "./screens/projects/project-screen";
 import { SettingsScreen } from "./screens/settings/settings-screen";
+import { StartScreen } from "./screens/start/start-screen";
 import { TodayScreen } from "./screens/today/today-screen";
+import { ToolsScreen } from "./screens/tools/tools-screen";
 import { app, useLoad } from "./ui/app";
 import { BarToolsProvider } from "./ui/bar-tools";
 import footer from "./ui/footer.module.css";
@@ -30,15 +35,24 @@ const SCREENS: Record<string, (route: Route) => ReactNode> = {
     const id = path.split("/")[2] ?? "";
     return <ProjectScreen key={id} id={id} />;
   },
-  settings: () => <SettingsScreen />,
+  money: ({ path }) => {
+    const id = path.split("/")[2];
+    return id ? <InvoiceScreen key={id} id={id} /> : <MoneyScreen />;
+  },
+  settings: ({ path }) => {
+    const part = path.split("/")[2];
+    if (part === "tools") return <ToolsScreen />;
+    return part === "backups" ? <BackupsScreen /> : <SettingsScreen />;
+  },
   time: (route) => <TimeScreen route={route} />,
 };
 
 async function frame(tx: Tx, me: Me, now: Date) {
-  const [mine] = await tx.select({ name: business.name }).from(business);
+  const [mine] = await tx.select({ name: business.name, started: business.started }).from(business);
   const [project] = await openProjects(tx);
   return {
     name: mine?.name ?? "",
+    started: mine?.started ?? true,
     today: localDate(now, me.timezone),
     who: project?.clientName.split(" ")[0] ?? "a client",
   };
@@ -50,6 +64,7 @@ export function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [route.path]);
+  if (data && !data.started) return <StartScreen />;
   const screen = SCREENS[route.path.split("/")[1] ?? ""] ?? SCREENS.today;
   const tools = data ? (
     <>

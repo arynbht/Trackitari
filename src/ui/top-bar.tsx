@@ -6,6 +6,7 @@ const PLACES = [
   { href: "/today", label: "Today" },
   { href: "/time", label: "Time" },
   { href: "/clients", label: "Clients" },
+  { href: "/money", label: "Money" },
 ] as const;
 
 /** Settings is in the footer, so it has no place in the bar. */

@@ -1,0 +1,92 @@
+.part {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 620px);
+  gap: 16px 48px;
+  align-items: start;
+  padding: 30px var(--gutter) 34px;
+  background: var(--paper);
+}
+
+.part:nth-of-type(even) {
+  background: var(--band);
+}
+
+.part p {
+  text-wrap: pretty;
+}
+
+.part > div:first-child p {
+  margin-top: 5px;
+  color: var(--sub);
+}
+
+.rows > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 24px;
+  align-items: center;
+  min-height: 62px;
+  padding: 13px 0;
+  border-top: 1px solid var(--edge);
+}
+
+.rows > li:last-child {
+  border-bottom: 1px solid var(--edge);
+}
+
+.rows b {
+  font-weight: 650;
+}
+
+.rows p {
+  max-width: 56ch;
+  color: var(--sub);
+}
+
+.rows small {
+  display: block;
+  color: var(--sub);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  align-items: center;
+  margin-top: 18px;
+}
+
+.form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 760px) {
+  .part {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 22px var(--gutter) 28px;
+  }
+
+  .rows > li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .rows > li > button,
+  .rows > li > a {
+    justify-self: start;
+  }
+
+  .form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,7 +1,9 @@
 import { loadSettings, type Settings } from "@/data/settings";
 import { CURRENCIES, formatMoney } from "@/domain/money";
 import { useLoad } from "@/ui/app";
+import { Link } from "@/ui/link";
 import { PageTop } from "@/ui/page-top";
+import { Part } from "@/ui/part";
 import { Unread } from "@/ui/unread";
 import { LookPart } from "./look-part";
 import { SettingsForms } from "./settings-forms";
@@ -18,6 +20,12 @@ export function SettingsScreen() {
     <main>
       <PageTop here="/settings" title={headline(settings)} />
       <SettingsForms settings={settings} timeZones={TIME_ZONES} currencies={CHOICES} />
+      <Part title="Tools" why="Commits, Claude Code and your calendar can fill in your day.">
+        <Link href="/settings/tools">Connect your tools</Link>
+      </Part>
+      <Part title="Copies of your data" why="One is made every day.">
+        <Link href="/settings/backups">See your copies</Link>
+      </Part>
       <LookPart />
     </main>
   );
