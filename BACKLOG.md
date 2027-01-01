@@ -56,3 +56,4 @@ A `[checklist]` line proposes a line for `CHECKLIST.md`.
 - 2026-12-31 Two people changing money at once is judged by reading: the test database has one connection. · seen on the money review
 - 2026-12-31 Whether Supabase itself asks for the second step before a password, email or device change has to be tried on the real project. · seen on the security review
 - 2026-12-31 Time kept while offline stays readable in the browser's storage until it is sent. · seen on the security review
+- 2027-01-01 [tool] `pnpm check` stops at `pnpm deadcode` on files this card doesn't touch: `pdf-lib` and `@pdf-lib/fontkit` unused, five unused exports in `src/ui/part.tsx`. · seen on T-0101
