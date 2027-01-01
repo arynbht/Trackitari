@@ -8,17 +8,19 @@ import { Link } from "@/ui/link";
 import { Empty, Problem } from "@/ui/notice";
 import { PageTop } from "@/ui/page-top";
 import { Unread } from "@/ui/unread";
-import { loadInvoice } from "./draft-actions";
 import { DeleteDraftDialog, TermsDialog } from "./draft-dialogs";
+import { loadInvoicePage } from "./invoice-actions";
 import { InvoiceSheet, longDay } from "./invoice-sheet";
+import { InvoiceSteps } from "./invoice-steps";
 import s from "./invoice-sheet.module.css";
 
 export function InvoiceScreen({ id }: { id: string }) {
-  const load = useMemo(() => loadInvoice(id), [id]);
+  const load = useMemo(() => loadInvoicePage(id), [id]);
   const { data, problem } = useLoad(load);
   if (!data) return <Unread here="/money" problem={problem} />;
-  if (!data.sheet) return <NotThere />;
-  return <Invoice sheet={data.sheet} today={data.today} problem={problem} />;
+  const { sheet, ...page } = data;
+  if (!sheet) return <NotThere />;
+  return <Invoice sheet={sheet} {...page} problem={problem} />;
 }
 
 function NotThere() {
@@ -40,7 +42,15 @@ function NotThere() {
   );
 }
 
-function Invoice({ sheet, today, problem }: { sheet: Sheet; today: string; problem: string | null }) {
+type InvoiceProps = {
+  sheet: Sheet;
+  email: string;
+  writtenOn: string | null;
+  today: string;
+  problem: string | null;
+};
+
+function Invoice({ sheet, email, writtenOn, today, problem }: InvoiceProps) {
   const [changing, setChanging] = useState(false);
   const draft = sheet.state === "draft";
   return (
@@ -54,6 +64,8 @@ function Invoice({ sheet, today, problem }: { sheet: Sheet; today: string; probl
       <div className={s.bill}>
         <InvoiceSheet sheet={sheet} editing={draft && changing} onDone={() => setChanging(false)} />
         <div className={s.steps}>
+          {/* Put away while the lines are changing, so nothing typed is left off the PDF. */}
+          {draft && changing ? null : <InvoiceSteps sheet={sheet} email={email} writtenOn={writtenOn} today={today} />}
           {draft ? <DraftSteps sheet={sheet} changing={changing} onChange={() => setChanging(true)} /> : null}
         </div>
       </div>
