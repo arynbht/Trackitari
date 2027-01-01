@@ -173,7 +173,7 @@ export async function clientReport(tx: Tx, me: Me, { client, money, span }: Clie
       ...(money ? [{ name: "Amount", kind: "money" as const }] : []),
     ],
     sections,
-    total: ["Total", null, minutes, ...(money ? [cents] : [])],
+    total: ["All of it", null, minutes, ...(money ? [cents] : [])],
   };
   const when = saySpan(span);
   const worth = money ? `, worth ${formatMoney(cents, me.currency)}` : "";
@@ -192,7 +192,8 @@ const slotsOf = (work: Entry[], money: boolean): Slot[] =>
     minutes: add(entries),
     blocks: [...Map.groupBy(entries, (entry) => `${entry.taskId} ${entry.rateCents}`)].map(([key, same]) => ({
       id: key,
-      name: same[0]?.taskName ?? same[0]?.projectName ?? "",
+      name:
+        same[0]?.taskName ?? (entries.some((entry) => entry.taskId) ? "Everything else" : (same[0]?.projectName ?? "")),
       minutes: add(same),
       hourCents: money ? (same[0]?.rateCents ?? 0) : null,
     })),

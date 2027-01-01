@@ -146,7 +146,7 @@ test("a report for a client has their work and no money, unless it is asked for"
   expect(sheetCsv(plain.sheet)).not.toContain("USD");
   const priced = await run(forClient({ money: "yes" }));
   expect(priced.title).toBe("2:30 for Harbor this month, worth $250.");
-  expect(priced.sheet.total).toEqual(["Total", null, 150, 25_000]);
+  expect(priced.sheet.total).toEqual(["All of it", null, 150, 25_000]);
 });
 
 test("the hours a client reads are the ones they are charged for", async () => {
@@ -167,7 +167,7 @@ test("a fixed price is one line on the day it is invoiced, and its hours carry n
     ["2026-12-11", "Project", null, 90_000],
     ["2026-12-11", "Hosting", null, 1_000],
   ]);
-  expect(sheet.total).toEqual(["Total", null, 120, 91_000]);
+  expect(sheet.total).toEqual(["All of it", null, 120, 91_000]);
 });
 
 test("a year says how many days were worked and how long a usual week is", async () => {

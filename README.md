@@ -14,6 +14,9 @@ one file on your computer. There is no account and no server.
   type "45m call with Harbor at 2".
 - **Keeps clients and projects.** Each has its own rate, rounding, budget or fixed price. A project says
   how much of its budget is left, and warns you when the unfinished tasks won't fit.
+- **Reports on the work.** What you earned, billed and were paid by client, project or month, what isn't
+  billed, what is owed, and the days you worked. Each saves as CSV or PDF, one client's work can be sent
+  to them, and a year of invoices and payments goes to your accountant as one file.
 - **Finds what you did.** Every piece of time can be searched, filtered, changed many at once and saved
   as a CSV file for a spreadsheet.
 - **Backs itself up.** Once a day it copies your data file and keeps the last copies.

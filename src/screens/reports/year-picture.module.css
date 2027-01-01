@@ -79,9 +79,4 @@
   .picture li > i {
     border-radius: 1px;
   }
-
-  /* Twelve names don't fit, so every other month is named. */
-  .month {
-    font-size: 13px;
-  }
 }

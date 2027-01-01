@@ -17,7 +17,7 @@ export function HoursPicture({ slots, color, currency, label }: Props) {
   const tallest = Math.max(1, ...blocks.map((block) => block.hourCents ?? 0));
   const showsMoney = blocks.some((block) => block.hourCents !== null);
 
-  const block = ({ id, name, minutes, hourCents }: Slot["blocks"][number], project: string) => {
+  const block = ({ id, name, minutes, hourCents }: Slot["blocks"][number], slot: Slot) => {
     const rate = hourCents ? `, ${formatMoney(hourCents, currency)} an hour` : "";
     const said = `${name}: ${formatMinutes(minutes)}${rate}`;
     const height = hourCents === null ? EVEN : hourCents / tallest;
@@ -25,9 +25,9 @@ export function HoursPicture({ slots, color, currency, label }: Props) {
     return (
       <i key={id} title={said} style={{ flexGrow: minutes, height: `${height * 100}%`, background: `var(--${color})` }}>
         <span className="visually-hidden">{said}</span>
-        {share >= ROOM_FOR_HOURS && height > 0.3 ? (
+        {slot.blocks.length > 1 && share >= ROOM_FOR_HOURS && height > 0.3 ? (
           <small aria-hidden="true">
-            {share >= ROOM_FOR_NAME && name !== project ? <b>{name}</b> : null}
+            {share >= ROOM_FOR_NAME && name !== slot.name ? <b>{name}</b> : null}
             {formatMinutes(minutes)}
           </small>
         ) : null}
@@ -49,7 +49,7 @@ export function HoursPicture({ slots, color, currency, label }: Props) {
                 <b>{slot.name}</b>
                 <span>{formatMinutes(slot.minutes)}</span>
               </p>
-              <div className={s.ground}>{slot.blocks.map((one) => block(one, slot.name))}</div>
+              <div className={s.ground}>{slot.blocks.map((one) => block(one, slot))}</div>
             </li>
           ))}
       </ol>
