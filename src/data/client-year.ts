@@ -2,14 +2,18 @@ import { and, eq, gte, isNotNull, sql } from "drizzle-orm";
 import { firstMonth, type MonthWork, type TimeState } from "@/domain/client-sky";
 import type { Tx } from "./db";
 import { business, projects, timeEntries } from "./schema";
-import { canBill, entryCents } from "./unbilled";
+import { canBill, entryCents, isBilled } from "./unbilled";
 
 const earned = sql<number>`coalesce(sum(${entryCents}) filter (where ${timeEntries.billable}), 0)`;
 
 /** A client's last twelve months of finished time, by what became of it. */
 export async function monthsOf(tx: Tx, clientId: string, today: string): Promise<MonthWork[]> {
   const month = sql<string>`substr(${timeEntries.workDate}, 1, 7)`;
-  const state = sql<TimeState>`case when ${canBill} then 'open' else 'free' end`;
+  // Billed time is on one invoice that counts, and only such an invoice can have nothing left to pay.
+  const paidFor = sql`${timeEntries.id} in (select l.time_entry_id from invoice_lines l
+    join invoice_totals t on t.invoice_id = l.invoice_id where t.balance_cents <= 0)`;
+  const state = sql<TimeState>`case when ${isBilled} and ${paidFor} then 'paid' when ${isBilled} then 'sent'
+    when ${canBill} then 'open' else 'free' end`;
   const rateCents = sql<number>`case when ${timeEntries.billable} then ${timeEntries.rateCents} else 0 end`;
   return tx
     .select({ month, state, rateCents, minutes: sql<number>`sum(${timeEntries.minutes})`, cents: earned })

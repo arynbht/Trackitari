@@ -4,9 +4,10 @@ import { minuteOfDay } from "@/domain/time";
 import type { Tx } from "./db";
 import type { Me } from "./me";
 import { clients, projects, timeEntries } from "./schema";
+import { isBilled } from "./unbilled";
 
 /** Where some time stands on its way to being paid for. */
-export type Standing = "free" | "open";
+export type Standing = "free" | "open" | "billed";
 
 export type LatestEntry = {
   date: string;
@@ -31,7 +32,7 @@ export async function latestTime(
     "clientId" in which ? eq(projects.clientId, which.clientId) : eq(timeEntries.projectId, which.projectId),
   );
   const rows = await tx
-    .select({ entry: timeEntries, project: projects, client: clients })
+    .select({ entry: timeEntries, project: projects, client: clients, billed: isBilled })
     .from(timeEntries)
     .innerJoin(projects, eq(projects.id, timeEntries.projectId))
     .innerJoin(clients, eq(clients.id, projects.clientId))
@@ -48,7 +49,7 @@ export async function latestTime(
     .from(timeEntries)
     .innerJoin(projects, eq(projects.id, timeEntries.projectId))
     .where(chosen);
-  const entries = rows.map(({ entry, project, client }): LatestEntry => {
+  const entries = rows.map(({ entry, project, client, billed }): LatestEntry => {
     const block: Block = {
       id: entry.id,
       kind: "done",
@@ -63,10 +64,15 @@ export async function latestTime(
       rateCents: entry.billable ? entry.rateCents : 0,
       note: entry.note,
       source: entry.sourceLabel,
-      billed: false,
+      billed,
     };
-    const standing = entry.billable && project.fixedCents === null ? "open" : "free";
+    const standing = standingOf(entry.billable, billed, project.fixedCents);
     return { date: entry.workDate, block, cents: blockAmount(block), standing };
   });
   return { entries, count: all?.entries ?? 0 };
+}
+
+function standingOf(billable: boolean, billed: boolean, fixedCents: number | null): Standing {
+  if (billed) return "billed";
+  return billable && fixedCents === null ? "open" : "free";
 }

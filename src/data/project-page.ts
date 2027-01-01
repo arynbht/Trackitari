@@ -6,7 +6,7 @@ import { usualRate } from "./budgets";
 import type { Tx } from "./db";
 import { clientOf, projectsOf, type ClientDetails, type ProjectSummary } from "./projects";
 import { projects, timeEntries } from "./schema";
-import { entryCents } from "./unbilled";
+import { canBill, entryCents } from "./unbilled";
 
 /** One project with its client, or null. `id` comes from the address. */
 export async function projectOf(
@@ -53,12 +53,27 @@ export type ProjectMoney = {
 };
 
 export async function moneyOf(tx: Tx, project: ProjectSummary): Promise<ProjectMoney> {
+  if (project.fixedCents !== null) {
+    const billed = await priceIsBilled(tx, project.id);
+    return { earnedCents: 0, openCents: billed ? 0 : project.fixedCents };
+  }
   const [time] = await tx
-    .select({ cents: sql<number>`coalesce(sum(${entryCents}), 0)` })
+    .select({
+      earnedCents: sql<number>`coalesce(sum(${entryCents}), 0)`,
+      openCents: sql<number>`coalesce(sum(${entryCents}) filter (where ${canBill}), 0)`,
+    })
     .from(timeEntries)
+    .innerJoin(projects, eq(projects.id, timeEntries.projectId))
     .where(and(eq(timeEntries.projectId, project.id), eq(timeEntries.billable, true), isNotNull(timeEntries.minutes)));
-  const earnedCents = project.fixedCents === null ? (time?.cents ?? 0) : 0;
-  return { earnedCents, openCents: project.fixedCents ?? earnedCents };
+  return time ?? { earnedCents: 0, openCents: 0 };
+}
+
+async function priceIsBilled(tx: Tx, projectId: string): Promise<boolean> {
+  const found = await tx
+    .select({ id: projects.id })
+    .from(projects)
+    .where(and(eq(projects.id, projectId), sql`${projects.id} in (select project_id from billed_prices)`));
+  return found.length > 0;
 }
 
 export type Terms = {
