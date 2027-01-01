@@ -5,6 +5,8 @@ use rusqlite::backup::{Backup as Pages, StepResult};
 use rusqlite::{Connection, OpenFlags};
 use serde::Serialize;
 use std::fs;
+use std::hash::{BuildHasher, RandomState};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -127,18 +129,36 @@ fn computer() -> String {
     }
 }
 
-/// Where this computer's copies go in the folder that was chosen. Copies from before each computer
-/// had a folder of its own are beside it, and are left alone.
-fn folder_in(chosen: &Path) -> PathBuf {
-    chosen.join("Trackitari").join(computer())
+/// A few letters that are this installation's alone, kept beside the data and not in it: two computers
+/// may have one name, and data carried to another computer would take them along.
+fn installation(data: &Path) -> Answer<String> {
+    let kept = data.with_file_name("installation.txt");
+    let unnamed = failed("This installation couldn't be told from others");
+    match fs::read_to_string(&kept) {
+        Ok(id) if !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric()) => return Ok(id),
+        Err(e) if e.kind() != ErrorKind::NotFound => return Err(unnamed(e)),
+        _ => {}
+    }
+    // Seeded by the system each time, which is as much chance as a name needs.
+    let id = format!("{:08x}", RandomState::new().hash_one(&kept) as u32);
+    fs::write(&kept, &id).map_err(unnamed)?;
+    Ok(id)
+}
+
+/// Where this installation's copies go in the folder that was chosen. Every other folder there is
+/// another's, and is never counted or cleared.
+fn folder_in(data: &Path, chosen: &Path) -> Answer<PathBuf> {
+    let own = format!("{}-{}", computer(), installation(data)?);
+    Ok(chosen.join("Trackitari").join(own))
 }
 
 /// The chosen folder is never made here: with its drive away, that would make it on this computer.
-fn save_in(chosen: &Path, copy: &Path, name: &str, kind: &str, most: usize) -> Answer<()> {
+fn save_in(data: &Path, chosen: &Path, name: &str, kind: &str, most: usize) -> Answer<()> {
     if !chosen.is_dir() {
         return Err("That folder isn't there.".into());
     }
-    let folder = folder_in(chosen);
+    let copy = folder_for(data).join(name);
+    let folder = folder_in(data, chosen)?;
     fs::create_dir_all(&folder).map_err(failed("The folder Trackitari couldn't be made"))?;
     save_whole(&folder, name, |half| {
         fs::copy(copy, half)
@@ -161,7 +181,7 @@ fn after_copy(data: &Path, name: &str, kind: &str, most: usize) -> Answer<()> {
     // Old copies that won't go mustn't keep the new one from the second place.
     let cleared = keep_newest(&folder_for(data), kind, most);
     if let Some(chosen) = second_place(data)? {
-        save_in(&chosen, &folder_for(data).join(name), name, kind, most).map_err(|e| {
+        save_in(data, &chosen, name, kind, most).map_err(|e| {
             format!(
                 "The copy is on this computer, but something went wrong in your second place, {}. {e}",
                 chosen.display()
@@ -283,7 +303,7 @@ pub fn finish_daily(data: &Path, name: &str) -> Answer<()> {
     after_copy(data, name, "day-", DAILY)
 }
 
-/// When this computer's newest copy in the second place was made, in seconds since 1970.
+/// When this installation's newest copy in the second place was made, in seconds since 1970.
 pub fn newest_in_second_place(data: &Path) -> Answer<Option<u64>> {
     let Some(chosen) = second_place(data)? else {
         return Ok(None);
@@ -291,7 +311,9 @@ pub fn newest_in_second_place(data: &Path) -> Answer<Option<u64>> {
     if !chosen.is_dir() {
         return Err("That folder isn't there.".into());
     }
-    Ok(files_in(&folder_in(&chosen))?.first().map(|file| file.at))
+    Ok(files_in(&folder_in(data, &chosen)?)?
+        .first()
+        .map(|file| file.at))
 }
 
 /// A copy of the data as the older version left it, before an update changes how it is kept.
@@ -318,8 +340,8 @@ fn unchanged(e: rusqlite::Error) -> String {
     format!("That copy couldn't be put back, so nothing was changed: {e}.")
 }
 
-/// A listed copy, read into memory and brought up to date there. The file itself stays as it is.
-fn read_copy(data: &Path, name: &str) -> Answer<Connection> {
+/// Where a listed copy is, once it is known to be sound and not from a newer app.
+fn sound_copy(data: &Path, name: &str) -> Answer<PathBuf> {
     // Only a name from the list, so never a path to some other file.
     if !files_in(&folder_for(data))?.iter().any(|f| f.name == name) {
         return Err("That copy isn't in your list of copies.".into());
@@ -329,10 +351,15 @@ fn read_copy(data: &Path, name: &str) -> Answer<Connection> {
     let file = read_only(&path).map_err(unchanged)?;
     match db::version(&file).map_err(unchanged)? {
         // An empty file is a sound database, but not one of ours.
-        0 => return Err(DAMAGED.into()),
-        version if version > db::LATEST => return Err(NEWER.into()),
-        _ => {}
+        0 => Err(DAMAGED.into()),
+        version if version > db::LATEST => Err(NEWER.into()),
+        _ => Ok(path),
     }
+}
+
+/// A listed copy, read into memory and brought up to date there. The file itself stays as it is.
+fn read_copy(data: &Path, name: &str) -> Answer<Connection> {
+    let file = read_only(&sound_copy(data, name)?).map_err(unchanged)?;
     let mut read = Connection::open_in_memory().map_err(unchanged)?;
     pour(&file, &mut read)?;
     db::bring_up_to_date(&mut read).map_err(unchanged)?;
@@ -395,6 +422,38 @@ pub fn restore(db: &Db, data: &Path, name: &str) -> Answer<()> {
         eprintln!("{problem}");
     }
     Ok(())
+}
+
+/// Puts a copy in the place of data that won't open. That data is moved aside, never deleted.
+pub fn put_in_place(data: &Path, name: &str) -> Answer<()> {
+    let copy = sound_copy(data, name)?;
+    let aside = aside_from(data)?;
+    let ready = data.with_extension("db.tmp");
+    let unmoved = failed("That copy couldn't be put in place, so your data is as it was");
+    fs::copy(&copy, &ready)
+        .and_then(|_| fs::File::options().write(true).open(&ready)?.sync_all())
+        .map_err(&unmoved)?;
+    fs::create_dir(&aside).map_err(&unmoved)?;
+    // What SQLite keeps beside the data goes first: left behind, it would spoil the copy.
+    for end in ["db-wal", "db-shm", "db"] {
+        let from = data.with_extension(end);
+        match fs::rename(&from, aside.join(from.file_name().unwrap_or_default())) {
+            Err(e) if e.kind() != ErrorKind::NotFound => return Err(unmoved(e)),
+            _ => {}
+        }
+    }
+    fs::rename(&ready, data).map_err(unmoved)
+}
+
+/// A folder beside the data that isn't there yet, named as `docs/restore.md` names it.
+fn aside_from(data: &Path) -> Answer<PathBuf> {
+    (1..1000)
+        .map(|n| match n {
+            1 => data.with_file_name("not opening"),
+            _ => data.with_file_name(format!("not opening {n}")),
+        })
+        .find(|folder| !folder.exists())
+        .ok_or_else(|| "There are too many folders called \"not opening\" beside your data.".into())
 }
 
 #[cfg(test)]
@@ -496,7 +555,10 @@ mod tests {
         }
         let said = daily(&data, SystemTime::now() + A_DAY + A_DAY).unwrap_err();
         assert!(said.contains("old backup"), "{said}");
-        assert_eq!(names_in(&folder_in(second.path()), "day-").len(), 1);
+        assert_eq!(
+            names_in(&folder_in(&data, second.path()).unwrap(), "day-").len(),
+            1
+        );
     }
 
     #[test]
@@ -569,7 +631,7 @@ mod tests {
         choose_second(&db, second.path());
         assert!(daily(&data, SystemTime::now()).unwrap());
         now(&data).unwrap();
-        let there = folder_in(second.path());
+        let there = folder_in(&data, second.path()).unwrap();
         for kind in ["day-", "asked-"] {
             let name = only(&data, kind);
             assert_eq!(names_in(&there, kind), vec![name.clone()]);
@@ -585,7 +647,7 @@ mod tests {
         let second = tempfile::tempdir().unwrap();
         let (data, db) = business(folder.path());
         choose_second(&db, second.path());
-        let there = folder_in(second.path());
+        let there = folder_in(&data, second.path()).unwrap();
         fs::create_dir_all(&there).unwrap();
         for n in 0..DAILY {
             fs::write(there.join(format!("day-{n:04}.db")), b"").unwrap();
@@ -615,7 +677,66 @@ mod tests {
         assert!(daily(&data, SystemTime::now()).unwrap());
         assert_eq!(names_in(&shared, "day-").len(), DAILY + 2);
         assert_eq!(names_in(&other, "day-").len(), DAILY + 2);
-        assert_eq!(names_in(&folder_in(second.path()), "day-").len(), 1);
+        assert_eq!(
+            names_in(&folder_in(&data, second.path()).unwrap(), "day-").len(),
+            1
+        );
+    }
+
+    #[test]
+    fn two_installations_on_computers_of_one_name_keep_their_copies_apart() {
+        let second = tempfile::tempdir().unwrap();
+        let (one, two) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let (here, db) = business(one.path());
+        choose_second(&db, second.path());
+        now(&here).unwrap();
+        // The same data, carried to another computer.
+        let there = two.path().join("trackitari.db");
+        fs::copy(folder_for(&here).join(only(&here, "asked-")), &there).unwrap();
+        drop(Db::open(&there).unwrap());
+        now(&there).unwrap();
+        let (mine, other) = (
+            folder_in(&here, second.path()).unwrap(),
+            folder_in(&there, second.path()).unwrap(),
+        );
+        assert_ne!(mine, other);
+        assert_eq!(names_in(&mine, "asked-").len(), 1);
+        assert_eq!(names_in(&other, "asked-").len(), 1);
+        // It is the same folder every time.
+        assert_eq!(folder_in(&here, second.path()).unwrap(), mine);
+    }
+
+    #[test]
+    fn data_that_will_not_open_makes_way_for_a_copy_and_is_kept() {
+        let folder = tempfile::tempdir().unwrap();
+        let (data, db) = business(folder.path());
+        let then = everything(&db);
+        now(&data).unwrap();
+        drop(db);
+        fs::write(&data, "broken").unwrap();
+        assert!(Db::open(&data).is_err());
+        for end in ["db-wal", "db-shm"] {
+            fs::write(data.with_extension(end), "broken").unwrap();
+        }
+        put_in_place(&data, &only(&data, "asked-")).unwrap();
+        assert_eq!(everything(&Db::open(&data).unwrap()), then);
+        for end in ["trackitari.db", "trackitari.db-wal", "trackitari.db-shm"] {
+            let kept = folder.path().join("not opening").join(end);
+            assert_eq!(fs::read(kept).unwrap(), b"broken", "{end}");
+        }
+        assert!(put_in_place(&data, "../trackitari.db").is_err());
+    }
+
+    #[test]
+    fn a_damaged_copy_never_takes_the_place_of_the_data() {
+        let folder = tempfile::tempdir().unwrap();
+        let (data, _db) = business(folder.path());
+        fs::create_dir_all(folder_for(&data)).unwrap();
+        fs::write(folder_for(&data).join("day-1.db"), b"only some words").unwrap();
+        let before = fs::read(&data).unwrap();
+        assert_eq!(put_in_place(&data, "day-1.db"), Err(DAMAGED.to_owned()));
+        assert_eq!(fs::read(&data).unwrap(), before);
+        assert!(!folder.path().join("not opening").exists());
     }
 
     #[test]

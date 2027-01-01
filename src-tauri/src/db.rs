@@ -20,7 +20,7 @@ const MIGRATIONS: &[&str] = &[
 /// The version of the data this app keeps.
 pub const LATEST: usize = MIGRATIONS.len();
 
-const NEWER: &str =
+pub const NEWER: &str =
     "Your data was saved by a newer Trackitari. Install the newest version to open it.";
 
 pub struct Db(Mutex<Connection>);
@@ -38,6 +38,21 @@ fn said(error: rusqlite::Error) -> String {
     match error {
         rusqlite::Error::SqliteFailure(_, Some(message)) => message,
         other => other.to_string(),
+    }
+}
+
+/// Why the data didn't open, in words for whoever sees it.
+fn unopened(error: rusqlite::Error) -> String {
+    use rusqlite::ErrorCode::{
+        CannotOpen, DatabaseBusy, DatabaseCorrupt, NotADatabase, PermissionDenied, ReadOnly,
+    };
+    match error.sqlite_error_code() {
+        Some(NotADatabase | DatabaseCorrupt) => "The file your data is in is damaged.".into(),
+        Some(DatabaseBusy) => "Another program is using the file your data is in.".into(),
+        Some(CannotOpen | PermissionDenied | ReadOnly) => {
+            "This computer doesn't let Trackitari read and save the file your data is in.".into()
+        }
+        _ => format!("{}.", said(error).trim_end_matches('.')),
     }
 }
 
@@ -86,27 +101,33 @@ pub fn bring_up_to_date(db: &mut Connection) -> rusqlite::Result<()> {
 impl Db {
     /// Opens the data, and brings it up to date. A copy is kept from before any update.
     pub fn open(path: &Path) -> Answer<Self> {
-        let mut db = Connection::open(path).map_err(said)?;
+        let mut db = Connection::open(path).map_err(unopened)?;
         db.pragma_update(None, "journal_mode", "wal")
-            .map_err(said)?;
+            .map_err(unopened)?;
         // Every save is on the disk before the app says it is, so a power cut loses nothing.
         db.pragma_update(None, "synchronous", "full")
-            .map_err(said)?;
-        db.pragma_update(None, "foreign_keys", true).map_err(said)?;
-        let done = version(&db).map_err(said)?;
+            .map_err(unopened)?;
+        db.pragma_update(None, "foreign_keys", true)
+            .map_err(unopened)?;
+        let done = version(&db).map_err(unopened)?;
         if done > LATEST {
             return Err(NEWER.into());
         }
         if done > 0 && done < LATEST {
             backup::before_update(path, done)?;
         }
-        bring_up_to_date(&mut db).map_err(said)?;
+        bring_up_to_date(&mut db).map_err(unopened)?;
         Ok(Self(Mutex::new(db)))
     }
 
     /// The open file. Nothing else can save through it until this is let go.
     pub fn hold(&self) -> MutexGuard<'_, Connection> {
         self.0.lock().unwrap_or_else(|broken| broken.into_inner())
+    }
+
+    /// Puts everything saved into the one file, so that the file alone is the data once the app has quit.
+    pub fn settle(&self) -> Answer<()> {
+        self.with(|db| db.query_row("pragma wal_checkpoint(truncate)", [], |_| Ok(())))
     }
 
     fn with<T>(&self, work: impl FnOnce(&mut Connection) -> rusqlite::Result<T>) -> Answer<T> {
@@ -239,6 +260,32 @@ mod tests {
         assert_eq!(
             run(&db, "select name from clients", json!([])).unwrap(),
             vec![vec![json!("Harbor")]]
+        );
+    }
+
+    #[test]
+    fn once_settled_the_file_alone_is_the_data() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("trackitari.db");
+        let db = with_a_project(&path);
+        db.settle().unwrap();
+        let carried = folder.path().join("carried.db");
+        std::fs::copy(&path, &carried).unwrap();
+        let carried = Db::open(&carried).unwrap();
+        assert_eq!(
+            run(&carried, "select name from clients", json!([])).unwrap(),
+            vec![vec![json!("Harbor")]]
+        );
+    }
+
+    #[test]
+    fn a_damaged_file_is_named_as_one() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("trackitari.db");
+        std::fs::write(&path, "only some words in a file").unwrap();
+        assert_eq!(
+            Db::open(&path).err().as_deref(),
+            Some("The file your data is in is damaged.")
         );
     }
 
