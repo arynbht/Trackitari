@@ -3,7 +3,7 @@ import { budgetUse, type Budget, type ProjectWork } from "@/domain/budget";
 import { addDays, localDate } from "@/domain/time";
 import type { Tx } from "./db";
 import type { Me } from "./me";
-import { projects, tasks, timeEntries } from "./schema";
+import { expenseLines, expenses, projects, tasks, timeEntries } from "./schema";
 import { entryCents } from "./unbilled";
 
 type Agreed = Pick<typeof projects.$inferSelect, "budgetMinutes" | "budgetCents" | "budgetEvery" | "fixedCents">;
@@ -27,7 +27,8 @@ function chosenBy(which: Which): SQL | undefined {
   if ("projectId" in which) return eq(projects.id, which.projectId);
   return and(
     isNull(projects.archivedAt),
-    sql`${projects.id} in (select project_id from time_entries where work_date >= ${which.workedSince})`,
+    sql`${projects.id} in (select project_id from time_entries where work_date >= ${which.workedSince}
+      union select project_id from expenses where spent_on >= ${which.workedSince})`,
   );
 }
 
@@ -36,12 +37,15 @@ export async function projectsWork(tx: Tx, me: Me, now: Date, which: Which): Pro
   const chosen = chosenBy(which);
   const rows = await tx.select({ project: projects, rateCents: usualRate }).from(projects).where(chosen);
   const time = await timeOf(tx, monthStart(me, now), chosen);
+  const spent = await spentOn(tx, monthStart(me, now), chosen);
   const planned = await tasksByProject(tx, chosen);
   return new Map(
     rows.map(({ project, rateCents }) => {
       const budget = budgetOf(project);
       const monthly = "every" in budget && budget.every === "month";
       const logged = time.get(project.id) ?? NOTHING;
+      const back = spent.get(project.id) ?? { cents: 0, monthCents: 0 };
+      const expenseCents = monthly ? back.monthCents : back.cents;
       return [
         project.id,
         {
@@ -49,7 +53,8 @@ export async function projectsWork(tx: Tx, me: Me, now: Date, which: Which): Pro
           finished: project.archivedAt !== null,
           budget,
           minutes: monthly ? logged.monthMinutes : logged.minutes,
-          cents: monthly ? logged.monthCents : logged.cents,
+          cents: (monthly ? logged.monthCents : logged.cents) + expenseCents,
+          expenseCents,
           allMinutes: logged.minutes,
           rateCents,
           tasks: (planned.get(project.id) ?? []).map((task) => ({ ...task, rateCents })),
@@ -96,6 +101,25 @@ async function timeOf(tx: Tx, monthFrom: string, chosen: SQL | undefined): Promi
     .innerJoin(projects, eq(projects.id, timeEntries.projectId))
     .where(and(chosen, isNotNull(timeEntries.minutes)))
     .groupBy(timeEntries.projectId);
+  return new Map(rows.map(({ id, ...row }) => [id, row]));
+}
+
+/**
+ * A budget in money is what the client agreed to pay, so what they pay back counts against it, with the
+ * percentage on top. A cost the person keeps doesn't.
+ */
+async function spentOn(tx: Tx, monthFrom: string, chosen: SQL | undefined) {
+  const rows = await tx
+    .select({
+      id: projects.id,
+      cents: sql<number>`sum(${expenseLines.chargeCents})`,
+      monthCents: sql<number>`coalesce(sum(${expenseLines.chargeCents}) filter (where ${expenses.spentOn} >= ${monthFrom}), 0)`,
+    })
+    .from(expenses)
+    .innerJoin(expenseLines, eq(expenseLines.expenseId, expenses.id))
+    .innerJoin(projects, eq(projects.id, expenses.projectId))
+    .where(and(chosen, eq(expenses.billable, true)))
+    .groupBy(projects.id);
   return new Map(rows.map(({ id, ...row }) => [id, row]));
 }
 

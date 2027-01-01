@@ -16,6 +16,7 @@ const booking: ProjectWork = {
   budget: { kind: "hours", minutes: 2400, every: "once" },
   minutes: 2235,
   cents: 440000,
+  expenseCents: 0,
   allMinutes: 2235,
   rateCents: 12000,
   tasks: [task(16, 13.75), task(4, 9, { done: true }), task(2, 0)],
@@ -171,4 +172,14 @@ test("a budget is spoken of from 80% on, and differently once it is gone", () =>
   );
   expect(use({ finished: true })).toBeNull();
   expect(use({ budget: { kind: "price", cents: 1 } })).toBeNull();
+});
+
+test("a budget in money says how much of it went on expenses, and one in hours has none to speak of", () => {
+  const spent = { cents: 300_000, expenseCents: 19_800, tasks: [] };
+  const of = "$198 of what is used is for expenses the client pays back.";
+  expect(say({ ...spent, budget: { kind: "money", cents: 500_000, every: "once" } })).toEqual({
+    title: "Online booking has $2,000 left.",
+    because: of,
+  });
+  expect(say(spent).because).toBeUndefined();
 });

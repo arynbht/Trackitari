@@ -24,7 +24,10 @@ export type ProjectWork = {
   budget: Budget;
   /** What counts against the budget: this month for a monthly one, and everything for any other. */
   minutes: number;
+  /** Hours at their rate, and the expenses the client pays back. */
   cents: number;
+  /** The part of `cents` that is for expenses. */
+  expenseCents: number;
   /** All the time ever logged. */
   allMinutes: number;
   /** What an hour on it is usually billed at, or zero when nobody has said. */
@@ -95,7 +98,7 @@ export function standingOf(work: ProjectWork, currency: string): Standing | null
 export function projectHeadline(work: ProjectWork, currency: string): Headline {
   if (work.finished) return finishedHeadline(work, currency);
   if (work.budget.kind === "price") return priceHeadline(work, work.budget.cents, currency);
-  const because = becauseOf(work);
+  const because = becauseOf(work, currency);
   const standing = standingOf(work, currency);
   if (standing) return { ...againstBudget(work.name, standing), because };
   const title = work.minutes
@@ -135,7 +138,7 @@ function priceHeadline(work: ProjectWork, cents: number, currency: string): Head
   const covers = work.rateCents
     ? `At ${formatMoney(work.rateCents, currency)} an hour, the price covers ${formatMinutes(Math.floor((cents * 60) / work.rateCents))}.`
     : undefined;
-  const because = [covers, becauseOf(work)].filter(Boolean).join(" ") || undefined;
+  const because = [covers, becauseOf(work, currency)].filter(Boolean).join(" ") || undefined;
   if (!whole || !work.rateCents || perHour(cents, whole) >= work.rateCents) return { title: `${start}.`, because };
   const hour = `${formatMoney(perHour(cents, whole), currency)} an hour.`;
   return { title: `${start},`, attention: still.minutes ? `and is heading for ${hour}` : `which is ${hour}`, because };
@@ -160,8 +163,13 @@ function finishedHeadline(work: ProjectWork, currency: string): Headline {
 
 const tasks = (count: number) => `${count} unfinished ${count === 1 ? "task" : "tasks"}`;
 
+const forExpenses = ({ budget, expenseCents }: ProjectWork, currency: string): string | null =>
+  budget.kind === "money" && expenseCents
+    ? `${formatMoney(expenseCents, currency)} of what is used is for expenses the client pays back.`
+    : null;
+
 /** Where a warning comes from, and what the estimates leave out. */
-function becauseOf(work: ProjectWork): string | undefined {
+function becauseOf(work: ProjectWork, currency: string): string | undefined {
   const { minutes, cents, unguessed, past } = stillToDo(work.tasks);
   const unpriced = work.budget.kind === "money" && minutes > 0 && cents === 0;
   const monthly = "every" in work.budget && work.budget.every === "month";
@@ -170,6 +178,7 @@ function becauseOf(work: ProjectWork): string | undefined {
     past ? `${tasks(past)} ${past === 1 ? "is" : "are"} past ${past === 1 ? "its" : "their"} estimate` : null,
   ].filter(Boolean);
   const said = [
+    forExpenses(work, currency),
     minutes
       ? `The unfinished tasks still need ${formatMinutes(minutes)}, by their own estimates${monthly ? ", if all of it is done this month" : ""}.`
       : null,
