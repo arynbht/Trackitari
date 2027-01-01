@@ -1,0 +1,47 @@
+.line {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.waiting {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.problem {
+  color: var(--late);
+}
+
+.pick {
+  width: 210px;
+}
+
+/* The drawing has no label over the list. It is still read out. */
+.pick label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.pick.unchosen select {
+  border: 2px solid var(--rule);
+  font-weight: 650;
+}
+
+.noGit {
+  margin-bottom: 18px;
+  text-wrap: pretty;
+}
+
+.outcome > * {
+  margin-top: 14px;
+}
+
+@media (max-width: 760px) {
+  .pick {
+    width: 100%;
+  }
+}
