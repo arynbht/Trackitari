@@ -19,6 +19,8 @@ export function EarnedPicture({ rows, days: { from, to }, currency, label }: Pro
   const best = bins.findIndex((bin) => bin.cents === most);
   const nameOf = (bin: Bin) => (size === "month" ? monthName(bin.from) : formatDate(bin.from));
   const every = size === "week" ? 4 : bins.length > 16 ? 7 : 1;
+  /* Eight days or more, each with its name, run into each other on a phone: there every other one is named. */
+  const crowded = every === 1 && size !== "month" && bins.length > 7;
   return (
     <ol className={s.picture} aria-label={label}>
       {bins.map((bin, i) => (
@@ -39,7 +41,7 @@ export function EarnedPicture({ rows, days: { from, to }, currency, label }: Pro
                 <i key={part.clientId} style={{ flexGrow: part.cents, background: `var(--${part.color})` }} />
               ))}
           </span>
-          <span className={s.when} aria-hidden="true">
+          <span className={s.when} data-between={(crowded && i % 2 === 1) || undefined} aria-hidden="true">
             {i % every === 0 ? nameOf(bin) : ""}
           </span>
         </li>

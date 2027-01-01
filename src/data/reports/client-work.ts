@@ -6,9 +6,10 @@ import { saySpan, spanFrom, spanOnPaper, type Span } from "@/domain/span";
 import { formatMinutes } from "@/domain/time";
 import type { Tx } from "../db";
 import type { Me } from "../me";
-import { clients, invoiceLines, projects, tasks, timeEntries } from "../schema";
+import { clients, expenses, invoiceLines, projects, tasks, timeEntries } from "../schema";
 import { entryCents, isBilled } from "../unbilled";
-import { numberedLines, type NumberedLine } from "./earnings";
+import { openExpenses } from "./expenses-in";
+import { numberedLines, type NumberedLine } from "./numbered-lines";
 
 export type ClientChoice = { id: string; name: string; color: string };
 
@@ -94,9 +95,9 @@ async function hoursFor(tx: Tx, clientId: string, { from, to }: Span): Promise<E
   return rows;
 }
 
-/** What is on the client's invoices and not in the log: fixed prices, lines the person wrote, and older hours. */
+/** What is on the client's invoices and not in the log: prices, expenses, lines the person wrote, and older hours. */
 async function onlyOnInvoices(tx: Tx, me: Me, clientId: string, { from, to }: Span): Promise<NumberedLine[]> {
-  const day = sql`case when ${invoiceLines.minutes} is null then invoices.issue_date else coalesce(${invoiceLines.workDate}, invoices.issue_date) end`;
+  const day = sql`case when ${invoiceLines.minutes} is null and ${invoiceLines.expenseId} is null then invoices.issue_date else coalesce(${invoiceLines.workDate}, invoices.issue_date) end`;
   return numberedLines(
     tx,
     me,
@@ -136,6 +137,18 @@ function sectionsOf(work: Entry[], money: boolean): Section[] {
   });
 }
 
+/** What the client pays back, on the day it was spent, whether or not it is on an invoice yet. */
+async function expensesFor(tx: Tx, clientId: string, span: Span, onPaper: NumberedLine[]): Promise<Section[]> {
+  const billed = onPaper
+    .filter((line) => line.expenseId)
+    .map((line) => ({ ...line, date: line.workDate ?? line.issueDate, chargeCents: line.amountCents }));
+  const open = await openExpenses(tx, span, eq(expenses.clientId, clientId));
+  const rows = [...billed, ...open]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(({ id, date, description, chargeCents }): Row => ({ key: id, cells: [date, description, null, chargeCents] }));
+  return rows.length ? [{ group: ["Expenses", ""], rows, total: ["Total", null, null, sumOf(rows, 3)] }] : [];
+}
+
 /** Prices and lines with no hours, each on the day its invoice is dated. */
 function pricesOf(lines: NumberedLine[]): Section[] {
   const rows = lines.map((line): Row => ({
@@ -154,14 +167,15 @@ export async function clientReport(tx: Tx, me: Me, { client, money, span }: Clie
   const work = [...(await hoursFor(tx, client.id, span)), ...olderHours];
   const sections = [
     ...sectionsOf(work, money),
-    ...(money ? pricesOf(onPaper.filter((line) => line.minutes === null)) : []),
+    ...(money ? await expensesFor(tx, client.id, span, onPaper) : []),
+    ...(money ? pricesOf(onPaper.filter((line) => line.minutes === null && !line.expenseId)) : []),
   ];
   const lines = sections.flatMap((section) => section.rows);
   const minutes = sumOf(lines, 2) ?? 0;
   const cents = sumOf(lines, 3) ?? 0;
   const sheet: Sheet = {
     title: `Work for ${client.name}, ${spanOnPaper(span)}`,
-    about: money ? ["Amounts are before tax and before any discount."] : [],
+    about: money ? ["Amounts are before tax, and before any discount or credit."] : [],
     file: `Work for ${[...client.name].slice(0, 60).join("")} ${span.from} to ${span.to}`,
     days: [span.from, span.to],
     currency: me.currency,

@@ -22,7 +22,7 @@ async function load(tx: Tx, me: Me, now: Date) {
 export function OwedScreen() {
   const { data, problem } = useLoad(load);
   if (!data) return <Unread here="/reports" problem={problem} />;
-  const { today, unpaid, owed, speed } = data;
+  const { today, unpaid, owed, toGiveBack, speed } = data;
   return (
     <ReportFrame
       here="/reports/owed"
@@ -38,6 +38,13 @@ export function OwedScreen() {
       ) : (
         <Empty>An invoice stands here from the day it has its number until all of it is paid.</Empty>
       )}
+      {hasRows(toGiveBack) ? (
+        <>
+          <h2>{toGiveBack.title}</h2>
+          <SheetTable sheet={toGiveBack} />
+          <ReportFoot sheet={toGiveBack} of="what to give back" />
+        </>
+      ) : null}
       <h2>{speed.title}</h2>
       {hasRows(speed) ? (
         <>

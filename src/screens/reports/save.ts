@@ -36,5 +36,5 @@ export const savePdf = (sheet: Sheet) =>
 
 export const saveAccounts = ({ from, to }: Period) =>
   save(`Accounts ${from} to ${to}.csv`, async () =>
-    bytes(accountsCsv(await read((tx, me, now) => accountsRows(tx, { from, to }, localDate(now, me.timezone))))),
+    bytes(accountsCsv(await read((tx, me, now) => accountsRows(tx, me, { from, to }, localDate(now, me.timezone))))),
   );

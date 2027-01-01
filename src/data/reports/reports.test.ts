@@ -13,7 +13,8 @@ import { clients, projects } from "../schema";
 import { accountsCsv, accountsRows } from "./accounts";
 import { clientAsked, clientReport, clientsToReport } from "./client-work";
 import { daysReport } from "./days-worked";
-import { earnedAsked, earnedReport } from "./earned";
+import { earnedReport } from "./earned";
+import { earnedAsked } from "./grouping";
 import { openWorkReport } from "./open-work";
 import { owedReport } from "./owed";
 import { receivedReport } from "./received";
@@ -123,8 +124,8 @@ test("money that arrived is listed with its invoice, the newest first", async ()
   const { title, sheet } = await run((tx) => receivedReport(tx, ME, spanFrom({}, SAMPLE_TODAY)));
   expect(title).toBe("$110 arrived this month.");
   expect(cells(sheet)).toEqual([
-    ["Harbor", "2026-12-02", "1001", 10_000],
-    ["Harbor", "2026-12-01", "1001", 1_000],
+    ["Harbor", "2026-12-02", "1001", "Bank transfer", 10_000],
+    ["Harbor", "2026-12-01", "1001", "Bank transfer", 1_000],
   ]);
   expect(sheet.total?.at(-1)).toBe(11_000);
 });
@@ -195,11 +196,13 @@ test("the accountant's file has every invoice and payment of the year, by day, a
   await invoice("2027-01-01");
   await run((tx) => tx.update(clients).set({ name: "=Harbor" }));
   const year = { from: "2026-01-01", to: "2026-12-31" };
-  const text = accountsCsv(await run((tx) => accountsRows(tx, year, SAMPLE_TODAY)));
+  const text = accountsCsv(await run((tx) => accountsRows(tx, ME, year, SAMPLE_TODAY)));
   expect(parseCsv(text)).toEqual([
-    "Date,Type,Number,For invoice,Client,Description,Due date,Net,Tax,Total,Currency,Status".split(","),
-    "2026-03-01,Invoice,1001,,Harbor,,2026-03-31,100.00,10.00,110.00,USD,Paid".split(","),
-    "2026-03-20,Payment,,1001,Harbor,,,,,110.00,USD,".split(","),
-    "2026-04-01,Invoice,1002,,Harbor,,2026-05-01,0.00,0.00,0.00,USD,Canceled".split(","),
+    "Date,Type,Number,For invoice,Client,Description,Category,Paid by,Due date,Net,Tax,Total,Currency,Status".split(
+      ",",
+    ),
+    "2026-03-01,Invoice,1001,,Harbor,,,,2026-03-31,100.00,10.00,110.00,USD,Paid".split(","),
+    "2026-03-20,Payment,,1001,Harbor,,,Bank transfer,,,,110.00,USD,".split(","),
+    "2026-04-01,Invoice,1002,,Harbor,,,,2026-05-01,0.00,0.00,0.00,USD,Canceled".split(","),
   ]);
 });

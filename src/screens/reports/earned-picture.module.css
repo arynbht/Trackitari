@@ -63,6 +63,10 @@
   .when {
     margin-right: -2px;
   }
+
+  .when[data-between] {
+    font-size: 0;
+  }
 }
 
 /* Past the middle the amount ends at its column, so it never runs off the page. */

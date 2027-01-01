@@ -8,6 +8,7 @@ import type { Tx } from "../db";
 import type { Me } from "../me";
 import { clients, projects, timeEntries } from "../schema";
 import { canBill, entryCents } from "../unbilled";
+import { openExpenses } from "./expenses-in";
 
 type Open = Earned & { minutes: number };
 
@@ -49,11 +50,21 @@ async function openPrices(tx: Tx, me: Me): Promise<Open[]> {
   }));
 }
 
+/** What clients still have to pay back, as old as the day it was spent. */
+const openSpent = async (tx: Tx): Promise<Open[]> =>
+  (await openExpenses(tx, null)).flatMap(({ client, date, chargeCents }) =>
+    client
+      ? [{ date, clientId: client.id, clientName: client.name, color: client.color, minutes: 0, cents: chargeCents }]
+      : [],
+  );
+
 const sum = (rows: { cents: number }[]) => rows.reduce((all, row) => all + row.cents, 0);
 
 /** How old the work is that nobody has been billed for, by client. */
 export async function openWorkReport(tx: Tx, me: Me, today: string) {
-  const open = [...(await openHours(tx)), ...(await openPrices(tx, me))].filter((row) => row.cents || row.minutes);
+  const open = [...(await openHours(tx)), ...(await openPrices(tx, me)), ...(await openSpent(tx))].filter(
+    (row) => row.cents || row.minutes,
+  );
   const rows = [...Map.groupBy(open, (row) => row.clientId)]
     .map(([clientId, mine]): Row => {
       const ages = AGES.map((_, age) => sum(mine.filter((row) => ageOf(row.date, today) === age)) || null);
@@ -71,7 +82,7 @@ export async function openWorkReport(tx: Tx, me: Me, today: string) {
   const sheet: Sheet = {
     title: "Not billed yet, by age",
     about: [
-      "Finished work that is on no numbered invoice, by the day you did it. Work on a draft is still here.",
+      "Finished work, and expenses the client pays back, that are on no numbered invoice, by the day of each. What is on a draft is still here.",
       "A fixed price is as old as the last day you worked for it, and its hours aren't counted as well.",
     ],
     file: `Not billed ${today}`,

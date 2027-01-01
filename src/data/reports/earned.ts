@@ -1,72 +1,54 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm";
-import { z } from "zod";
 import type { Earned } from "@/domain/bins";
 import { formatMoney } from "@/domain/money";
 import { monthName } from "@/domain/client-sky";
 import { type Row, type Sheet } from "@/domain/sheet";
-import { saySpan, spanFrom, spanOnPaper, type Span } from "@/domain/span";
+import { saySpan, spanOnPaper, type Span } from "@/domain/span";
 import { formatMinutes } from "@/domain/time";
 import { usualRate } from "../budgets";
 import type { Tx } from "../db";
 import type { Me } from "../me";
 import { clients, projects, timeEntries } from "../schema";
-import { earnings, hasOtherCurrency, leftOut, type Earning } from "./earnings";
-
-export const GROUPINGS = ["client", "project", "month"] as const;
-export type Grouping = (typeof GROUPINGS)[number];
-
-export type EarnedRow = {
-  key: string;
-  name: string;
-  /** Whose project it is. Empty unless the rows are projects. */
-  detail: string;
-  /** Null for a month, which belongs to nobody. */
-  color: string | null;
-  href: string | null;
-  minutes: number;
-  billableMinutes: number;
-  earnedCents: number;
-  billedCents: number;
-  paidCents: number;
-};
-
-export type EarnedAsked = Span & { by: Grouping };
-
-export function earnedAsked(params: unknown, today: string): EarnedAsked {
-  const { by } = z.object({ by: z.enum(GROUPINGS).catch("client") }).parse(params);
-  return { by, ...spanFrom(params, today) };
-}
+import { earnings, type Earning } from "./earnings";
+import { NAMED, type EarnedAsked, type EarnedRow, type Grouping } from "./grouping";
+import { hasOtherCurrency, leftOut } from "./invoices-around";
+import { leftAfterExpenses, type Left } from "./left";
 
 type About = Pick<EarnedRow, "key" | "name" | "detail" | "color" | "href">;
 
+const OWN_COSTS: About = { key: "own", name: "Your own costs", detail: "", color: null, href: "/money/expenses" };
+
 const ABOUT: Record<Grouping, (row: Earning) => About> = {
-  client: ({ clientId, clientName, color }) => ({
-    key: clientId,
-    name: clientName,
-    detail: "",
-    color,
-    href: `/clients/${clientId}`,
-  }),
-  project: ({ clientId, clientName, color, projectId, projectName }) => ({
-    key: projectId ?? `own ${clientId}`,
-    name: projectName ?? "Other lines on invoices",
-    detail: clientName,
-    color,
-    href: projectId ? `/projects/${projectId}` : null,
-  }),
+  client: ({ clientId, clientName, color }) =>
+    clientId ? { key: clientId, name: clientName, detail: "", color, href: `/clients/${clientId}` } : OWN_COSTS,
+  project: ({ clientId, clientName, color, projectId, projectName }) =>
+    clientId
+      ? {
+          key: projectId ?? `own ${clientId}`,
+          name: projectName ?? "No project",
+          detail: clientName,
+          color,
+          href: projectId ? `/projects/${projectId}` : null,
+        }
+      : OWN_COSTS,
   month: ({ date }) => {
     const month = date.slice(0, 7);
     return { key: month, name: monthName(month, true), detail: "", color: null, href: `/time/month?month=${month}` };
   },
 };
 
+const NONE = {
+  ...{ minutes: 0, billableMinutes: 0, earnedCents: 0, backCents: 0 },
+  ...{ billedCents: 0, paidCents: 0, spentCents: 0 },
+};
+const FIGURES = Object.keys(NONE) as (keyof typeof NONE)[];
+
 function earnedRows(pieces: Earning[], by: Grouping): EarnedRow[] {
   const rows = new Map<string, EarnedRow>();
   for (const piece of pieces) {
     const about = ABOUT[by](piece);
-    const none = { minutes: 0, billableMinutes: 0, earnedCents: 0, billedCents: 0, paidCents: 0 };
-    const row = rows.get(about.key) ?? { ...about, ...none };
-    for (const figure of Object.keys(none) as (keyof typeof none)[]) row[figure] += piece[figure];
+    const row = rows.get(about.key) ?? { ...about, ...NONE };
+    for (const figure of FIGURES) row[figure] += piece[figure];
     rows.set(about.key, row);
   }
   return [...rows.values()].sort(
@@ -76,12 +58,15 @@ function earnedRows(pieces: Earning[], by: Grouping): EarnedRow[] {
   );
 }
 
-/** What an hour came to. Null with no hours to share it over. */
-export const perHour = (cents: number, minutes: number): number | null =>
+const perHour = (cents: number, minutes: number): number | null =>
   minutes ? Math.round((cents * 60) / minutes) : null;
 
+/** What an hour came to. What a client pays back is no pay for hours. Null with no hours to share it over. */
+export const hourOf = ({ earnedCents, backCents, minutes }: Pick<EarnedRow, "earnedCents" | "backCents" | "minutes">) =>
+  perHour(earnedCents - backCents, minutes);
+
 const HOW_EARNED =
-  "Hours are earned the day you worked them. A fixed price, or a line you wrote on an invoice yourself, is earned the day its invoice is dated. Everything is before tax and after discounts.";
+  "Hours are earned the day you worked them. A fixed price, or a line you wrote on an invoice yourself, is earned the day its invoice is dated. What a client pays back is earned the day you spent it, and isn't part of what an hour came to. A credit comes off on its own day. Everything is before tax and after discounts.";
 
 export type EarnedReport = {
   asked: EarnedAsked;
@@ -90,19 +75,25 @@ export type EarnedReport = {
   earned: Earned[];
   sheet: Sheet;
   fixed: Sheet;
+  /** Null when nothing was spent. */
+  left: Left | null;
 };
 
 export async function earnedReport(tx: Tx, me: Me, asked: EarnedAsked): Promise<EarnedReport> {
   const pieces = await earnings(tx, me, asked);
-  const rows = earnedRows(pieces, asked.by);
+  const all = earnedRows(pieces, asked.by);
+  const rows = all.filter((row) => row.minutes || row.earnedCents || row.billedCents || row.paidCents);
   const about = [HOW_EARNED, ...((await hasOtherCurrency(tx, me, asked)) ? [leftOut(me.currency)] : [])];
   return {
     asked,
     title: headline(rows, asked, me.currency),
     rows,
-    earned: pieces.map(({ earnedCents, ...piece }) => ({ ...piece, cents: earnedCents })),
+    earned: pieces.flatMap(({ earnedCents, clientId, ...piece }) =>
+      clientId && earnedCents ? [{ ...piece, clientId, cents: earnedCents }] : [],
+    ),
     sheet: earnedSheet(rows, asked, me.currency, about),
     fixed: await fixedPrices(tx, me, asked, pieces),
+    left: leftAfterExpenses(all, asked, me.currency),
   };
 }
 
@@ -112,12 +103,11 @@ function headline(rows: EarnedRow[], span: Span, currency: string): string {
   const cents = rows.reduce((sum, row) => sum + row.earnedCents, 0);
   if (!minutes && !cents) return `Nothing earned ${when}.`;
   if (!cents) return `${formatMinutes(minutes)} logged ${when}, and none of it earned money.`;
-  const hour = perHour(cents, minutes);
-  const each = hour === null ? "" : `, ${formatMoney(Math.round(hour / 100) * 100, currency)} for every hour worked`;
+  if (cents < 0) return `${formatMoney(-cents, currency)} more was credited than earned ${when}.`;
+  const hour = hourOf({ minutes, earnedCents: cents, backCents: rows.reduce((sum, row) => sum + row.backCents, 0) });
+  const each = !hour ? "" : `, ${formatMoney(Math.round(hour / 100) * 100, currency)} for every hour worked`;
   return `${formatMoney(cents, currency)} earned ${when}${each}.`;
 }
-
-const NAMED: Record<Grouping, string> = { client: "Client", project: "Project", month: "Month" };
 
 function earnedSheet(rows: EarnedRow[], { by, ...span }: EarnedAsked, currency: string, about: string[]): Sheet {
   const ofProject = by === "project";
@@ -148,7 +138,7 @@ function earnedSheet(rows: EarnedRow[], { by, ...span }: EarnedAsked, currency: 
             row.earnedCents,
             row.billedCents,
             row.paidCents,
-            perHour(row.earnedCents, row.minutes),
+            hourOf(row),
           ],
         })),
       },

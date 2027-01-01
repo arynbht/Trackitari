@@ -1,149 +1,62 @@
-import { and, asc, between, eq, exists, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, between, eq, isNotNull, sql } from "drizzle-orm";
 import type { Period } from "@/domain/period";
 import { shareOut } from "@/domain/shares";
 import type { Tx } from "../db";
 import type { Me } from "../me";
-import { clients, invoiceLines, invoices, invoiceTotals, payments, projects, timeEntries } from "../schema";
+import { clients, projects, timeEntries } from "../schema";
 import { entryCents, isBilled } from "../unbilled";
-
-/** What work was for. A line the person wrote on an invoice has a client and no project. */
-export type Work = {
-  clientId: string;
-  clientName: string;
-  color: string;
-  projectId: string | null;
-  projectName: string | null;
-};
+import { expensesIn } from "./expenses-in";
+import { invoicesAround, sumOf, type Kept } from "./invoices-around";
+import type { NumberedLine, Work } from "./numbered-lines";
 
 /** The smallest piece every report is added up from: one thing that happened on one day. Money is before tax. */
-export type Earning = Work & {
+export type Earning = Omit<Work, "clientId"> & {
+  /** Null for a cost of the person's own. */
+  clientId: string | null;
   date: string;
   minutes: number;
   /** Hours behind a fixed price are paid for too, so they count. */
   billableMinutes: number;
   earnedCents: number;
+  /** The part of `earnedCents` that is for expenses the client pays back, so it isn't pay for hours. */
+  backCents: number;
   billedCents: number;
+  /** What came in, less what was given back. */
   paidCents: number;
+  /** What was spent, whether or not a client pays it back. */
+  spentCents: number;
 };
 
-const NOTHING = { minutes: 0, billableMinutes: 0, earnedCents: 0, billedCents: 0, paidCents: 0 };
+const NOTHING = {
+  minutes: 0,
+  billableMinutes: 0,
+  earnedCents: 0,
+  backCents: 0,
+  billedCents: 0,
+  paidCents: 0,
+  spentCents: 0,
+};
 
 /**
  * Every sum about earnings comes from here, so no two reports disagree. Money that comes or goes some
- * other way, such as an expense or a credit, is one more list of pieces in this one.
+ * other way is one more list of pieces in this one.
  */
 export async function earnings(tx: Tx, me: Me, period: Period): Promise<Earning[]> {
-  const lines = keptLines(await linesAround(tx, me, period), await taxOf(tx, me));
+  const lines = await invoicesAround(tx, me, period);
   const inPeriod = ({ date }: Earning) => date >= period.from && date <= period.to;
   return [
     ...(await hoursLogged(tx, period, lines)),
-    ...[...lines.flatMap(earnedOnPaper), ...lines.flatMap(billed), ...paidFor(lines, await paidOn(tx, lines))].filter(
-      inPeriod,
-    ),
+    ...(await moneySpent(tx, period)),
+    ...[
+      ...lines.flatMap(earnedOnPaper),
+      ...lines.flatMap(billed),
+      ...lines.flatMap(credited),
+      ...lines.flatMap(paidFor),
+    ].filter(inPeriod),
   ];
 }
 
-/** Whether something in these days was billed in another currency, which the sums leave out. */
-export async function hasOtherCurrency(tx: Tx, me: Me, { from, to }: Period): Promise<boolean> {
-  const [other] = await tx
-    .select({ id: invoices.id })
-    .from(invoices)
-    .leftJoin(payments, eq(payments.invoiceId, invoices.id))
-    .where(
-      and(
-        isNotNull(invoices.issuedAt),
-        isNull(invoices.voidedAt),
-        sql`${invoices.currency} <> ${me.currency}`,
-        or(between(invoices.issueDate, from, to), between(payments.receivedOn, from, to)),
-      ),
-    )
-    .limit(1);
-  return other !== undefined;
-}
-
-export const leftOut = (currency: string): string => `Invoices that aren't in ${currency} are left out.`;
-
-// The lines of numbered invoices ---------------------------------------------------------
-
-export type NumberedLine = Work & {
-  id: string;
-  invoiceId: string;
-  issueDate: string;
-  workDate: string | null;
-  timeEntryId: string | null;
-  priceOf: string | null;
-  description: string;
-  minutes: number | null;
-  rateCents: number | null;
-  amountCents: number;
-  discountCents: number;
-};
-
-/** The project a line bills. Its heading is the project as it was called, for a line that names no more. */
-const projectOfLine = sql`coalesce(${timeEntries.projectId}, ${invoiceLines.priceOf}, (
-  select p.id from projects p where p.client_id = ${invoices.clientId} and p.name = ${invoiceLines.heading}))`;
-
-/** The lines of invoices that count, in the currency the person uses. */
-export async function numberedLines(tx: Tx, me: Me, which: SQL | undefined): Promise<NumberedLine[]> {
-  const rows = await tx
-    .select({
-      id: invoiceLines.id,
-      invoiceId: invoices.id,
-      issueDate: sql<string>`${invoices.issueDate}`,
-      workDate: invoiceLines.workDate,
-      timeEntryId: invoiceLines.timeEntryId,
-      priceOf: invoiceLines.priceOf,
-      description: invoiceLines.description,
-      minutes: invoiceLines.minutes,
-      rateCents: invoiceLines.rateCents,
-      amountCents: invoiceLines.amountCents,
-      discountCents: invoices.discountCents,
-      clientId: clients.id,
-      clientName: clients.name,
-      color: clients.color,
-      projectId: sql<string | null>`${projects.id}`,
-      projectName: sql<string | null>`${projects.name}`,
-    })
-    .from(invoiceLines)
-    .innerJoin(invoices, eq(invoices.id, invoiceLines.invoiceId))
-    .innerJoin(clients, eq(clients.id, invoices.clientId))
-    .leftJoin(timeEntries, eq(timeEntries.id, invoiceLines.timeEntryId))
-    .leftJoin(projects, sql`${projects.id} = ${projectOfLine}`)
-    .where(and(isNotNull(invoices.issuedAt), isNull(invoices.voidedAt), eq(invoices.currency, me.currency), which))
-    .orderBy(asc(invoices.issueDate), asc(invoices.number), asc(invoiceLines.position));
-  return rows;
-}
-
-/** Whole invoices with anything to do with these days: dated in them, paid in them, or for work done in them. */
-function linesAround(tx: Tx, me: Me, { from, to }: Period): Promise<NumberedLine[]> {
-  const paidThen = tx
-    .select({ id: payments.id })
-    .from(payments)
-    .where(and(eq(payments.invoiceId, invoices.id), between(payments.receivedOn, from, to)));
-  const workedThen = sql`${invoices.id} in (select l.invoice_id from invoice_lines l where l.work_date between ${from} and ${to})`;
-  return numberedLines(tx, me, or(between(invoices.issueDate, from, to), exists(paidThen), workedThen));
-}
-
-async function taxOf(tx: Tx, me: Me): Promise<Map<string, number>> {
-  const rows = await tx
-    .select({ id: invoices.id, taxCents: invoiceTotals.taxCents })
-    .from(invoiceTotals)
-    .innerJoin(invoices, eq(invoices.id, invoiceTotals.invoiceId))
-    .where(and(isNotNull(invoices.issuedAt), eq(invoices.currency, me.currency)));
-  return new Map(rows.map((row) => [row.id, row.taxCents]));
-}
-
-/** One invoice, with what each line comes to once the discount has come off all of them alike. */
-type Kept = { id: string; taxCents: number; lines: (NumberedLine & { keptCents: number })[] };
-
-function keptLines(lines: NumberedLine[], tax: Map<string, number>): Kept[] {
-  return [...Map.groupBy(lines, (line) => line.invoiceId)].map(([id, mine]) => {
-    const amounts = mine.map((line) => line.amountCents);
-    const whole = amounts.reduce((sum, cents) => sum + cents, 0) - (mine[0]?.discountCents ?? 0);
-    const kept = shareOut(whole, amounts);
-    return { id, taxCents: tax.get(id) ?? 0, lines: mine.map((line, i) => ({ ...line, keptCents: kept[i] ?? 0 })) };
-  });
-}
+// Invoices ------------------------------------------------------------------------------
 
 const workOf = ({ clientId, clientName, color, projectId, projectName }: Work): Work => ({
   clientId,
@@ -153,57 +66,102 @@ const workOf = ({ clientId, clientName, color, projectId, projectName }: Work): 
   projectName,
 });
 
-/** A price or a line the person wrote is earned the day its invoice is dated. Hours that aren't in the log are earned when they were worked. */
+const earned = ({ expenseId }: NumberedLine, cents: number) => ({
+  earnedCents: cents,
+  backCents: expenseId === null ? 0 : cents,
+});
+
+/**
+ * A price or a line the person wrote is earned the day its invoice is dated. Hours that aren't in the
+ * log are earned when they were worked, and what a client pays back is earned when it was spent.
+ */
 const earnedOnPaper = ({ lines }: Kept): Earning[] =>
   lines
     .filter((line) => line.timeEntryId === null)
     .map((line) => {
       const minutes = line.minutes ?? 0;
-      const date = (minutes ? line.workDate : null) ?? line.issueDate;
-      return { ...NOTHING, ...workOf(line), date, minutes, billableMinutes: minutes, earnedCents: line.keptCents };
+      const date = (minutes || line.expenseId ? line.workDate : null) ?? line.issueDate;
+      return {
+        ...NOTHING,
+        ...workOf(line),
+        date,
+        minutes,
+        billableMinutes: minutes,
+        ...earned(line, line.keptCents),
+      };
     });
 
 const billed = ({ lines }: Kept): Earning[] =>
   lines.map((line) => ({ ...NOTHING, ...workOf(line), date: line.issueDate, billedCents: line.keptCents }));
 
-// Money that arrived ---------------------------------------------------------------------
+// Credits, and money that came and went ----------------------------------------------------
 
-type Paid = { invoiceId: string; date: string; cents: number };
-
-async function paidOn(tx: Tx, invoicesKept: Kept[]): Promise<Map<string, Paid[]>> {
-  const rows = await tx
-    .select({ invoiceId: payments.invoiceId, date: payments.receivedOn, cents: payments.amountCents })
-    .from(payments)
-    .orderBy(asc(payments.receivedOn), asc(payments.createdAt), asc(payments.id));
-  const wanted = new Set(invoicesKept.map(({ id }) => id));
-  return Map.groupBy(
-    rows.filter(({ invoiceId }) => wanted.has(invoiceId)),
-    ({ invoiceId }) => invoiceId,
+/** What has been credited of each line by then. Shares of all of it, so a whole invoice comes to nothing. */
+const creditedBy = ({ lines, credits }: Kept, upTo: number): number[] =>
+  shareOut(
+    sumOf(credits.slice(0, upTo).map(({ netCents }) => netCents)),
+    lines.map((line) => line.keptCents),
   );
-}
 
-/**
- * Each payment pays for every line and the tax alike. The shares are of all that has arrived so far, so
- * they come to exactly what was billed once the last of it has.
- */
-const paidFor = (kept: Kept[], paid: Map<string, Paid[]>): Earning[] =>
-  kept.flatMap(({ id, lines, taxCents }) => {
-    const weights = [...lines.map((line) => line.keptCents), taxCents];
-    let arrived = 0;
-    let before = weights.map(() => 0);
-    return (paid.get(id) ?? []).flatMap(({ date, cents }) => {
-      arrived += cents;
-      const now = shareOut(arrived, weights);
-      const pieces = lines.map((line, i) => ({
-        ...NOTHING,
-        ...workOf(line),
-        date,
-        paidCents: (now[i] ?? 0) - (before[i] ?? 0),
-      }));
-      before = now;
-      return pieces;
+/** A credit takes away from what was billed and what was earned, on its own day and from every line alike. */
+const credited = (kept: Kept): Earning[] =>
+  kept.credits.flatMap(({ date }, i) => {
+    const [before, now] = [creditedBy(kept, i), creditedBy(kept, i + 1)];
+    return kept.lines.map((line, at) => {
+      const cents = (before[at] ?? 0) - (now[at] ?? 0);
+      return { ...NOTHING, ...workOf(line), date, billedCents: cents, ...earned(line, cents) };
     });
   });
+
+/**
+ * Each payment pays for every line and the tax alike, by what was left of them after the credits so far.
+ * The shares are of all that has arrived by then, so they come to exactly what was billed once the last
+ * of it has.
+ */
+function paidFor(kept: Kept): Earning[] {
+  const { lines, taxCents, credits, paid } = kept;
+  const whole = [...lines.map((line) => line.keptCents), taxCents];
+  const weightsOn = (day: string) => {
+    const so = credits.filter(({ date }) => date <= day);
+    const off = creditedBy(kept, so.length);
+    const left = [
+      ...lines.map((line, i) => line.keptCents - (off[i] ?? 0)),
+      taxCents - sumOf(so.map((credit) => credit.taxCents)),
+    ];
+    return sumOf(left) > 0 ? left : whole;
+  };
+  let arrived = 0;
+  let before = whole.map(() => 0);
+  return paid.flatMap(({ date, cents }) => {
+    arrived += cents;
+    const now = shareOut(arrived, weightsOn(date));
+    const pieces = lines.map((line, i) => ({
+      ...NOTHING,
+      ...workOf(line),
+      date,
+      paidCents: (now[i] ?? 0) - (before[i] ?? 0),
+    }));
+    before = now;
+    return pieces;
+  });
+}
+
+// Expenses -------------------------------------------------------------------------------
+
+/** What was spent, and what the client still has to be billed for it. Once billed, it is a line of an invoice. */
+const moneySpent = async (tx: Tx, { from, to }: Period): Promise<Earning[]> =>
+  (await expensesIn(tx, { from, to })).map(({ date, costCents, chargeCents, open, client, project }) => ({
+    ...NOTHING,
+    clientId: client?.id ?? null,
+    clientName: client?.name ?? "Your own costs",
+    color: client?.color ?? "",
+    projectId: project?.id ?? null,
+    projectName: project?.name ?? null,
+    date,
+    spentCents: costCents,
+    earnedCents: open ? chargeCents : 0,
+    backCents: open ? chargeCents : 0,
+  }));
 
 // Hours in the log -----------------------------------------------------------------------
 

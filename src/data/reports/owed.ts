@@ -4,7 +4,7 @@ import { daysBetween } from "@/domain/time";
 import type { Tx } from "../db";
 import { listInvoices, type InvoiceRow } from "../invoices";
 import type { Me } from "../me";
-import { leftOut } from "./earnings";
+import { leftOut } from "./invoices-around";
 
 type Dated = InvoiceRow & { issueDate: string; dueDate: string };
 
@@ -32,6 +32,11 @@ export async function owedReport(tx: Tx, me: Me, today: string) {
       unpaid.some((invoice) => !mine.includes(invoice)),
     ),
     speed: speedSheet(mine, me.currency, today),
+    toGiveBack: toGiveBackSheet(
+      mine.filter(({ state, balanceCents }) => state !== "canceled" && balanceCents < 0),
+      me.currency,
+      today,
+    ),
   };
 }
 
@@ -47,7 +52,7 @@ function owedSheet(unpaid: Dated[], currency: string, today: string, others: boo
   return {
     title: "Owed, by how late it is",
     about: [
-      "What is left to pay on your numbered invoices, tax included, by the day each was due.",
+      "What is left to pay on your numbered invoices, tax included and credits taken off, by the day each was due.",
       ...(others ? [leftOut(currency)] : []),
     ],
     file: `Owed ${today}`,
@@ -60,6 +65,31 @@ function owedSheet(unpaid: Dated[], currency: string, today: string, others: boo
     ],
     sections: [{ group: [], rows }],
     total: rows.length > 1 ? ["Everyone", ...[1, 2, 3, 4, 5, 6].map((column) => sumOf(rows, column))] : undefined,
+  };
+}
+
+/** A credit on an invoice that was paid leaves money that is the client's. */
+function toGiveBackSheet(over: Dated[], currency: string, today: string): Sheet {
+  const rows = over.map(({ id, client, printedNumber, balanceCents }): Row => ({
+    key: id,
+    color: client.color,
+    href: `/money/${id}`,
+    cells: [client.name, printedNumber, -balanceCents],
+  }));
+  return {
+    title: "Money to give back",
+    about: ["Clients who paid more than they owe after a credit. It isn't taken off what is owed above."],
+    file: `To give back ${today}`,
+    days: [today, today],
+    currency,
+    groups: [],
+    columns: [
+      { name: "Client", kind: "text" },
+      { name: "Invoice", kind: "text" },
+      { name: "To give back", kind: "money" },
+    ],
+    sections: [{ group: [], rows }],
+    total: rows.length > 1 ? ["Everyone", null, sumOf(rows, 2)] : undefined,
   };
 }
 

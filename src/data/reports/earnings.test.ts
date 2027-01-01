@@ -8,7 +8,8 @@ import { memoryStore } from "../memory";
 import { business, clients, projects } from "../schema";
 import { unbilledByClient } from "../unbilled";
 import { fillSample } from "@/sample/fill";
-import { earnings, hasOtherCurrency, type Earning } from "./earnings";
+import { earnings, type Earning } from "./earnings";
+import { hasOtherCurrency } from "./invoices-around";
 
 const DECEMBER = { from: "2026-12-01", to: "2026-12-31" };
 const JANUARY = { from: "2027-01-01", to: "2027-01-31" };
@@ -107,7 +108,7 @@ test("hours on an invoice that aren't in the log count for their project on the 
   await store.write(fillSample);
   const rows = await store.read((tx) => earnings(tx, ME, { from: "2026-10-01", to: "2026-10-31" }));
   expect(sums(rows)).toEqual({ minutes: 600, earned: 94_000, billed: 94_000, paid: 0 });
-  expect(new Set(rows.map((row) => row.projectName))).toEqual(new Set(["Order form"]));
+  expect(new Set(rows.filter((row) => row.clientId).map((row) => row.projectName))).toEqual(new Set(["Order form"]));
 });
 
 test("over all time, what was earned is what was billed and what still can be", async () => {

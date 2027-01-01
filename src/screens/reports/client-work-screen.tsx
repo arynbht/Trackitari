@@ -22,7 +22,7 @@ import { When } from "./when";
 const HERE = "/reports/client";
 const ABOUT =
   "Save it as a PDF to print it or send it along. It has these figures, your name and address, and nothing else. Hours are the ones you charge for, so they match your invoices.";
-const PRICES = "A fixed price counts on the day it is invoiced.";
+const PRICES = "A fixed price counts on the day it is invoiced, and an expense they pay back on the day you spent it.";
 
 async function load(tx: Tx, me: Me, now: Date, params: URLSearchParams) {
   const clients = await clientsToReport(tx);

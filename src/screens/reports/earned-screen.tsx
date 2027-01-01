@@ -1,7 +1,8 @@
 import { useCallback } from "react";
 import type { Tx } from "@/data/db";
 import type { Me } from "@/data/me";
-import { earnedAsked, earnedReport, GROUPINGS, type Grouping } from "@/data/reports/earned";
+import { earnedReport } from "@/data/reports/earned";
+import { earnedAsked, GROUPINGS, type Grouping } from "@/data/reports/grouping";
 import { hasRows } from "@/domain/sheet";
 import { spanQuery } from "@/domain/span";
 import { localDate } from "@/domain/time";
@@ -29,8 +30,7 @@ async function load(tx: Tx, me: Me, now: Date, params: URLSearchParams) {
 export function EarnedScreen({ params }: { params: URLSearchParams }) {
   const { data, problem } = useLoad(useCallback((tx: Tx, me: Me, now: Date) => load(tx, me, now, params), [params]));
   if (!data) return <Unread here="/reports" problem={problem} />;
-  const { asked, title, currency, rows, earned, sheet, fixed } = data;
-
+  const { asked, title, currency, rows, earned, sheet, fixed, left } = data;
   return (
     <ReportFrame
       here="/reports"
@@ -61,9 +61,17 @@ export function EarnedScreen({ params }: { params: URLSearchParams }) {
             </Link>
           }
         >
-          Finished time shows up here, and so do invoices and payments.
+          Finished time shows up here, and so do invoices, payments and expenses.
         </Empty>
       )}
+      {left ? (
+        <>
+          <h2>Left after expenses</h2>
+          <p>{left.says}</p>
+          <SheetTable sheet={left.sheet} />
+          <ReportFoot key={left.sheet.file} sheet={left.sheet} of="what is left" />
+        </>
+      ) : null}
       {hasRows(fixed) ? (
         <>
           <h2>{fixed.title}</h2>

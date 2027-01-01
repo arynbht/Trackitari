@@ -7,11 +7,12 @@ test("reports open from Money, for a chosen time, and are saved as files @phone"
   await expect(headline(page)).toContainText("earned this month");
   await page.getByRole("link", { name: "This year" }).click();
   await page.getByRole("link", { name: "By month" }).click();
-  await expect(page.getByRole("link", { name: "Nov 2026" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Nov 2026" }).first()).toBeVisible();
+  await expect(page.getByRole("table", { name: "Left after expenses by month" })).toContainText("Nov 2026");
 
   const [csv] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "Save as CSV" }).click(),
+    page.getByRole("button", { name: "Save as CSV", exact: true }).click(),
   ]);
   expect(csv.suggestedFilename()).toBe("Earned by month 2026-01-01 to 2026-12-31.csv");
   expect(await readFile(await csv.path(), "utf8")).toContain("Nov 2026");

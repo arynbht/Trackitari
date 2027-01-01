@@ -1,4 +1,5 @@
-import { perHour, type EarnedRow } from "@/data/reports/earned";
+import { hourOf } from "@/data/reports/earned";
+import type { EarnedRow } from "@/data/reports/grouping";
 import { formatMoney } from "@/domain/money";
 import { formatMinutes } from "@/domain/time";
 import { Link } from "@/ui/link";
@@ -18,7 +19,7 @@ export function EarnedRows({ rows, currency }: { rows: EarnedRow[]; currency: st
 
 function Row({ row, share, currency }: { row: EarnedRow; share: number; currency: string }) {
   const { name, detail, color, href, minutes, billableMinutes, earnedCents, billedCents, paidCents } = row;
-  const hour = perHour(earnedCents, minutes);
+  const hour = hourOf(row);
   const say = (cents: number) => formatMoney(cents, currency);
   return (
     <li className={s.row}>

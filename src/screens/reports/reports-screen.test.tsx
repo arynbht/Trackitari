@@ -49,6 +49,13 @@ test("earnings stand by client, and a click shows them by month over the year", 
   expect(shown()).toHaveLength(3);
 });
 
+test("what is left after expenses stands under what was earned, with the person's own costs", async () => {
+  await show("/reports?by=project");
+  expect(screen.getByText(/^\$[\d,.]+ earned this month, less \$273\.80 spent, leaves \$[\d,.]+\.$/)).toBeTruthy();
+  const left = within(screen.getByRole("table", { name: /^Left after expenses by project/ }));
+  expect(left.getByRole("row", { name: /^Your own costs/ }).textContent).toBe("Your own costsEarned$0Spent$38Left-$38");
+});
+
 test("two days of one's own are kept in the address, and days the wrong way round are refused", async () => {
   const { user } = await show("/reports?by=project");
   const [from, to] = [screen.getByLabelText("First day"), screen.getByLabelText("Last day")];
@@ -121,11 +128,11 @@ test("a year has a column for every week, with its hours and days", async () => 
 
 test("the accountant's file has the year's invoices and payments", async () => {
   const { native, user } = await show("/reports/accounts");
-  expect(headline()).toBe("3 invoices and 1 payment this year.");
+  expect(headline()).toBe("3 invoices, 1 payment, and 10 expenses this year.");
   await user.click(screen.getByRole("button", { name: "Save the file" }));
   await screen.findByText(/^Saved to/);
   expect(saved(native).name).toBe("Accounts 2026-01-01 to 2026-12-31.csv");
-  expect(saved(native).text).toContain("2026-12-03,Payment,,1039,Harbor Dental,,,,,2220.00,USD,");
+  expect(saved(native).text).toContain("2026-12-03,Payment,,1039,Harbor Dental,,,Bank transfer,,,,2220.00,USD,");
 });
 
 test.each(REPORT_PAGES.map(({ href }) => href))(
