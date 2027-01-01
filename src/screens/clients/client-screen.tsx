@@ -3,6 +3,7 @@ import { projectsWork } from "@/data/budgets";
 import { monthsOf, usualTerms, yearOf } from "@/data/client-year";
 import { contactsOf } from "@/data/contacts";
 import type { Tx } from "@/data/db";
+import { filesOf } from "@/data/files";
 import { latestTime } from "@/data/latest-time";
 import type { Me } from "@/data/me";
 import { notesOf } from "@/data/notes";
@@ -15,6 +16,7 @@ import { localDate } from "@/domain/time";
 import { useLoad } from "@/ui/app";
 import { PageTop } from "@/ui/page-top";
 import { Unread } from "@/ui/unread";
+import { Files } from "../files/files";
 import { ChangeClient } from "./client-buttons";
 import { Gone } from "./gone";
 import { Latest } from "./latest";
@@ -49,6 +51,7 @@ async function load(tx: Tx, me: Me, now: Date, id: string) {
     people: await contactsOf(tx, client.id),
     usual: await usualTerms(tx),
     notes: await notesOf(tx, me, which),
+    files: await filesOf(tx, me, which),
   };
 }
 
@@ -86,6 +89,7 @@ export function ClientScreen({ id }: { id: string }) {
           <People clientId={client.id} people={data.people} />
           <WhatYouAgreed client={client} usual={data.usual} currency={currency} />
           <Notes owner={{ clientId: client.id }} notes={data.notes} />
+          <Files owner={{ clientId: client.id }} files={data.files} />
         </aside>
       </div>
     </main>
