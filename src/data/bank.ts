@@ -2,7 +2,7 @@ import { desc, max } from "drizzle-orm";
 import { bankFields, type Bank, type BankNumber } from "@/domain/bank";
 import type { Tx } from "./db";
 import { Refusal } from "./refusal";
-import { bank, business, invoices } from "./schema";
+import { bank, business, invoices, numbersUsed } from "./schema";
 
 export async function loadBank(tx: Tx): Promise<Bank> {
   const [row] = await tx
@@ -48,7 +48,7 @@ function withoutWhatWasTyped(error: unknown): never {
 }
 
 export async function saveNextInvoice(tx: Tx, next: number): Promise<void> {
-  const [row] = await tx.select({ used: max(invoices.number) }).from(invoices);
+  const [row] = await tx.select({ used: max(numbersUsed.number) }).from(numbersUsed);
   const used = row?.used ?? 0;
   if (next <= used) throw new Refusal(`Invoice ${used} is used already, so enter ${used + 1} or higher.`);
   await tx.update(business).set({ nextInvoice: next });

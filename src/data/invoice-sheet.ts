@@ -1,11 +1,13 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { payLines } from "@/domain/bank";
 import { stateOf, type InvoiceState } from "@/domain/invoice-state";
+import type { PaidBy } from "@/domain/paid-by";
+import { printedNumber } from "@/domain/printed-number";
 import { addDays, localDate } from "@/domain/time";
 import { loadBank } from "./bank";
 import type { Tx } from "./db";
 import type { Me } from "./me";
-import { clients, invoiceLines, invoices, invoiceTotals, payments } from "./schema";
+import { clients, credits, givenBack, invoiceLines, invoices, invoiceTotals, payments } from "./schema";
 import { loadSettings } from "./settings";
 
 export type SheetLine = {
@@ -20,7 +22,11 @@ export type SheetLine = {
 /** A project's lines. The person's own have an empty heading. */
 export type SheetGroup = { heading: string; amountCents: number; lines: SheetLine[] };
 
-export type SheetPayment = { id: string; amountCents: number; receivedOn: string; note: string };
+/** Money that came, or that went back when the amount is below zero. */
+export type SheetPayment = { id: string; amountCents: number; receivedOn: string; method: PaidBy; note: string };
+
+/** A credit that stands. A canceled one takes nothing off. */
+export type SheetCredit = { id: string; printedNumber: string; totalCents: number };
 
 /** Everything on the paper. A draft shows the number and dates it would get if it were sent now. */
 export type InvoiceSheet = {
@@ -28,6 +34,10 @@ export type InvoiceSheet = {
   clientId: string;
   state: InvoiceState;
   number: number;
+  /** The number as it is on paper, such as "INV-0042". */
+  printedNumber: string;
+  /** The invoice this takes money off, when it is a credit. */
+  creditFor?: { id: string; printedNumber: string };
   issueDate: string;
   dueDate: string;
   termsDays: number;
@@ -40,7 +50,9 @@ export type InvoiceSheet = {
   taxBasisPoints: number;
   taxCents: number;
   totalCents: number;
+  credits: SheetCredit[];
   payments: SheetPayment[];
+  /** Below zero when the client has paid more than they owe. */
   balanceCents: number;
   note: string;
   payTo: [name: string, value: string][];
@@ -59,8 +71,9 @@ export async function sheetOf(tx: Tx, me: Me, id: string, now: Date): Promise<In
   return {
     id,
     clientId: invoice.clientId,
-    state: stateOf({ ...invoice, balanceCents: totals.balanceCents }, localDate(now, me.timezone)),
+    state: stateOf({ ...invoice, ...totals }, localDate(now, me.timezone)),
     number: copy.number,
+    printedNumber: copy.printedNumber,
     issueDate: copy.issueDate,
     dueDate: copy.dueDate,
     termsDays: invoice.termsDays,
@@ -73,6 +86,7 @@ export async function sheetOf(tx: Tx, me: Me, id: string, now: Date): Promise<In
     taxBasisPoints: invoice.taxBasisPoints,
     taxCents: totals.taxCents,
     totalCents: totals.totalCents,
+    credits: await creditsOn(tx, id),
     payments: await paymentsOf(tx, id),
     balanceCents: totals.balanceCents,
     note: invoice.note,
@@ -89,8 +103,10 @@ export async function copyAsOfNow(tx: Tx, me: Me, invoice: Invoice, now: Date) {
   if (!client) throw new Error("The invoice has no client");
   const bank = await loadBank(tx);
   const issueDate = localDate(now, me.timezone);
+  const style = { prefix: business.invoicePrefix, digits: business.invoiceDigits };
   return {
     number: business.nextInvoice,
+    printedNumber: printedNumber(business.nextInvoice, style),
     issueDate,
     dueDate: addDays(issueDate, invoice.termsDays),
     fromName: business.name.trim() || business.person.trim(),
@@ -102,11 +118,13 @@ export async function copyAsOfNow(tx: Tx, me: Me, invoice: Invoice, now: Date) {
   };
 }
 
-function keptCopy({ number, issueDate, dueDate, fromName, fromAddress, toName, toAddress, payTo, payNote }: Invoice) {
-  if (number === null || issueDate === null || dueDate === null) {
+function keptCopy(invoice: Invoice) {
+  const { number, printedNumber, issueDate, dueDate } = invoice;
+  if (number === null || printedNumber === null || issueDate === null || dueDate === null) {
     throw new Error("A numbered invoice is missing its number or a date");
   }
-  return { number, issueDate, dueDate, fromName, fromAddress, toName, toAddress, payTo, payNote };
+  const { fromName, fromAddress, toName, toAddress, payTo, payNote } = invoice;
+  return { number, printedNumber, issueDate, dueDate, fromName, fromAddress, toName, toAddress, payTo, payNote };
 }
 
 async function groupsOf(tx: Tx, invoiceId: string): Promise<SheetGroup[]> {
@@ -141,15 +159,41 @@ async function groupsOf(tx: Tx, invoiceId: string): Promise<SheetGroup[]> {
   return groups;
 }
 
+/** What came and what went back, in the order of the days. */
 async function paymentsOf(tx: Tx, invoiceId: string): Promise<SheetPayment[]> {
-  return tx
+  const came = await tx
     .select({
       id: payments.id,
       amountCents: payments.amountCents,
       receivedOn: payments.receivedOn,
+      method: payments.method,
       note: payments.note,
     })
     .from(payments)
     .where(eq(payments.invoiceId, invoiceId))
     .orderBy(asc(payments.receivedOn), asc(payments.createdAt));
+  const went = await tx
+    .select({
+      id: givenBack.id,
+      amountCents: sql<number>`-${givenBack.amountCents}`,
+      receivedOn: givenBack.givenOn,
+      method: givenBack.method,
+      note: givenBack.note,
+    })
+    .from(givenBack)
+    .where(eq(givenBack.invoiceId, invoiceId))
+    .orderBy(asc(givenBack.givenOn), asc(givenBack.createdAt));
+  return [...came, ...went].sort((a, b) => (a.receivedOn < b.receivedOn ? -1 : a.receivedOn > b.receivedOn ? 1 : 0));
+}
+
+function creditsOn(tx: Tx, invoiceId: string): Promise<SheetCredit[]> {
+  return tx
+    .select({
+      id: credits.id,
+      printedNumber: sql<string>`${credits.printedNumber}`,
+      totalCents: sql<number>`${credits.netCents} + ${credits.taxCents}`,
+    })
+    .from(credits)
+    .where(and(eq(credits.invoiceId, invoiceId), isNull(credits.voidedAt)))
+    .orderBy(asc(credits.number));
 }

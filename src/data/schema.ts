@@ -1,4 +1,7 @@
 import { customType, integer, sqliteTable, sqliteView, text } from "drizzle-orm/sqlite-core";
+import { PAID_BY } from "@/domain/paid-by";
+import { REMINDERS } from "@/domain/reminder";
+import { EVERY } from "@/domain/repeat";
 import { newId } from "./id";
 
 /** The tables in `migrations`, as the queries see them. A test fails when the two differ. */
@@ -33,6 +36,14 @@ export const business = sqliteTable("business", {
   started: flag("started").notNull().default(false),
   claudeCode: flag("claude_code").notNull().default(false),
   secondFolder: text("second_folder").notNull().default(""),
+  invoicePrefix: text("invoice_prefix").notNull().default(""),
+  invoiceDigits: integer("invoice_digits").notNull().default(0),
+  remindInvoices: flag("remind_invoices").notNull().default(true),
+  remindMonthEnd: flag("remind_month_end").notNull().default(true),
+  remindNoTime: flag("remind_no_time").notNull().default(true),
+  /** The days of the week worked, Monday as 1: "12345". */
+  workDays: text("work_days").notNull().default("12345"),
+  dayOff: text("day_off"),
 });
 
 /** How a client pays by bank transfer. What the codes are called depends on the country. */
@@ -167,6 +178,8 @@ export const invoices = sqliteTable("invoices", {
   id: id(),
   clientId: text("client_id").notNull(),
   number: integer(),
+  /** The number as it is on paper. The database writes it when the invoice gets its number. */
+  printedNumber: text("printed_number"),
   currency: text().notNull(),
   termsDays: integer("terms_days").notNull(),
   issueDate: text("issue_date"),
@@ -205,6 +218,34 @@ export const payments = sqliteTable("payments", {
   invoiceId: text("invoice_id").notNull(),
   amountCents: integer("amount_cents").notNull(),
   receivedOn: text("received_on").notNull(),
+  method: text({ enum: PAID_BY }).notNull().default("bank"),
+  note: text().notNull().default(""),
+  createdAt: createdAt(),
+});
+
+/** Takes money off an invoice that was sent. Final at once, with a number of its own. */
+export const credits = sqliteTable("credits", {
+  id: id(),
+  invoiceId: text("invoice_id").notNull(),
+  number: integer().notNull(),
+  /** The database writes it, as it does an invoice's. */
+  printedNumber: text("printed_number"),
+  issueDate: text("issue_date").notNull(),
+  netCents: integer("net_cents").notNull(),
+  taxCents: integer("tax_cents").notNull(),
+  reason: text().notNull(),
+  emailedAt: moment("emailed_at"),
+  voidedAt: moment("voided_at"),
+  createdAt: createdAt(),
+});
+
+/** Money sent back to a client who had paid more than they owe. */
+export const givenBack = sqliteTable("given_back", {
+  id: id(),
+  invoiceId: text("invoice_id").notNull(),
+  amountCents: integer("amount_cents").notNull(),
+  givenOn: text("given_on").notNull(),
+  method: text({ enum: PAID_BY }).notNull().default("bank"),
   note: text().notNull().default(""),
   createdAt: createdAt(),
 });
@@ -215,9 +256,55 @@ export const invoiceTotals = sqliteView("invoice_totals", {
   subtotalCents: integer("subtotal_cents").notNull(),
   taxCents: integer("tax_cents").notNull(),
   totalCents: integer("total_cents").notNull(),
+  /** What came in, less what was given back. */
   paidCents: integer("paid_cents").notNull(),
+  /** Below zero when the client is owed money back. */
   balanceCents: integer("balance_cents").notNull(),
+  creditedCents: integer("credited_cents").notNull(),
+  givenBackCents: integer("given_back_cents").notNull(),
 }).existing();
+
+/** Every number an invoice or a credit has. They share one run. */
+export const numbersUsed = sqliteView("numbers_used", {
+  id: text().notNull(),
+  number: integer().notNull(),
+  printedNumber: text("printed_number").notNull(),
+}).existing();
+
+export const repeatingBills = sqliteTable("repeating_bills", {
+  id: id(),
+  clientId: text("client_id").notNull(),
+  every: text({ enum: EVERY }).notNull(),
+  nextOn: text("next_on").notNull(),
+  endsOn: text("ends_on"),
+  withHours: flag("with_hours").notNull().default(false),
+  pausedAt: moment("paused_at"),
+  createdAt: createdAt(),
+});
+
+export const repeatingLines = sqliteTable("repeating_lines", {
+  id: id(),
+  billId: text("bill_id").notNull(),
+  position: integer().notNull(),
+  description: text().notNull(),
+  amountCents: integer("amount_cents").notNull(),
+});
+
+/** Every time a repeating bill came due, and the draft it went on. */
+export const repeatingRuns = sqliteTable("repeating_runs", {
+  id: id(),
+  billId: text("bill_id").notNull(),
+  dueOn: text("due_on").notNull(),
+  invoiceId: text("invoice_id"),
+  createdAt: createdAt(),
+});
+
+export const reminders = sqliteTable("reminders", {
+  id: id(),
+  invoiceId: text("invoice_id").notNull(),
+  kind: text({ enum: REMINDERS }).notNull(),
+  writtenAt: moment("written_at").notNull(),
+});
 
 /** A project folder on this computer. */
 export const folders = sqliteTable("folders", {

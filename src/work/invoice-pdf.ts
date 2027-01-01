@@ -3,7 +3,7 @@ import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import type { InvoiceSheet } from "@/data/invoice-sheet";
 import { Refusal } from "@/data/refusal";
-import { layOut, paperFor, type Page, type Paper, type WidthOf } from "./invoice-layout";
+import { layOut, nameOf, paperFor, type Page, type Paper, type WidthOf } from "./invoice-layout";
 
 export type FontFiles = { regular: Uint8Array; bold: Uint8Array };
 
@@ -14,7 +14,7 @@ const TONES = { ink: rgb(10 / 255, 35 / 255, 41 / 255), sub: rgb(70 / 255, 94 / 
 
 export async function invoicePdf(sheet: InvoiceSheet, files: FontFiles): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`Invoice ${sheet.number}`);
+  pdf.setTitle(nameOf(sheet));
   const fonts = await embed(pdf, files);
   const widthOf: WidthOf = (text, size, bold) => fontFor(fonts, bold).widthOfTextAtSize(text, size);
   const paper = paperFor(sheet.currency);

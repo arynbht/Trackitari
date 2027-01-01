@@ -12,6 +12,7 @@ use std::sync::{Mutex, MutexGuard};
 const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0001_base.sql"),
     include_str!("../../migrations/0002_money_and_tools.sql"),
+    include_str!("../../migrations/0005_credits_and_repeats.sql"),
 ];
 
 /// The version of the data this app keeps.

@@ -62,6 +62,10 @@ const SENT: Sent[] = [
 
 export async function fillMoney(tx: Tx, client: (key: Keys) => string): Promise<void> {
   await tx.update(t.bank).set(BANK);
+  const hosting = { clientId: client("harbor"), every: "month", nextOn: "2027-01-01" } as const;
+  const [repeats] = await tx.insert(t.repeatingBills).values(hosting).returning({ id: t.repeatingBills.id });
+  const line = { billId: repeats?.id ?? "", position: 0, description: "Hosting and updates", amountCents: 8_500 };
+  await tx.insert(t.repeatingLines).values(line);
   const [business] = await tx.select().from(t.business);
   for (const { to, name, number, on, paidOn, lines } of SENT) {
     const values = { clientId: client(to), currency: "USD", termsDays: 30, createdAt: instantAt(on, 600, "UTC") };

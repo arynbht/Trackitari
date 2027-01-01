@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
-import { invoiceEmail, type EmailedInvoice } from "./invoice-email";
+import { creditEmail, invoiceEmail, type EmailedInvoice } from "./invoice-email";
 
 const bill: EmailedInvoice = {
-  number: 1042,
+  printedNumber: "1042",
   state: "due",
   from: { name: "Pike Software" },
   to: { name: "Harbor Dental" },
@@ -70,4 +70,17 @@ test("a paid invoice asks for nothing", () => {
   const body = bodyOf({ state: "paid", balanceCents: 0 });
   expect(body).toContain("It comes to $2,370 and is paid.");
   expect(body).not.toMatch(/due|reference/);
+});
+
+test("a credited invoice asks for nothing", () => {
+  const body = bodyOf({ state: "credited", balanceCents: 0 });
+  expect(body).toContain("It came to $2,370 and is credited in full.");
+  expect(body).not.toMatch(/due|reference/);
+});
+
+test("a credit's email says what it takes off which invoice", () => {
+  const credit = { ...bill, printedNumber: "INV-1043", totalCents: 5_000, creditFor: { printedNumber: "INV-1042" } };
+  const { fields } = opened(creditEmail(credit, "a@x.example"));
+  expect(fields.subject).toBe("Credit INV-1043 from Pike Software");
+  expect(fields.body).toContain("Attached is credit INV-1043 for Harbor Dental. It takes $50 off invoice INV-1042.");
 });

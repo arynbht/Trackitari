@@ -1,6 +1,7 @@
 /** Where everything on an invoice goes on paper. Points, with y measured down from the top of the page. */
 import type { InvoiceSheet, SheetGroup, SheetLine } from "@/data/invoice-sheet";
 import { formatMoney } from "@/domain/money";
+import { howItCame } from "@/domain/paid-by";
 import { formatDate, formatMinutes } from "@/domain/time";
 
 export type Paper = { width: number; height: number };
@@ -59,8 +60,12 @@ export function layOut(sheet: InvoiceSheet, { widthOf, paper }: { widthOf: Width
     howToPay(pen, sheet),
   ];
   const pages = flow(blocks, paper.height - MARGIN - FOOTER);
-  return pages.length > 1 ? numbered(pen, pages, sheet.number, paper) : pages;
+  return pages.length > 1 ? numbered(pen, pages, nameOf(sheet), paper) : pages;
 }
+
+/** What a paper is called: "Invoice INV-0042", or "Credit INV-0043". */
+export const nameOf = ({ creditFor, printedNumber }: InvoiceSheet) =>
+  `${creditFor ? "Credit" : "Invoice"} ${printedNumber}`;
 
 /** The invoice font has no shekel or peso sign, so those two are printed by their codes. */
 const moneyOnPaper = (cents: number, currency: string) =>
@@ -152,8 +157,13 @@ function head(pen: Pen, sheet: InvoiceSheet): Block {
   const party = (x: number, name: string, address: string) =>
     stacked(column(pen, x, unit * 1.2, name, HEADING), column(pen, x, unit * 1.2, address, QUIET));
   const labelX = pen.right - unit;
-  const labels = column(pen, labelX, 44, "Invoice\nDated\nDue", QUIET);
-  const values = [String(sheet.number), formatDate(sheet.issueDate, "full"), formatDate(sheet.dueDate, "full")];
+  const { creditFor, printedNumber } = sheet;
+  const labels = column(pen, labelX, 44, creditFor ? "Credit\nDated\nInvoice" : "Invoice\nDated\nDue", QUIET);
+  const values = [
+    printedNumber,
+    formatDate(sheet.issueDate, "full"),
+    creditFor?.printedNumber ?? formatDate(sheet.dueDate, "full"),
+  ];
   const facts = column(pen, labelX + 44, unit - 44, values.join("\n"), STRONG);
   const rows = across(pen, [
     party(MARGIN, sheet.from.name, sheet.from.address),
@@ -228,19 +238,26 @@ function totals(pen: Pen, sheet: InvoiceSheet): Block {
   const x = pen.right - width;
   const sum = (label: string, cents: number, style = STRONG, labelStyle = style) =>
     across(pen, [column(pen, x, 90, label, labelStyle), amountAt(pen, width - 90, cents, style)]);
-  const { discountCents, taxBasisPoints, taxCents, payments } = sheet;
+  const { discountCents, taxBasisPoints, taxCents, credits, payments, balanceCents } = sheet;
   return [
     space(4),
     rule(x, width),
     ...(discountCents || taxBasisPoints ? sum("Subtotal", sheet.subtotalCents) : []),
     ...(discountCents ? sum("Discount", -discountCents) : []),
     ...(taxBasisPoints ? sum(`Tax ${taxBasisPoints / 100}%`, taxCents) : []),
-    ...sum("Total", sheet.totalCents, BIG, STRONG),
+    ...sum(sheet.creditFor ? "Total credit" : "Total", sheet.totalCents, BIG, STRONG),
+    ...credits.flatMap((credit) => sum(`Credit ${credit.printedNumber}`, -credit.totalCents, BODY)),
     ...payments.flatMap((payment) => [
-      ...sum(`Paid ${formatDate(payment.receivedOn, "full")}`, -payment.amountCents, BODY),
-      ...across(pen, [column(pen, x, width, payment.note, SMALL)]),
+      ...sum(
+        `${payment.amountCents < 0 ? "Given back" : "Paid"} ${formatDate(payment.receivedOn, "full")}`,
+        -payment.amountCents,
+        BODY,
+      ),
+      ...across(pen, [column(pen, x, width, howItCame(payment), SMALL)]),
     ]),
-    ...(payments.length ? sum("Balance due", sheet.balanceCents) : []),
+    ...(credits.length + payments.length
+      ? sum(balanceCents < 0 ? "Paid too much" : "Balance due", Math.abs(balanceCents))
+      : []),
   ];
 }
 
@@ -250,13 +267,13 @@ const note = (pen: Pen, text: string): Block => {
 };
 
 function howToPay(pen: Pen, sheet: InvoiceSheet): Block {
-  const { payTo, payNote, number } = sheet;
+  const { payTo, payNote, printedNumber } = sheet;
   if (!payTo.length && !payNote.trim()) return [];
   const full = (text: string, style: Style) => across(pen, [column(pen, MARGIN, pen.width, text, style)]);
   const owed = sheet.state !== "canceled" && sheet.balanceCents > 0;
   const by = formatDate(sheet.dueDate, "long").replace(/^\w+, /, "");
   const ask = `By bank transfer, by ${by}. Please put the reference on it.`;
-  const reference: [string, string] = ["Reference", `Invoice ${number}`];
+  const reference: [string, string] = ["Reference", `Invoice ${printedNumber}`];
   const details = payTo.length ? [...payTo.slice(0, 2), reference, ...payTo.slice(2)] : [];
   return [
     space(18),
@@ -305,9 +322,9 @@ function flow(blocks: Block[], bottom: number): Page[] {
   return pages;
 }
 
-function numbered(pen: Pen, pages: Page[], number: number, paper: Paper): Page[] {
+function numbered(pen: Pen, pages: Page[], name: string, paper: Paper): Page[] {
   return pages.map((page, i) => {
-    const text = `Invoice ${number}, page ${i + 1} of ${pages.length}`;
+    const text = `${name}, page ${i + 1} of ${pages.length}`;
     const x = pen.right - pen.widthOf(text, SMALL.size, SMALL.bold);
     return [...page, { kind: "text", x, y: paper.height - MARGIN - SMALL.size * 0.25, text, ...SMALL }];
   });
