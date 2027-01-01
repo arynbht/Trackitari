@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { atWork, toldWhy } from "@test/at-work";
+import { loadBank, saveBank } from "./bank";
 import { find } from "./find";
 import { contacts, tasks } from "./schema";
 import { loadSettings, saveSettings } from "./settings";
@@ -30,9 +31,12 @@ test("a time zone or currency that does not exist is refused", async () => {
 test("the guide ticks what is done, and goes once everything is or it is put away", async () => {
   const { run, log } = await atWork();
   const done = async () => (await run(setupGuide))?.map((step) => step.done);
-  expect(await done()).toEqual([false, true, true, false]);
+  expect(await done()).toEqual([false, true, true, false, false, false]);
   await run((tx) => saveSettings(tx, { rateCents: 0, address: "1 High Street" }));
-  expect(await done()).toEqual([true, true, true, false]);
+  expect(await done()).toEqual([true, true, true, false, false, false]);
+  await run((tx) => saveSettings(tx, { claudeCode: true }));
+  await run(async (tx) => saveBank(tx, { ...(await loadBank(tx)), accountNumber: "12345678" }));
+  expect(await done()).toEqual([true, true, true, true, false, true]);
   await log(1);
   expect(await done()).toBeUndefined();
   const other = await atWork();
