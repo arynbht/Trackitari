@@ -202,6 +202,7 @@ test("an unfinished credit is never taken for a client's open draft", async () =
         clientId: ws.clientId,
         kind: "credit",
         creditsInvoiceId: id,
+        issueDate: "2026-12-01",
         dueDate: "2027-01-01",
       })
       .returning({ id: invoices.id }),

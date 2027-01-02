@@ -316,7 +316,7 @@ describe("a week's hours", () => {
       const invoice = first(
         await tx
           .insert(invoices)
-          .values({ workspaceId: ws.id, clientId: ws.clientId, dueDate: "2027-01-01" })
+          .values({ workspaceId: ws.id, clientId: ws.clientId, issueDate: "2026-12-01", dueDate: "2027-01-01" })
           .returning(),
       );
       await tx.insert(billedTime).values({ workspaceId: ws.id, invoiceId: invoice.id, timeEntryId: billed });

@@ -160,7 +160,7 @@ describe("what the page shows", () => {
 
 test("the currency stays while a draft is in it", async () => {
   const { ws, member, run, business } = await setUp();
-  const draft = { workspaceId: ws.id, clientId: ws.clientId, dueDate: "2026-12-31" };
+  const draft = { workspaceId: ws.id, clientId: ws.clientId, issueDate: "2026-12-01", dueDate: "2026-12-31" };
   await run((tx) => tx.insert(invoices).values(draft));
   const change = (currency: string) => run((tx) => saveWorkspace(tx, member, { currency }));
   await change("USD");
