@@ -102,3 +102,22 @@ pnpm build && pnpm e2e
 
 The first runs lint, types, unused code, and the tests, including those on a real Postgres. The second
 drives the built app in a browser, at desktop and phone size.
+
+## What else is in this repo
+
+Built by [Aryan Bhatia](https://github.com/arynbht) with
+[Operatari](https://github.com/arynbht/Operatari), which plans the work as small cards, builds each one
+and has it reviewed. Its files sit beside the code:
+
+| Path | What it is |
+| --- | --- |
+| `cards/`, `BACKLOG.md` | Each piece of work as a card, with what it built and how it was checked, and the list of what comes next |
+| `days/` | The plan and the record for each working day |
+| `CHECKLIST.md` | What must stay true for the app, and the check that proves each line |
+| `CLAUDE.md`, `AGENTS.md`, `skills/`, `.claude/`, `operatari.json` | Instructions and settings for the coding sessions that do the work |
+
+## License
+
+Trackitari's source is public under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You can read
+it, run it and change it for personal and other noncommercial uses. Using it commercially needs
+permission from [Aryan Bhatia](https://github.com/arynbht). The license has the exact terms.
