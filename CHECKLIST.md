@@ -11,8 +11,8 @@ What must stay true for this repo. `[x]` passed when it was last run, `[ ]` is s
 
 ## cicd
 
-- [x] CI runs secrets, code and package scans, lint, types, tests and the build on every PR · stage: foundation · check: `.github/workflows/ci.yml`
-- [ ] CI builds the Windows installer · stage: hardening · check: `.github/workflows/installers.yml`
+- [x] CI runs secrets, code and package scans, lint, types, tests and the build on every PR, and the Rust package scan, lint, format and tests when Rust files or migrations changed · stage: foundation · check: `.github/workflows/ci.yml`
+- [x] CI builds the Windows installer · stage: hardening · check: the last "Installers" run on `installed-app` passed
 
 ## cloud
 
@@ -39,7 +39,7 @@ What must stay true for this repo. `[x]` passed when it was last run, `[ ]` is s
 
 ## legal
 
-- [ ] a person can take all their data out and delete it · stage: live · check: none yet
+- [x] a person can take all their data out and delete it · stage: live · check: `pnpm e2e e2e/settings.spec.ts`, `src/data/take-out/take-out.test.ts`, the erase tests in `src-tauri/src/backup.rs`
 
 ## observability
 

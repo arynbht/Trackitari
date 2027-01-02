@@ -29,6 +29,8 @@ worktree, the base and the commit to review. You change nothing: no edits, no co
    note.
    When the diff updates an older test, check that the card's change needs it. A test
    deleted, skipped, or made to check less than before is blocking.
+   The brief lists other files the diff changes without the card naming them. That is
+   allowed when the card's goal needs it; one that nothing in the card needs is blocking.
 8. When the repo's `CONSTRAINTS.md` has a "Structure" section, check the code the diff adds
    against it. Report at most three misses, the ones that most slow a reader down, always
    as notes. Say what to change, not only what is wrong.

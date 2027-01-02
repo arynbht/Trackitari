@@ -6,7 +6,10 @@
 //
 // Usage: node plan.mjs size|tier|render <plan.json>
 //        node plan.mjs approve <plan.json> "<reply>"
+//        node plan.mjs cards <plan.json>  writes cards/<id>.md for each card that wasn't cut
+//        node plan.mjs next [<repo dir>]  the first card id nothing has used
 //        node plan.mjs map [<repo dir>]   whether floorplan/ has a map, and how stale
+//        node plan.mjs setup [<repo dir>] what in the setup no longer fits the code
 //        node plan.mjs look [<repo dir>]  whether DESIGN.md says what screens look like
 //
 // plan.json:
@@ -21,21 +24,36 @@
 //                 "assumptions": [], "outOfScope": [], "constraints": [],
 //                 "skills": [], "stopAndAsk": [], "lines": 120,
 //                 "ui": true,                                    // it adds or changes a screen
+//                 "data": ["src/server/a.ts"],                   // what gives that screen its data, or "none: why"
 //                 "redesign": true,                              // it replaces a design (implies ui)
 //                 "disciplines": ["security"] }],                // see skills.mjs, which fills "skills"
 //     "questions": [{ "card": "T-0101", "text": "...", "recommended": "..." }],
 //     "pushback": [{ "about": "...", "problem": "...", "evidence": "...",
-//                    "cost": "...", "instead": "..." }] }     // or { "none": "<what I checked>" }
+//                    "cost": "...", "instead": "..." }],      // or { "none": "<what I checked>" }
+//     // A big plan (a brief, or more than ten cards) also has these; see brief.mjs:
+//     "brief": "docs/briefs/x.md",                            // or { "none": "<where I agreed to all of this>" }
+//     "stage": { "name": "...", "usable": "<what someone can use when it is done>" },
+//     "areas": { "security": ["T-0101"], "legal": "doesn't apply, because ..." } }   // all fifteen
 // The question that picks a look has "card": "look".
 // Exit: 0 ok; 1 the plan needs attention (a card over its limits, a check only an eye can
-// make, a redesign not marked as one, or no pushback written) or the reply is not
+// make, a redesign not marked as one, no pushback written, or a big plan without its brief,
+// stage or areas) or the reply is not
 // understood; 2 bad arguments.
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const LIMITS = { files: 10, criteria: 5, lines: 300 };
+import { bigPlanLines, bigPlanMissing } from "./brief.mjs";
+import { lookState, mapStatus, nextId, setupLines } from "./repo.mjs";
+
+export { designFilled, lookState, mapStatus, setupLines } from "./repo.mjs";
+
+/**
+ * What one card holds, tests included. Of 73 finished cards, the ones under 300 lines cost
+ * three times as much a line as those of 300 to 800, and 6 of the 14 over 800 needed a person
+ * (DECISIONS.md D-42).
+ */
+export const LIMITS = { files: 10, criteria: 5, lines: 600 };
 export const PRIORITIES = ["must", "should", "could"];
 export const PUSHBACK = ["about", "problem", "evidence", "cost", "instead"];
 
@@ -156,6 +174,7 @@ const STEERS_AGENTS = [
   "**/AGENTS.md",
   "**/.mcp.json",
   "**/operatari.json",
+  "**/rachetari.json",
 ];
 
 /** Whether a run refuses the card: it touches a risk path that steers the agents. */
@@ -240,6 +259,9 @@ const numOf = (id) => {
 const LOOK = "look";
 const PICK_A_LOOK = 'say which look in words: "go except look: <1, 2, 3 or a mix>"';
 
+/** A card may have several questions, and each answer names the card. */
+const withAnswer = (had, answer) => (had ? `${had}; ${answer}` : answer);
+
 /**
  * Reads the one-approval reply: `go`, or `go except T-3; T-5: <answer>`. Each item
  * after `except` is a card to hold back, or `<id>: <answer>` to answer that card's
@@ -269,7 +291,7 @@ export function parseApproval(text, cardIds, needLook = []) {
     else {
       const answer = item.slice(colon + 1).trim();
       if (answer === "") return bad(`${id} has an empty answer`);
-      answers[id] = answer;
+      answers[id] = withAnswer(answers[id], answer);
     }
   }
   const dup = excluded.find((id) => id in answers);
@@ -281,6 +303,9 @@ export function parseApproval(text, cardIds, needLook = []) {
 
 const bullets = (items, empty = "none") =>
   items && items.length > 0 ? items.map((i) => `- ${i}`).join("\n") : `- ${empty}`;
+
+/** The files a screen gets its data from; none for one that says it needs none. */
+export const dataOf = (card) => [card.data ?? []].flat().filter((f) => !/^none\b/.test(f));
 
 const isScreen = (card) => Boolean(card.ui || card.redesign);
 
@@ -333,7 +358,7 @@ ${card.why}
 
 ## Assumptions
 
-${bullets(card.assumptions)}
+${bullets([...(card.assumptions ?? []), ...dataOf(card).map((f) => `The screen gets its data from \`${f}\`.`)])}
 
 ## Acceptance criteria
 
@@ -357,7 +382,7 @@ ${bullets(skillsOf(card))}
 
 ## Stop and ask
 
-${bullets(card.stopAndAsk, "A file outside the list above is needed.")}
+${bullets(card.stopAndAsk, "It needs a new package, or a file only I may change that isn't in the list above.")}
 
 ## Next step
 
@@ -379,11 +404,18 @@ ${questions || "- none"}
 
 - [ ] Every criterion ticked, with the command run and its result pasted below
 - [ ] Tests, lint and typecheck run; output below
-- [ ] No edits outside "Files in scope"
+- [ ] Every file outside "Files in scope" is needed and named with why
 - [ ] Anything not run is marked UNTESTED, never "verified"
 
 ### Evidence
 `;
+}
+
+/** A run installs nothing, so a card that adds a package stops there, and what needs it waits. */
+function packageLines(cards, riskPaths) {
+  const ids = cards.filter((c) => riskTier(c.files ?? [], riskPaths).hits.some((h) => h.group === "dependencies")).map((c) => c.id);
+  if (ids.length === 0) return [];
+  return [`A run stops at a card that adds a package, and these name the files that list them: ${ids.join(", ")}. Build one that adds any with me in a session, before the run.`, ""];
 }
 
 const lead = (n) => (n === null || n === undefined ? "no limit" : n);
@@ -413,6 +445,12 @@ export function pushbackMissing({ pushback } = {}) {
     'the plan has no "pushback": list what is wrong, wasteful or bad for the project in what was asked, or { "none": "<what I checked>" }',
   ];
 }
+
+/** Everything a plan may not be shown or approved without. Paths are from the repo's root, where this runs. */
+const planMissing = (plan) => [
+  ...pushbackMissing(plan),
+  ...bigPlanMissing(plan, (file) => (existsSync(file) ? readFileSync(file, "utf8") : undefined)),
+];
 
 function pushbackLines(pushback) {
   if (!Array.isArray(pushback)) return [`Nothing. Checked: ${pushback.none}`, ""];
@@ -447,6 +485,7 @@ function cardLines(kept, tiers) {
   for (const c of kept) {
     const hits = tiers.get(c.id).hits.map((h) => `${h.file}: ${h.group}`);
     out.push(`### ${c.id} · ${c.title}`, "");
+    if (c.why) out.push(c.why, "");
     if (hits.length > 0) out.push(`Risk: needs-you (${hits.join("; ")}).`, "");
     if (c.redesign) out.push("A new design, not new colours: the run sends a recolor back.", "");
     out.push(`Skills: ${skillsOf(c).map((s) => s.split(":")[0]).join(", ") || "none"}`, "");
@@ -457,8 +496,9 @@ function cardLines(kept, tiers) {
 
 /** The plan page: summary against the budget, questions first, then each card. */
 export function renderPlan(plan) {
-  const missing = pushbackMissing(plan);
+  const missing = planMissing(plan);
   if (missing.length > 0) throw new Error(missing.join("\n"));
+  const big = bigPlanLines(plan);
   const budget = plan.budget ?? {};
   const size = sizeCheck(plan.cards, budget, readByMe(plan));
   const cardById = new Map(plan.cards.map((c) => [c.id, c]));
@@ -480,6 +520,7 @@ export function renderPlan(plan) {
   return [
     `# Plan · ${plan.date}`,
     "",
+    ...big.top,
     `${kept.length} card(s); ${alone.length} merge by themselves.`,
     "",
     `For you to read: ${size.lines} of ${lead(budget.lines)} lines · ${size.toRead} of ${lead(budget.cards)} cards${mins}.`,
@@ -493,6 +534,7 @@ export function renderPlan(plan) {
           "",
         ]
       : []),
+    ...packageLines(kept, plan.riskPaths),
     "## Pushback",
     "",
     ...pushbackLines(plan.pushback),
@@ -507,6 +549,7 @@ export function renderPlan(plan) {
     ...reasonLines(size.cut),
     ...size.tooBig.flatMap((c) => [`Too big, split: ${c.id} (${c.why}).`, ""]),
     ...size.byEye.flatMap((c) => [`Not a check a run can make, on ${c.id}: ${c.text}`, ""]),
+    ...big.areas,
     "## Cards",
     "",
     ...cardLines(kept, tiers),
@@ -515,63 +558,6 @@ export function renderPlan(plan) {
       : "Approve with `go`, or `go except T-3; T-5: <answer>`.",
     "",
   ].join("\n");
-}
-
-/**
- * What the floorplan plugin has drawn in `repo/floorplan/`:
- * - `none`: no map and no blueprint;
- * - `blueprint`: only `plan.json`, floorplan's draft of the parts from a product doc;
- * - `fresh`: a map (`architecture.json`, else `index.html`) with no commit after it;
- * - `stale`: a map with `commitsSince` commits after it (null when git can't say).
- * The map's time is its file's mtime: floorplan ignores its folder in git.
- */
-export function mapStatus(repo) {
-  const dir = join(repo, "floorplan");
-  const mapFile = ["architecture.json", "index.html"]
-    .map((f) => join(dir, f))
-    .find((f) => existsSync(f));
-  if (!mapFile) {
-    const state = existsSync(join(dir, "plan.json")) ? "blueprint" : "none";
-    return { state, drawnAt: null, commitsSince: null };
-  }
-  const drawn = statSync(mapFile).mtime;
-  let commitsSince = null;
-  try {
-    const out = execFileSync(
-      "git",
-      ["rev-list", "--count", `--since=@${Math.floor(drawn.getTime() / 1000)}`, "HEAD"],
-      { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
-    );
-    commitsSince = Number(out.trim());
-  } catch {
-    commitsSince = null;
-  }
-  return {
-    state: commitsSince === 0 ? "fresh" : "stale",
-    drawnAt: drawn.toISOString(),
-    commitsSince,
-  };
-}
-
-/**
- * Whether a DESIGN.md says anything: a line that isn't a heading, the `Status:` line, a
- * comment, a `<placeholder>` or a label with nothing after it. The runner's preflight has
- * the same rule (packages/runner/src/preflight/checks.ts, `designFilled`).
- */
-export function designFilled(text) {
-  return text
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/`[^`\n]*`/g, "code")
-    .split(/\r?\n/)
-    .filter((l) => !/^\s*#|^Status:|<[^<>]+>/.test(l))
-    .some((l) => /[a-z0-9]/i.test(l.replace(/^[^:]*:\W*$/, "")));
-}
-
-/** Whether the repo's DESIGN.md gives a look to build to: `ready`, `unfilled` or `missing`. */
-export function lookState(repo) {
-  const file = join(repo, "DESIGN.md");
-  if (!existsSync(file)) return "missing";
-  return designFilled(readFileSync(file, "utf8")) ? "ready" : "unfilled";
 }
 
 /** The plan's UI cards when a look is still to be picked. The ones cut to fit need none. */
@@ -583,18 +569,43 @@ function cardsNeedingLook(plan) {
   return plan.cards.filter((c) => needs(c) && !cut.has(c.id)).map((c) => c.id);
 }
 
+/** Writes the cards that weren't cut, each with its tier and its questions. One that exists is left alone. */
+function writeCards(plan) {
+  const size = sizeCheck(plan.cards, plan.budget, readByMe(plan));
+  const cut = new Set(size.cut.map((c) => c.id));
+  mkdirSync("cards", { recursive: true });
+  let there = false;
+  for (const card of plan.cards.filter((c) => !cut.has(c.id))) {
+    const file = `cards/${card.id}.md`;
+    if (existsSync(file)) {
+      there = true;
+      console.error(`${file} exists already, left as it is`);
+      continue;
+    }
+    const { tier } = riskTier(card.files ?? [], plan.riskPaths);
+    const questions = [...(card.questions ?? []), ...(plan.questions ?? []).filter((q) => q.card === card.id)];
+    writeFileSync(file, renderCard({ ...card, questions }, { date: plan.date, tier }));
+    console.log(`${file} (${tier})`);
+  }
+  return there ? 1 : 0;
+}
+
+/** The commands about a repo rather than a plan. */
+const ABOUT_REPO = {
+  setup: (repo) => setupLines(repo),
+  map: (repo) => JSON.stringify(mapStatus(repo), null, 2),
+  look: (repo) => lookState(repo),
+  next: (repo) => nextId(repo),
+};
+
 function main(argv) {
   const [cmd, file, reply] = argv;
-  if (cmd === "map") {
-    console.log(JSON.stringify(mapStatus(resolve(file ?? ".")), null, 2));
+  if (ABOUT_REPO[cmd]) {
+    console.log(ABOUT_REPO[cmd](resolve(file ?? ".")));
     return 0;
   }
-  if (cmd === "look") {
-    console.log(lookState(resolve(file ?? ".")));
-    return 0;
-  }
-  if (!["size", "tier", "render", "approve"].includes(cmd) || !file) {
-    console.error('usage: node plan.mjs size|tier|render <plan.json> | approve <plan.json> "<reply>" | map|look [<repo dir>]');
+  if (!["size", "tier", "render", "cards", "approve"].includes(cmd) || !file) {
+    console.error('usage: node plan.mjs size|tier|render|cards <plan.json> | approve <plan.json> "<reply>" | map|setup|look|next [<repo dir>]');
     return 2;
   }
   const plan = JSON.parse(readFileSync(resolve(file), "utf8"));
@@ -610,11 +621,12 @@ function main(argv) {
     console.log(JSON.stringify(r, null, 2));
     return 0;
   }
-  const missing = pushbackMissing(plan);
+  const missing = planMissing(plan);
   if (missing.length > 0) {
     console.error(missing.join("\n"));
     return 1;
   }
+  if (cmd === "cards") return writeCards(plan);
   if (cmd === "render") {
     console.log(renderPlan(plan));
     return 0;

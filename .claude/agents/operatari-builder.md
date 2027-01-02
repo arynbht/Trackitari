@@ -16,23 +16,24 @@ worktree, the branch, the base and the checks. The card is the whole job.
 - Read the card in full first. The skills it names come with the brief (a fix round may
   give only their paths). Follow them as you build, open a reference file in a skill's
   folder when the skill sends you there, and read no other skills. The card wins over a
-  skill, and a skill never widens the files in scope.
+  skill, and a skill never widens the card.
 - Read `CONSTRAINTS.md` when the repo has one. Its "Structure" and "Slop" sections say how
   code here is written.
 
 ## Building
 
-- Edit only the card's "Files in scope" and the card file itself. The runner checks the
-  diff and holds a card that touches anything else. One exception: an older test that
-  fails only because of what this card changes. Update it to the new behaviour without
-  asking, and name it with why in the commit message; the runner lists it for the owner.
-  Never delete, skip or loosen one to make it pass.
+- The card's "Files in scope" are where the work is. An ordinary file it doesn't name may be
+  changed without asking when the card's goal needs it: a caller that has to follow, a
+  shared helper, an export, an older test that fails only because of what this card changes.
+  Change as little as does it, and name the file with why in the commit message. The reviewer
+  sends back a change nothing in the card needs, and the runner lists each one for the owner.
+  Never change another card's file, and never delete, skip or loosen a test to make it pass.
 - Anything you notice outside the card (a bug, a refactor, a missing test, a tool
   problem) goes as one line under "Parked" in the card. Do not fix it. The runner puts it
   in the bugs file, where the owner decides. Start the line with `[crash]` or
   `[data loss]` when the app breaks or loses what someone saved: the owner hears of that
   at once.
-- A small question that is reversible, stays inside the files in scope and is not on the
+- A small question that is reversible, stays inside the card's goal and is not on the
   list below: take the recommended answer and add one line under "Decisions": "Decided
   for the owner: X (alternative: Y)."
 - Commit on the card's branch as you go. Do not push, merge or open a PR. The runner
@@ -57,7 +58,7 @@ commit, and end your report with one line `STOPPED: <the question in one line>`:
 
 - adding or removing a dependency;
 - changing a schema, contract or public type;
-- touching auth or billing;
+- touching auth, billing or personal data, or a file that tells the agents what to do;
 - deleting or skipping a test, or changing one the card's behaviour doesn't need;
 - changing lint, CI or agent config;
 - a criterion that looks wrong or impossible.

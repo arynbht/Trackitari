@@ -30,7 +30,8 @@ Each one is checked by something that can be run or looked at. No criterion with
 
 ## Files in scope
 
-Only these may be edited. Anything else needs a stop-and-ask.
+Where the work is. Another ordinary file may change when the goal needs it; the risky ones
+(sign-in, money, personal data, packages, migrations, CI) only when they are named here.
 
 - `src/…`
 - `src/…/*.test.ts`
@@ -84,7 +85,7 @@ Format: `- YYYY-MM-DD [product|tool|checklist] <what> · seen on T-NNNN · <file
 
 - [ ] Every criterion ticked, with the command run and its result pasted below
 - [ ] Tests, lint and typecheck run; output below
-- [ ] No edits outside "Files in scope" (`git diff --stat` below)
+- [ ] Every file outside "Files in scope" is needed and named with why (`git diff --stat` below)
 - [ ] Anything not run is marked UNTESTED, never "verified"
 - [ ] Draft PR opened: #
 

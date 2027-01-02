@@ -68,8 +68,10 @@ as an option.
    and the check that failed to the Deslop list, and report the checks as they ran
    without the cleanup. If they still fail, the cleanup wasn't the cause: run
    `git revert --abort` and report the failures. Either way, don't try to fix the cleanup.
-4. Run `git diff --stat` against the base branch. List any file not in "Files in scope".
-   `CARD.md` and `cards/done/` are always allowed.
+4. Run `git diff --stat` against the base branch. List any file not in "Files in scope"
+   and say what in the card needs it. `CARD.md` and `cards/done/` are always allowed. One the
+   card doesn't need, another card's file, or one on a risk path the card doesn't name is out
+   of scope.
 5. Report three lists: passed, failed, untested or out of scope. Then which tests ran
    (related, configured or full), and the Deslop list or "deslop not run".
 6. If everything passed and nothing is out of scope: open a draft PR whose body is the

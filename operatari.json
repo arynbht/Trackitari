@@ -1,26 +1,38 @@
 {
   "version": 1,
-  "kit": "0.4.0",
+  "kit": "0.5.0",
   "commands": {
-    "lint": [
-      "pnpm",
-      "lint"
-    ],
-    "typecheck": [
-      "pnpm",
-      "typecheck"
-    ],
-    "tests": [
-      "pnpm",
-      "test"
-    ],
-    "screenshots": [
-      "pnpm",
-      "shots"
-    ],
-    "full": [
-      "pnpm",
-      "full"
+    "lint": ["pnpm", "lint"],
+    "typecheck": ["pnpm", "typecheck"],
+    "tests": ["pnpm", "test"],
+    "screenshots": ["pnpm", "shots"],
+    "full": ["pnpm", "full"],
+    "also": [
+      {
+        "name": "format",
+        "dir": ".",
+        "run": ["pnpm", "run", "format"]
+      },
+      {
+        "name": "deadcode",
+        "dir": ".",
+        "run": ["pnpm", "run", "deadcode"]
+      },
+      {
+        "name": "lint (Rust, src-tauri)",
+        "dir": "src-tauri",
+        "run": ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"]
+      },
+      {
+        "name": "tests (Rust, src-tauri)",
+        "dir": "src-tauri",
+        "run": ["cargo", "test"]
+      },
+      {
+        "name": "format (Rust, src-tauri)",
+        "dir": "src-tauri",
+        "run": ["cargo", "fmt", "--check"]
+      }
     ]
   },
   "userOwned": [
@@ -28,7 +40,8 @@
     "commands.typecheck",
     "commands.tests",
     "commands.screenshots",
-    "commands.full"
+    "commands.full",
+    "riskPaths.custom"
   ],
   "reviewBudget": {
     "linesPerRun": 1500,
@@ -45,31 +58,27 @@
       "**/*.auth.*",
       "**/*-auth.*",
       "**/*_auth.*",
-      "**/oauth.*"
+      "**/oauth.*",
+      "**/sign-in/**",
+      "**/sign-in.*",
+      "**/signin/**",
+      "**/signin.*",
+      "**/sign-up/**",
+      "**/sign-up.*",
+      "**/signup/**",
+      "**/signup.*",
+      "**/login/**",
+      "**/login.*",
+      "**/password/**",
+      "**/password.*",
+      "**/passwords/**",
+      "**/passwords.*",
+      "**/reset-password/**"
     ],
-    "personalData": [
-      "**/pii/**",
-      "**/personal-data/**",
-      "**/privacy/**"
-    ],
-    "migrations": [
-      "**/migrations/**",
-      "**/migrate/**",
-      "**/*.sql"
-    ],
-    "contracts": [
-      "**/contracts/**",
-      "**/*.proto",
-      "**/openapi.*",
-      "**/*.graphql"
-    ],
-    "ciAgentConfig": [
-      ".github/**",
-      ".claude/**",
-      "**/CLAUDE.md",
-      "**/AGENTS.md",
-      "operatari.json"
-    ],
+    "personalData": ["**/pii/**", "**/personal-data/**", "**/privacy/**"],
+    "migrations": ["**/migrations/**", "**/migrate/**", "**/*.sql"],
+    "contracts": ["**/contracts/**", "**/*.proto", "**/openapi.*", "**/*.graphql"],
+    "ciAgentConfig": [".github/**", ".claude/**", "**/CLAUDE.md", "**/AGENTS.md", "operatari.json"],
     "dependencies": [
       "**/package.json",
       "**/pnpm-lock.yaml",
@@ -87,6 +96,48 @@
       "**/Cargo.lock",
       "**/Gemfile",
       "**/Gemfile.lock"
+    ],
+    "custom": [
+      "src/data/invoice*.ts",
+      "src/data/draft*.ts",
+      "src/data/credit*.ts",
+      "src/data/estimate*.ts",
+      "src/data/deposits.ts",
+      "src/data/agreed-lines.ts",
+      "src/data/repeating.ts",
+      "src/data/unbilled.ts",
+      "src/data/projects.ts",
+      "src/data/typed.ts",
+      "src/data/bank.ts",
+      "src/domain/bank.ts",
+      "src/domain/money.ts",
+      "src/domain/credit.ts",
+      "src/domain/invoice-state.ts",
+      "src/domain/file-rate.ts",
+      "src/screens/money/invoice-actions.ts",
+      "src/work/invoice-layout.ts",
+      "src/data/take-out/take-out.ts",
+      "src-tauri/src/**",
+      "src-tauri/capabilities/**",
+      "src-tauri/tauri.conf.json"
+    ],
+    "money": [
+      "**/billing/**",
+      "**/billing.*",
+      "**/payment/**",
+      "**/payment.*",
+      "**/payments/**",
+      "**/payments.*",
+      "**/checkout/**",
+      "**/checkout.*",
+      "**/stripe/**",
+      "**/stripe.*",
+      "**/paypal/**",
+      "**/paypal.*",
+      "**/refunds/**",
+      "**/refunds.*",
+      "**/payouts/**",
+      "**/payouts.*"
     ]
   },
   "models": {
@@ -124,5 +175,14 @@
   "agentPermissions": {
     "mode": "acceptEdits"
   },
-  "fullCheckEvery": 3
+  "fullCheckEvery": 3,
+  "setup": {
+    "leave": [
+      "sensitive:src/domain/sessions.ts",
+      "sensitive:src/screens/tools/session-part.tsx",
+      "sensitive:src/data/reports/invoices-around.ts",
+      "sensitive:src/domain/invoice-email.ts",
+      "sensitive:src/work/invoice-pdf.ts"
+    ]
+  }
 }

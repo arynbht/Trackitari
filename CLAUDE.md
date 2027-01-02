@@ -18,9 +18,10 @@ Time tracking and invoicing for people who bill by the hour, installed on their 
    `NOW.md`. Otherwise set `held_by:` to this machine's hostname and `status:` to
    `in progress`, push, and start from the "Next step" line. (A v1 card has `Status:`
    and `Held by:` lines instead.)
-2. **Edit only the card's "Files in scope".** If the work needs another file, stop and ask,
-   naming the file and why. An older test that fails only because of what the card
-   changes is not a stop: update it, and name it with why in the commit message.
+2. **Stay with the card.** Its "Files in scope" are where the work is. An ordinary file it
+   doesn't name may be changed when the card's goal needs it, an older test its change breaks
+   included: change as little as does it, and name the file with why in the commit message.
+   Never another card's file, and rule 4's stops hold for any file the card doesn't name.
    Read the skills the card names under "Skills" from `skills/`, and no others.
    Before writing code, read `CONSTRAINTS.md` when the repo has one, and follow its
    "Structure" and "Slop" sections.
