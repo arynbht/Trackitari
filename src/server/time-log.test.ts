@@ -52,7 +52,14 @@ async function setUp() {
     const invoice = first(
       await tx
         .insert(invoices)
-        .values({ ...here, clientId: client.id, number: "INV-1", currency: "USD", dueDate: "2026-12-31" })
+        .values({
+          ...here,
+          clientId: client.id,
+          number: "INV-1",
+          currency: "USD",
+          issueDate: "2026-12-01",
+          dueDate: "2026-12-31",
+        })
         .returning(),
     );
     return { client, project, task, entries, invoice };

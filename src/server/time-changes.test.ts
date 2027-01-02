@@ -48,7 +48,14 @@ const bill = async (ws: { id: string; owner: string; clientId: string }, entryId
     first(
       await tx
         .insert(invoices)
-        .values({ workspaceId: ws.id, clientId: ws.clientId, number: "INV-1", currency: "USD", dueDate: "2026-12-31" })
+        .values({
+          workspaceId: ws.id,
+          clientId: ws.clientId,
+          number: "INV-1",
+          currency: "USD",
+          issueDate: "2026-12-01",
+          dueDate: "2026-12-31",
+        })
         .returning(),
     ),
   );
