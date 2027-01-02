@@ -145,7 +145,9 @@ fn authored(path: &Path, email: &str) -> Result<Vec<Commit>, String> {
 fn from_log(log: &str) -> Vec<Commit> {
     let fields: Vec<&str> = log.split('\0').collect();
     fields
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .filter_map(|fields| {
             Some(Commit {
                 hash: fields[0].to_owned(),
